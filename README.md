@@ -12,8 +12,8 @@ look.**
 ![Status](https://img.shields.io/badge/status-early_preview-orange?style=flat)
 
 [Screenshots](#screenshots) · [Status](#project-status) · [Why Veneer](#why-veneer) · [Is it safe?](#is-it-safe) ·
-[Testing](#testing-and-stability) · [Build](#build) · [Themes](#themes) · [Roadmap](docs/roadmap.md) ·
-[Decisions](docs/decisions.md) · [License](#license)
+[Testing](#testing-and-stability) · [Performance](#performance) · [Build](#build) · [Themes](#themes) ·
+[Roadmap](docs/roadmap.md) · [Decisions](docs/decisions.md) · [License](#license)
 
 </div>
 
@@ -92,7 +92,7 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | Icon conversion tool (SVG → PNG with an exe map) and visual fidelity pass | ✅ Done (Phase 8b) |
 | More dock items: Downloads, Recycle Bin (empty/full, drop files on it), one dot per window and a window list | ✅ Done (Phase 8c) |
 | Reduced effects (no blur while Windows transparency effects are off or energy saver is on) and a stall watch in the log | ✅ Done (Phase 9a; energy saver still to be tried by hand) |
-| Stress test, measured performance | ⏳ Planned (Phase 9b) |
+| Stress test, measured performance (see [Performance](#performance)) | ✅ Done (Phase 9b) |
 | First release | ⏳ Planned (Phase 9) |
 | Multi-monitor, display scaling above 100%, ARM64 | ❔ Not verified yet |
 
@@ -140,7 +140,7 @@ every claim below can be checked in it.
 
 ## Testing and stability
 
-- **348 unit tests** for the theme engine, overrides, profiles, layout, dock logic and file safety, run by CI on
+- **362 unit tests** for the theme engine, overrides, profiles, layout, dock logic and file safety, run by CI on
   every push.
 - **Every exit path of the taskbar** was tested on a real PC: normal exit, unhandled exception, `FailFast`,
   `taskkill /f`, "End process tree", Explorer restart. The results are in [docs/decisions.md](docs/decisions.md).
@@ -148,10 +148,35 @@ every claim below can be checked in it.
   expected).
 - **A self-test mode** drives the real app (menus, dock hover, profile and theme switches, settings pages,
   screenshots) without simulated input, so visual checks can be repeated.
+- **A 15-minute stress test** opens, minimizes, restores and closes 1,350 windows while the dock follows, and checks
+  that memory, handles and GDI/USER objects stay flat ([tools/perf](tools/perf/README.md)).
 - **A code review at the end of every phase**, with the fixes listed in [docs/decisions.md](docs/decisions.md).
 - **Known gaps:** multi-monitor, display scaling above 100%, ARM64 and logoff with the taskbar hidden are not
   verified yet. Drag to reorder and snap layouts still need a test by hand.
 
+## Performance
+
+Measured with [tools/perf](tools/perf/README.md) on a Release build, Aqua theme, taskbar hidden, on one PC: AMD Ryzen
+5 5600X (12 logical processors), 32 GB RAM, Windows 11 26H2 build 26300, one 1920×1080 display at 100%. CPU is the
+share of the whole machine, as Task Manager shows it. Start-up (the first 10 seconds) is left out of the CPU figures.
+
+| | At rest (10 min) | Stress (15 min, 1,350 windows) |
+|---|---|---|
+| CPU, average | 0.006% | 0.023% |
+| CPU, highest one-second sample | 0.52% | 1.83% |
+| Private memory | 86–89 MB | 93–106 MB |
+| Handles / GDI objects / USER objects | about 1,040 / 78 / 50, flat | about 1,020 / 78 / 49, flat |
+| UI thread stalls (1 s or more) | 0 | 0 |
+| Watchdog process | 0.00% CPU, 8.5 MB private | same |
+
+- **Memory under stress** rose from 93 to 106 MB in 15 minutes. That is .NET garbage not collected yet, not a leak:
+  in a Debug run with a full collection forced at minutes 2, 7 and 11, the managed heap stayed at 3 MB and the
+  private memory at 91–92 MB.
+- **First use costs memory once**: the first dock magnification adds about 50 MB and the first menu about 16 MB
+  (WPF builds its drawing resources). After that, 90 more magnifications and menus kept it within 160–168 MB.
+- **Dock magnification** draws at 77–79 frames per second; the slowest frame took 27–38 ms (Debug build).
+- Working set (what Task Manager shows as "Memory") is larger, about 150–175 MB, because it counts shared WPF and
+  .NET libraries.
 ## Roadmap
 
 | Phase | Scope | Status |

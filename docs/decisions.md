@@ -6,6 +6,37 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-11-26: Measured performance and the stress test (Phase 9b)
+
+- **How it is measured**: `tools/perf` starts Veneer itself in a sandbox `VENEER_HOME` (wallpaper, accent and mode
+  left to Windows), reads it from outside once a second (`Process` for CPU, memory and handles; `GetGuiResources` in
+  `Veneer.Interop.ProcessCounters` for GDI and USER objects) and writes a CSV and a summary. Veneer ends itself
+  with the new `--quit-after <seconds>` option (Release too), so every run goes through the normal exit path and
+  logs the slowest UI answer. The verdict logic is `Core.PerfSummary` (tested): minutes 2-3 against the last
+  3 minutes; handles, GDI and USER may grow by 5% or 20, private memory by 10%; the working set is not judged.
+- **Stress load**: test windows, each in its own process (`perf window`, WinForms): open, minimize, restore, close,
+  about 3 s each, 6 at a time, about 90 a minute. The dock shows them as a running app (checked with `dock-shot`).
+- **Results** (Release, Aqua, taskbar hidden, Ryzen 5 5600X, 32 GB, build 26300, 1920×1080 at 100%), CPU as share
+  of the whole machine, start-up (first 10 s) left out:
+  - At rest, 10 min: CPU 0.006% average, 0.52% highest second; private memory 86–89 MB; handles ~1,040, GDI 78,
+    USER ~50, flat. Watchdog: 0.00% CPU, 8.5 MB private, 29.5 MB working set.
+  - Stress, 15 min, 1,350 windows: CPU 0.023% average, 1.83% highest second; handles 1,021 → 1,021, GDI 78 → 78,
+    USER 49 → 49; no stall; slowest UI answer 230 ms.
+  - Private memory under stress went 93 → 105 MB (the tool says "grows"). A Debug run with a forced full
+    collection (new self-test step `gc`) at minutes 2, 7 and 11 gave a managed heap of 3.0 / 2.9 / 2.9 MB and private
+    memory of 91.3 / 92.3 / 91.0 MB: garbage not collected yet, not a leak. From outside the two look the same,
+    so a "grows" on private memory is checked with `gc` before calling it a leak (tools/perf/README.md).
+  - First use costs memory once (Debug, measured one by one): the first dock magnification sweep about +50 MB, the
+    first menu about +16 MB, a still hover about +1.4 MB. 90 more sweeps and menus kept it within 160–168 MB.
+  - Dock magnification sweep: 77–79 fps, slowest frame 27–38 ms (Debug).
+- **A first stress run was discarded**: the dock was clicked by hand at minutes 4 and 13 (the log shows the
+  activations), and the first magnification's one-time cost looked like a leak. Runs need a PC nobody uses.
+- **Full-screen notification**: during a 1-minute smoke run Explorer twice sent `ABN_FULLSCREENAPP` for about
+  0.5–1 s (bars and dock hid and came back). It did not happen again in about 50 minutes of later runs. The log line now names
+  the foreground window's class (never its title, which can hold personal text) so the next one can be traced.
+- The taskbar came back identical after each run (work area and `StuckRects3` compared with a record taken
+  before).
+
 ## 2026-11-26: Reduced effects and the stall watch (Phase 9a)
 
 - **When effects are reduced**: Windows "Transparency effects" off, or energy saver on (battery saver before

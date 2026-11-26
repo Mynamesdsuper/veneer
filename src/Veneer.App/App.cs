@@ -81,6 +81,10 @@ sealed class App : Application
         }
 
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+        // For tools/perf: a timed run that ends through the normal exit path (taskbar back, exit line in the log).
+        if (options.QuitAfter is { } seconds)
+            _ = new System.Windows.Threading.DispatcherTimer(TimeSpan.FromSeconds(seconds), System.Windows.Threading.DispatcherPriority.Normal,
+                (t, _) => { ((System.Windows.Threading.DispatcherTimer)t!).Stop(); Log.Write("quit-after: time is up"); Quit(); }, Dispatcher);
 #if DEBUG
         if (options.SelfTest is not null)
             SelfTest.Run(options.SelfTest, this);
@@ -613,7 +617,8 @@ sealed class App : Application
         if (isFullScreen == fullScreen)
             return; // every registered surface reports it: act once
         fullScreen = isFullScreen;
-        Log.Write($"full-screen app: {fullScreen}");
+        // the class only: a title can hold personal text, and the log goes into the diagnostics report
+        Log.Write($"full-screen app: {fullScreen} (in front: {WindowTools.ClassOf(ForegroundWatcher.Current)})");
         foreach (var bar in bars)
             bar.Visibility = fullScreen ? Visibility.Hidden : Visibility.Visible;
         foreach (var dock in docks)

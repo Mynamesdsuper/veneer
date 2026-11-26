@@ -110,6 +110,9 @@ public static class WindowTools
             : null;
     }
 
+    /// <summary>A window's class name (no disk access, safe on the UI thread).</summary>
+    public static string ClassOf(nint hwnd) => ClassName((HWND)hwnd);
+
     static unsafe string ClassName(HWND h)
     {
         Span<char> buffer = stackalloc char[256];

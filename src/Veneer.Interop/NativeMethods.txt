@@ -87,3 +87,4 @@ SHFileOperation
 ILFree
 FO_DELETE
 FOLDERID_Downloads
+GetGuiResources

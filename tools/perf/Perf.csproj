@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Developer tool, never shipped: measures a Veneer run from outside (CPU, memory, handles, GDI/USER objects). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Veneer.Interop is x64 only (see docs/decisions.md). -->
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>perf</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Veneer.Interop\Veneer.Interop.csproj" />
+  </ItemGroup>
+
+</Project>

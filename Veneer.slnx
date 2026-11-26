@@ -5,6 +5,7 @@
     <Project Path="src/Veneer.Interop/Veneer.Interop.csproj" />
   </Folder>
   <Folder Name="/tools/">
+    <Project Path="tools/perf/Perf.csproj" />
     <Project Path="tools/svg-icons/SvgIcons.csproj" />
   </Folder>
   <Folder Name="/tests/">
