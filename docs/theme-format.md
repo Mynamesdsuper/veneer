@@ -1,7 +1,7 @@
 # Theme format
 
-> Schema version **1**. The format can still change before the first release; breaking changes will bump
-> `schemaVersion`.
+> Schema version **1**, read by Veneer 0.1. New optional fields can be added without a new version, and older
+> Veneer versions ignore them. A change that would break existing themes bumps `schemaVersion`.
 
 A theme is a folder, or a `.zip` with the same structure:
 
@@ -13,6 +13,20 @@ my-theme/
 ```
 
 Themes are **data only**. A theme cannot run code, and every path must stay inside the theme folder.
+
+## Where themes live
+
+- Your themes: `%APPDATA%\Veneer\themes\<folder>\`. Settings › Theme installs a `.zip` there (see
+  [Installing from a `.zip`](#installing-from-a-zip)).
+- Bundled themes: the `themes\` folder next to `Veneer.App.exe` (`aqua`, `strip`; their sources are in
+  [`themes/`](../themes)). A theme of yours with the same folder name comes first.
+
+## Making a theme
+
+1. Copy a bundled theme folder into `%APPDATA%\Veneer\themes\` under a new name, and give it a new `id` and `name`.
+2. Pick it in Settings › Theme (or start Veneer with `--theme <path to the folder>`; profile switching is off while it runs).
+3. Edit `theme.json` and its images. Veneer reloads the theme a moment after a file is saved. If the new
+   version has an error, the previous one stays on screen and Settings › Theme lists the problem with its path.
 
 ## Example
 
@@ -116,7 +130,7 @@ original Windows settings" puts them back.
 
 ### `surfaces`
 
-Each surface has:
+Surfaces hide while a full-screen app or game is in front, and come back after it. Each surface has:
 
 | Field | Type | Notes |
 |-------|------|-------|
@@ -254,7 +268,8 @@ base theme is used.
 
 ## Layers and user overrides
 
-A theme is applied in three layers: **theme → variant → user overrides**. The user's overrides file has the
+A theme is applied in three layers: **theme → variant → user overrides**. The user's overrides file
+(`%APPDATA%\Veneer\profiles\<profile>\overrides.json`, one per profile, written by Settings and by the dock) has the
 same shape as `theme.json` but holds only the changed values:
 
 ```json

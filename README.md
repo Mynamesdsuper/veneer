@@ -12,7 +12,7 @@ look.**
 ![Status](https://img.shields.io/badge/status-early_preview-orange?style=flat)
 
 [Screenshots](#screenshots) · [Status](#project-status) · [Why Veneer](#why-veneer) · [Is it safe?](#is-it-safe) ·
-[Testing](#testing-and-stability) · [Performance](#performance) · [Build](#build) · [Themes](#themes) ·
+[Testing](#testing-and-stability) · [Performance](#performance) · [Install](#install) · [Build](#build) · [Themes](#themes) ·
 [Roadmap](docs/roadmap.md) · [Decisions](docs/decisions.md) · [License](#license)
 
 </div>
@@ -93,7 +93,7 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | More dock items: Downloads, Recycle Bin (empty/full, drop files on it), one dot per window and a window list | ✅ Done (Phase 8c) |
 | Reduced effects (no blur while Windows transparency effects are off or energy saver is on) and a stall watch in the log | ✅ Done (Phase 9a; energy saver still to be tried by hand) |
 | Stress test, measured performance (see [Performance](#performance)) | ✅ Done (Phase 9b) |
-| First release | ⏳ Planned (Phase 9) |
+| First release: a self-contained zip built by GitHub Actions from a version tag | ⏳ Packaging done (Phase 9c); published after the last hand tests |
 | Multi-monitor, display scaling above 100%, ARM64 | ❔ Not verified yet |
 
 ✅ done · ⚠️ partly done · 🧪 proven in a spike, not in the app yet · ⏳ planned · ❔ not verified
@@ -197,6 +197,21 @@ live window previews, a live theme editor, an in-app theme gallery, automatic pr
 the wallpaper, full multi-monitor support. Every feature, phase by phase, with its checkbox:
 [docs/roadmap.md](docs/roadmap.md).
 
+## Install
+
+1. Download `Veneer-<version>-win-x64.zip` from [Releases](https://github.com/Mynamesdsuper/veneer/releases).
+   Nothing else is needed: the .NET runtime is inside the zip.
+2. Optional: check the file. `Get-FileHash Veneer-<version>-win-x64.zip -Algorithm SHA256` in PowerShell must print
+   the same hash as the `.sha256` file next to the zip on the release page.
+3. Unzip it anywhere (for example `%LOCALAPPDATA%\Programs\Veneer`) and run `Veneer.App.exe`.
+
+The exe is not code-signed, so the first start shows Windows SmartScreen ("Windows protected your PC"). Choose
+**More info › Run anyway**, or build it yourself (see [Build](#build)).
+
+To remove Veneer: if you let a theme change the wallpaper, accent color or light/dark mode, use **Settings ›
+General › Restore original Windows settings** first; turn off "Start with Windows" on the same page; quit; then
+delete the folder and `%APPDATA%\Veneer`.
+
 ## Requirements
 
 - Windows 11 (22H2 or later). Windows 10 is not supported.
@@ -242,7 +257,7 @@ spikes/             Phase 0 throwaway code (not in the solution, not built by CI
 ## Themes
 
 A theme is a folder (or `.zip`) with a `theme.json` and an `assets/` folder. See
-[docs/theme-format.md](docs/theme-format.md). The format can still change until the first release.
+[docs/theme-format.md](docs/theme-format.md) (schema version 1).
 
 Community themes must respect the licenses of the assets they use. Veneer only ships original assets
 or assets with a compatible, declared license.

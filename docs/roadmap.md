@@ -359,9 +359,11 @@ Split in three blocks: 8a (`strip` and the engine parts it needs), 8b (icon tool
       was doing. The UI thread never waits for the disk, the registry or another process. (WacOS)
 - [x] Stress test (15 min): windows open, minimize and close non-stop while the dock follows; sample memory,
       handles and GDI/USER objects. They must stay flat. (WacOS)
-- [ ] Complete [theme-format.md](theme-format.md).
-- [ ] Self-contained release build.
-- [ ] First release.
+- [x] Complete [theme-format.md](theme-format.md) (schema version 1).
+- [x] Self-contained release build: a win-x64 zip and its SHA-256, built by GitHub Actions on a `v*` tag as a draft
+      pre-release.
+- [x] Tests run in a temp `VENEER_HOME`: they never write the real log or settings.
+- [ ] First release (v0.1.0), after the hand tests in [Not verified yet](#not-verified-yet).
 
 ## After the first release
 
@@ -423,6 +425,16 @@ These need hardware or conditions the test PC lacks. They are checked as soon as
 - [ ] Display scaling other than 100%.
 - [ ] Logoff and shutdown while the taskbar is hidden.
 - [ ] ARM64 build.
+
+By hand before v0.1.0, with the release zip:
+
+- [ ] Recycle Bin: "Empty Recycle Bin…" (Windows' confirmation, both answers) and a real drag of a file from
+      Explorer onto the dock's bin.
+- [ ] Explorer restart (Task Manager › Windows Explorer › Restart): bars and dock come back, taskbar stays hidden,
+      the Recycle Bin item still follows the bin.
+- [ ] Settings window: snap layouts flyout over Maximize, title bar drag, resize from the edges.
+- [ ] Display scaling above 100% (for example 125%): bars, dock and Settings sharp and in place.
+- [ ] Energy saver on: the log says "effects: reduced" and the glass turns solid; off again: glass comes back.
 
 ## Ideas from FluidWin
 

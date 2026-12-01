@@ -6,6 +6,28 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-01: Release packaging, sandboxed tests, theme format 1 (Phase 9c)
+
+- **Release zip**: `.github/workflows/release.yml` runs on a `v*` tag: build, test, `dotnet publish` win-x64
+  self-contained with `-p:Version` from the tag (`vMAJOR.MINOR.PATCH` only), then a **draft pre-release** with the zip
+  and a `.sha256` file. The author presses "Publish". Not single-file and not trimmed (WPF does not support trimming,
+  and a folder keeps `themes\` next to the exe where `ThemeFolders` looks). `SatelliteResourceLanguages=en;it`
+  drops the framework's other language folders: 422 → 278 files, 167 → 159 MB unpacked, 67 MB zipped. No code
+  signing: the README explains SmartScreen and how to check the hash.
+- **Self-contained build checked locally** (unzipped into a scratch folder, sandbox `VENEER_HOME`, Windows settings
+  left to Windows): bundled themes found next to the exe, taskbar hidden and restored on `--quit-after`, and
+  restored by the watchdog after `Stop-Process -Force` (the watchdog is the same exe, started from
+  `Environment.ProcessPath`). Work area, `StuckRects3`, `Run` and `RunOnce` identical to the record taken before.
+- **Tests no longer touch `%APPDATA%\Veneer`**: a `[ModuleInitializer]` in the test assembly sets `VENEER_HOME` to a
+  temp folder before `AppPaths` is first read, and deletes it at exit; a test checks `AppPaths.Root` is under temp.
+  Before this, every test run added "settings.json: 'b' is an invalid start..." lines to the real log.
+- **Theme format**: schema version 1 is the one 0.1 reads. Optional fields can be added without a new version; a
+  breaking change bumps it. Added to theme-format.md: where themes live, a short "making a theme" workflow (live
+  reload, errors in Settings › Theme), where the overrides file is, surfaces hiding for full-screen apps. A test that
+  every key the binder reads is documented was not added: the binder has no single key list (a script check
+  against `ThemeBinder.cs` and the App modules' option reads found no undocumented key).
+- `Veneer.App` has `<Version>0.1.0</Version>`, so Settings › About shows 0.1.0 also in local builds.
+
 ## 2026-11-26: Measured performance and the stress test (Phase 9b)
 
 - **How it is measured**: `tools/perf` starts Veneer itself in a sandbox `VENEER_HOME` (wallpaper, accent and mode
