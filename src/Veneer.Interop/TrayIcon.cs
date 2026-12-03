@@ -13,7 +13,7 @@ namespace Veneer.Interop;
 public sealed unsafe class TrayIcon : IDisposable
 {
     const uint CallbackMessage = 0x8000 + 0x56; // WM_APP + 'V'
-    const int WM_LBUTTONUP = 0x0202, WM_RBUTTONUP = 0x0205;
+    const int WM_LBUTTONUP = 0x0202, WM_RBUTTONUP = 0x0205, NIN_BALLOONUSERCLICK = 0x0400 + 5;
     static readonly Guid Id = new("5C0F6E37-0C0B-4B4C-9E2E-56454E454552"); // stable per app, so Windows keeps the user's "show/hide" choice
 
     readonly HWND owner;
@@ -36,6 +36,26 @@ public sealed unsafe class TrayIcon : IDisposable
     /// <summary>Left or right click on the icon: the app shows its menu at the mouse.</summary>
     public event Action? Clicked;
 
+    /// <summary>The user clicked the last notice shown with <see cref="Notify"/>.</summary>
+    public event Action? NoticeClicked;
+
+    /// <summary>
+    /// A notice from the icon. Windows shows it as a notification, and keeps it quiet during the user's quiet hours
+    /// and focus time.
+    /// </summary>
+    public void Notify(string title, string text)
+    {
+        if (!added)
+            return;
+        var data = Data();
+        data.uFlags |= NOTIFY_ICON_DATA_FLAGS.NIF_INFO;
+        data.szInfoTitle = title.Length > 63 ? title[..63] : title;
+        data.szInfo = text.Length > 255 ? text[..255] : text;
+        data.dwInfoFlags = NOTIFY_ICON_INFOTIP_FLAGS.NIIF_INFO | NOTIFY_ICON_INFOTIP_FLAGS.NIIF_RESPECT_QUIET_TIME;
+        if (!PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, &data))
+            Veneer.Core.Log.Write("tray: the notice could not be shown");
+    }
+
     public void OnShellRestarted()
     {
         added = false;
@@ -52,6 +72,10 @@ public sealed unsafe class TrayIcon : IDisposable
             // The owner must be in front, or the menu would not close when the user clicks elsewhere.
             PInvoke.SetForegroundWindow(owner);
             Clicked?.Invoke();
+        }
+        else if ((int)lParam == NIN_BALLOONUSERCLICK)
+        {
+            NoticeClicked?.Invoke();
         }
 
         return true;

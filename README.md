@@ -96,6 +96,7 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | Stress test, measured performance (see [Performance](#performance)) | ✅ Done (Phase 9b) |
 | Taskbar habits: auto-hide with a slide for bars and dock, show desktop (screen corner and a bar module), clock → notifications and calendar, status icons → Quick Settings, click the app in front to minimize it, middle click for a new window | ✅ Done (Phase 9d) |
 | First release: a self-contained zip built by GitHub Actions from a version tag | ✅ [v0.1.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.1.0), 2026-12-03 |
+| Update check (off by default, once a day, a notice with a link; nothing downloaded) | ✅ Done, in the next release (0.2). Automatic install with a signature check: next block |
 | Multi-monitor, ARM64 | ❔ Not verified yet (display scaling checked at 125%) |
 
 ✅ done · ⚠️ partly done · 🧪 proven in a spike, not in the app yet · ⏳ planned · ❔ not verified
@@ -121,8 +122,11 @@ Veneer is built around a different idea:
 A fair question for anything that hides your taskbar. You do not have to trust the author: the code is MIT and
 every claim below can be checked in it.
 
-- **No network at all.** Veneer contacts no server: no telemetry, no accounts, no update check. (An opt-in update
-  check is planned after the first release; it will verify the file's hash and never update silently.)
+- **No network unless you turn it on.** No telemetry, no accounts. The only connection is the update check, off by
+  default (Settings › General): at most once a day, or when you press "Check now", Veneer asks
+  `api.github.com/repos/Mynamesdsuper/veneer/releases/latest` for the newest release. The request carries nothing but
+  the User-Agent `Veneer/<version>` (GitHub sees your IP address, as with any web request). A newer version only
+  shows a notice with a link to its release page: nothing is downloaded or installed.
 - **No administrator rights.** Veneer runs as your user. No services, no drivers, no scheduled tasks.
 - **Nothing inside other apps.** Veneer never loads code into other processes and never reads other apps' menus.
   It only lists their windows and reads the apps' names, icons and window titles, to show them in the dock and the bar.

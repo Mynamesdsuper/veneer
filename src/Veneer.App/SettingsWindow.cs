@@ -107,10 +107,12 @@ sealed class SettingsWindow : VeneerWindow
         Body = grid;
 
         app.Changed += Build;
+        app.Updates.Changed += Build;
         app.PinsImported += OnPinsImported;
         Closed += (_, _) =>
         {
             app.Changed -= Build;
+            app.Updates.Changed -= Build;
             app.PinsImported -= OnPinsImported;
             StopPendingSaves();
         };
@@ -173,6 +175,9 @@ sealed class SettingsWindow : VeneerWindow
             foreach (var b in topBars)
                 Set(SurfaceSettings.For(theme, b).Single(s => s.Key == "autoHide"), hideTop.IsChecked == true);
         };
+        var updateCheck = new CheckBox { IsChecked = app.Updates.Enabled, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(updateCheck, Strings.UpdatesCheck);
+        updateCheck.Click += (_, _) => _ = app.Updates.SetEnabled(updateCheck.IsChecked == true);
         bool snapshot = app.HasWindowsSnapshot;
         return Stack(
             Card(Labeled(Strings.StartWithWindows), autostart, null),
@@ -183,8 +188,33 @@ sealed class SettingsWindow : VeneerWindow
             Section(Strings.WindowsSettingsSection),
             Card(Labeled(snapshot ? Strings.WindowsSettingsNote : Strings.WindowsSettingsNothing), null,
                 Button(Strings.MenuRestoreWindowsSettings, () => app.RestoreWindowsSettings().ContinueWith(_ => Dispatcher.BeginInvoke(Build)), snapshot)),
+            Section(Strings.UpdatesSection),
+            Card(Labeled(Strings.UpdatesCheck, Strings.UpdatesCheckNote), updateCheck, null),
+            UpdateStatus(),
             Section(Strings.ShortcutsSection),
             Shortcuts(Strings.ShortcutQuit, Strings.ShortcutTaskbar, Strings.ShortcutProfile, Strings.ShortcutEmergency));
+    }
+
+    // What the last check found, with "Check now" (works with the daily check off too: the user asked for it).
+    Border UpdateStatus()
+    {
+        var u = app.Updates;
+        string version = UpdateChecker.Current.ToString();
+        string text = u.Checking ? Strings.UpdatesChecking
+            : u.Available is { } a ? Strings.UpdatesAvailable(a.Version.ToString())
+            : u.Error is { } e ? Strings.UpdatesFailed(e)
+            : u.LastCheck is not null ? Strings.UpdatesLatest(version)
+            : Strings.UpdatesVersion(version);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        if (u.Available is not null)
+        {
+            var open = Button(Strings.UpdatesOpenPage, app.OpenUpdatePage);
+            open.SetResourceReference(StyleProperty, "AccentButtonStyle");
+            buttons.Children.Add(open);
+        }
+
+        buttons.Children.Add(Button(Strings.UpdatesCheckNow, () => _ = u.Check(), !u.Checking));
+        return Card(Labeled(text), null, buttons);
     }
 
     // "Keys: what they do" lines as a two-column card: the keys line up on the left.

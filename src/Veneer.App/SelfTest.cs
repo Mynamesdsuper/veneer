@@ -18,7 +18,8 @@ namespace Veneer.App;
 /// <c>settings-report</c> (first report lines to the log), <c>settings-rename:&lt;old&gt;:&lt;new&gt;</c>, <c>settings-close</c>,
 /// <c>settings-maximize</c> (maximize or restore), <c>frame-hittest</c> (the title bar's hit-test answers to the log),
 /// <c>pin-offer[:first]</c> (the taskbar import offer; <c>first</c> saves the first-run flag on close), <c>pin-offer-shot</c>,
-/// <c>pin-offer-import</c>, <c>pin-offer-close</c>, <c>culture:&lt;name&gt;</c> (e.g. <c>en-US</c>: UI texts and clock), <c>quit</c>.
+/// <c>pin-offer-import</c>, <c>pin-offer-close</c>, <c>update-check</c> (one real request to GitHub),
+/// <c>update-pretend:&lt;version&gt;</c> (as if that release were out: notice, menu item, Settings line; no network), <c>culture:&lt;name&gt;</c> (e.g. <c>en-US</c>: UI texts and clock), <c>quit</c>.
 /// Example: <c>--self-test "wait:2,menu,wait:1,screenshot,close-menu,wait:1,quit"</c>.
 /// </summary>
 static class SelfTest
@@ -141,6 +142,12 @@ static class SelfTest
                 case ["stall", var ms]:
                     using (StallWatch.Doing("self-test stall"))
                         Thread.Sleep(int.Parse(ms, System.Globalization.CultureInfo.InvariantCulture)); // blocks the UI thread on purpose
+                    break;
+                case ["update-check"]:
+                    _ = app.Updates.Check(); // one real request to GitHub
+                    break;
+                case ["update-pretend", var version]:
+                    app.Updates.Pretend(Version.Parse(version)); // the notice, menu item and Settings line, no network
                     break;
                 case ["gc"]:
                     // Full blocking collection, then the managed heap and the private memory: tells a managed leak from lazy GC or native growth.

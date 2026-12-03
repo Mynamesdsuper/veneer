@@ -305,6 +305,32 @@ static class Strings
 
     public static string PinImportDone(int count) => Format(count);
 
+    public static string UpdatesSection => Get();
+
+    public static string UpdatesCheck => Get();
+
+    public static string UpdatesCheckNote => Get();
+
+    public static string UpdatesCheckNow => Get();
+
+    public static string UpdatesChecking => Get();
+
+    public static string UpdatesVersion(string version) => Format(version);
+
+    public static string UpdatesLatest(string version) => Format(version);
+
+    public static string UpdatesAvailable(string version) => Format(version);
+
+    public static string UpdatesFailed(string error) => Format(error);
+
+    public static string UpdatesOpenPage => Get();
+
+    public static string UpdateMenu(string version) => Format(version);
+
+    public static string UpdateNoticeTitle(string version) => Format(version);
+
+    public static string UpdateNoticeText => Get();
+
     // A missing key shows its name instead of crashing; the resource tests catch it first.
     static string Get([CallerMemberName] string key = "") => Resources.GetString(key, CultureInfo.CurrentUICulture) ?? key;
 

@@ -64,10 +64,34 @@ public sealed class ProfileStore(string root)
         set => WriteSetting("showDesktopCorner", value);
     }
 
+    /// <summary>Once a day, ask GitHub whether a newer release exists (Settings › General). Off by default.</summary>
+    public bool CheckForUpdates
+    {
+        get => ReadSettings()?["checkForUpdates"] is JsonValue v && v.TryGetValue(out bool b) && b;
+        set => WriteSetting("checkForUpdates", value);
+    }
+
+    /// <summary>When the update check last ran, successful or not.</summary>
+    public DateTimeOffset? LastUpdateCheck
+    {
+        get => ReadSettings()?["lastUpdateCheck"] is JsonValue v && v.TryGetValue(out string? s)
+            && DateTimeOffset.TryParse(s, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : null;
+        set => WriteSetting("lastUpdateCheck", value?.ToString("O", System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>The newest version the user was already told about, so each new release is announced once.</summary>
+    public string? UpdateAnnounced
+    {
+        get => ReadSettings()?["updateAnnounced"] is JsonValue v && v.TryGetValue(out string? s) ? s : null;
+        set => WriteSetting("updateAnnounced", value);
+    }
+
+    // Under the writers' lock: a read in progress would make the writer's file swap fail.
     JsonObject? ReadSettings()
     {
         try
         {
+            using var _ = SettingsGate.EnterScope();
             return File.Exists(SettingsPath)
                 ? JsonNode.Parse(File.ReadAllText(SettingsPath), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
                 : null;
@@ -80,12 +104,18 @@ public sealed class ProfileStore(string root)
     }
 
     // Keeps the other settings; an unreadable file is replaced, as it was before there were other settings.
+    // Locked: the update check writes from a background thread, and a read-change-write must not lose another's key.
     void WriteSetting(string key, JsonNode? value)
     {
-        var settings = ReadSettings() ?? [];
-        settings[key] = value;
-        AtomicFile.Write(SettingsPath, settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        lock (SettingsGate)
+        {
+            var settings = ReadSettings() ?? [];
+            settings[key] = value;
+            AtomicFile.Write(SettingsPath, settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        }
     }
+
+    static readonly Lock SettingsGate = new();
 
     public Profile Load(string name, List<string> warnings)
     {

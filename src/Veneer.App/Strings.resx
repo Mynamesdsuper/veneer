@@ -151,4 +151,17 @@
   <data name="CaptionMaximize" xml:space="preserve"><value>Maximize</value></data>
   <data name="CaptionRestore" xml:space="preserve"><value>Restore</value></data>
   <data name="CaptionClose" xml:space="preserve"><value>Close</value></data>
+  <data name="UpdatesSection" xml:space="preserve"><value>Updates</value></data>
+  <data name="UpdatesCheck" xml:space="preserve"><value>Check for updates once a day</value></data>
+  <data name="UpdatesCheckNote" xml:space="preserve"><value>Veneer asks GitHub for the newest release. Nothing else is sent, and nothing is downloaded.</value></data>
+  <data name="UpdatesCheckNow" xml:space="preserve"><value>Check now</value></data>
+  <data name="UpdatesChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="UpdatesVersion" xml:space="preserve"><value>Veneer {0}</value></data>
+  <data name="UpdatesLatest" xml:space="preserve"><value>Veneer {0} is the latest version.</value></data>
+  <data name="UpdatesAvailable" xml:space="preserve"><value>Veneer {0} is available.</value></data>
+  <data name="UpdatesFailed" xml:space="preserve"><value>Could not check: {0}</value></data>
+  <data name="UpdatesOpenPage" xml:space="preserve"><value>Open the release page</value></data>
+  <data name="UpdateMenu" xml:space="preserve"><value>Veneer {0} is available…</value></data>
+  <data name="UpdateNoticeTitle" xml:space="preserve"><value>Veneer {0} is available</value></data>
+  <data name="UpdateNoticeText" xml:space="preserve"><value>Click to open the release page. Nothing is downloaded until you choose to.</value></data>
 </root>

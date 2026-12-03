@@ -11,6 +11,7 @@ using Veneer.Core.Layout;
 using Veneer.Core.Profiles;
 using Veneer.Core.Settings;
 using Veneer.Core.Themes;
+using Veneer.Core.Updates;
 using Veneer.Interop;
 
 namespace Veneer.App;
@@ -48,6 +49,7 @@ sealed class App : Application
     bool reducedEffects; // glass off: transparency effects off or energy saver on
     bool showDesktopCorner;
     DesktopCorner? corner;
+    UpdateChecker updates = null!; // set in OnStartup
     int cleanedUp;
 
     public App(Options options, ITaskbar taskbar)
@@ -73,6 +75,9 @@ sealed class App : Application
         if (options.FrameLog)
             FrameLog.Start();
         CreateMessageWindow();
+        updates = new UpdateChecker(profiles, AnnounceUpdate);
+        tray!.NoticeClicked += OpenUpdatePage;
+        _ = updates.Start();
 
         themes.Loaded += r => Dispatcher.BeginInvoke(() => OnThemeLoaded(r));
         Modules.VeneerMenu = VeneerMenu;
@@ -184,6 +189,12 @@ sealed class App : Application
     System.Windows.Controls.ContextMenu VeneerMenu()
     {
         var menu = new System.Windows.Controls.ContextMenu();
+        if (updates.Available is { } update)
+        {
+            menu.Items.Add(Modules.Item(Strings.UpdateMenu(update.Version.ToString()), OpenUpdatePage));
+            menu.Items.Add(new System.Windows.Controls.Separator());
+        }
+
         bool profilesOn = session.Profile is not null;
         menu.Items.Add(Modules.Header(Strings.MenuProfile));
         foreach (string name in profiles.Names())
@@ -668,6 +679,17 @@ sealed class App : Application
         Log.Write($"effects: {(reduced ? "reduced" : "full")} (transparency {(effects!.Transparency ? "on" : "off")}, energy saver {(effects.EnergySaver ? "on" : "off")})");
         if (applied is not null)
             Rebuild(); // otherwise the theme load under way builds the surfaces with the new look
+    }
+
+    internal UpdateChecker Updates => updates;
+
+    // Once per new release: a notice from the notification-area icon; the Veneer menu and Settings keep showing it.
+    void AnnounceUpdate(UpdateInfo update) => tray?.Notify(Strings.UpdateNoticeTitle(update.Version.ToString()), Strings.UpdateNoticeText);
+
+    internal void OpenUpdatePage()
+    {
+        if (updates.Available is { } update)
+            SystemActions.Open(update.PageUrl);
     }
 
     public void OpenVeneerMenu() => Modules.OpenAtMouse(VeneerMenu());

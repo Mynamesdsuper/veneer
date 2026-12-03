@@ -376,8 +376,14 @@ Split in three blocks: 8a (`strip` and the engine parts it needs), 8b (icon tool
 
 Not built yet. The theme format already leaves room for these.
 
+**Identity** (author, 2026-12-03)
+- [ ] Give Veneer an identity of its own: logo and app icon, colors, type and voice, used the same way in the
+      Settings window, menus, tray, first start, README and the GitHub page. The identity belongs to Veneer's own UI;
+      themes still decide how the desktop looks. To be designed with the author before it is built.
+
 **Desktop**
-- [ ] Desktop widgets: calendar, weather, battery, photos.
+- [ ] Desktop widgets: calendar, weather, battery, photos. The user places, sizes and removes them on the desktop
+      and saves the setup per profile; the theme styles them. (Wanted by the author, 2026-12-03.)
 
 **Bar widgets** (a taskbar the user builds from widgets)
 - [ ] Widget modules for bars, shown as tiles: the user picks which widgets, their order and size, and saves
@@ -405,6 +411,9 @@ Not built yet. The theme format already leaves room for these.
 - [ ] Continuous ("smoothed") corners as a theme option for glass, tiles and menus.
 
 **Dock** (FluidWin)
+- [ ] Dock widgets, to make the dock far more customizable (author, 2026-12-03): widget tiles next to the app icons
+      (the same built-in widgets as the bars, such as clock, weather, now playing, a folder stack), plus user choices
+      for what the dock holds, in which order and at which size, saved per profile. The theme styles them.
 - [ ] Downloads stack views beyond the menu list: a fan and a grid, chosen by the theme or the user. (WacOS)
 - [ ] Live window previews on hover (`DwmRegisterThumbnail`), styled by the theme.
 - [ ] Jump lists (new window, recent files) in the dock menu. Needs a spike first: there is no simple public API to
@@ -415,16 +424,18 @@ Not built yet. The theme format already leaves room for these.
       Windows' animation is off (snapshot and restore). Postponed from 0.1.0 (author, 2026-12-03).
 
 **Updates**
-- [ ] Update check (0.2), off by default: at most once a day, GitHub's releases API, no data sent; a newer version
-      only shows a notice with a link to the release page. Not in 0.1.0 (author, 2026-12-01).
-- [ ] Later, automatic download: only with a signature check (our own key, public half in the exe, or code
+- [x] Update check (0.2), off by default: at most once a day, GitHub's releases API, no data sent; a newer version
+      only shows a notice with a link to the release page. Not in 0.1.0 (author, 2026-12-01). Done 2026-12-03.
+- [ ] Next block (author, 2026-12-03: "first the notice, then install"), automatic download: only with a signature check (our own key, public half in the exe, or code
       signing; the release's SHA-256 alone proves nothing), Veneer quits and gives the taskbar back before the
       files are swapped, and the old version comes back if the new one fails to start.
       (FluidWin)
 
 **Themes**
-- [ ] Live theme editor with preview.
-- [ ] Theme gallery from an index on GitHub, installable from the app.
+- [ ] Theme editor with live preview: change colors, sizes, fonts and images, and save the result as a new theme
+      (data only, like every theme). Wanted by the author, 2026-12-03.
+- [ ] Theme store: browse, preview and install themes from inside the app, from an index on GitHub. Installs go through
+      the same checks as a `.zip` install. Wanted by the author, 2026-12-03.
 - [ ] More official themes.
 
 **Automation**

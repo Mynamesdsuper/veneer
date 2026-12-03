@@ -115,6 +115,44 @@ public class ProfileTests : IDisposable
     }
 
     [Fact]
+    public void Update_check_is_off_until_turned_on_and_keeps_its_time_and_announced_version()
+    {
+        Assert.False(Store.CheckForUpdates);
+        Assert.Null(Store.LastUpdateCheck);
+        Assert.Null(Store.UpdateAnnounced);
+
+        var at = new DateTimeOffset(2026, 12, 3, 21, 15, 0, TimeSpan.FromHours(1));
+        Store.CheckForUpdates = true;
+        Store.LastUpdateCheck = at;
+        Store.UpdateAnnounced = "0.2.0";
+
+        Assert.True(Store.CheckForUpdates);
+        Assert.Equal(at, Store.LastUpdateCheck);
+        Assert.Equal("0.2.0", Store.UpdateAnnounced);
+
+        File.WriteAllText(Path.Combine(dir, ProfileStore.SettingsFileName), """{ "checkForUpdates": "yes", "lastUpdateCheck": "yesterday" }""");
+        Assert.False(Store.CheckForUpdates); // a bad value keeps it off
+        Assert.Null(Store.LastUpdateCheck);
+    }
+
+    [Fact]
+    public void Settings_written_from_two_threads_keep_both_keys()
+    {
+        Parallel.For(0, 40, i =>
+        {
+            if (i % 3 == 0)
+                Store.UpdateAnnounced = $"0.{i}.0";
+            else if (i % 3 == 1)
+                Store.ShowDesktopCorner = false;
+            else
+                _ = Store.LastUpdateCheck; // a read in progress must not make a write fail
+        });
+
+        Assert.NotNull(Store.UpdateAnnounced);
+        Assert.False(Store.ShowDesktopCorner);
+    }
+
+    [Fact]
     public void Duplicate_copies_theme_overrides_and_windows_preferences()
     {
         Store.Save("default", new Profile("other"));

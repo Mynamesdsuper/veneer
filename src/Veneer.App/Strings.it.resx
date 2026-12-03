@@ -151,4 +151,17 @@
   <data name="CaptionMaximize" xml:space="preserve"><value>Ingrandisci</value></data>
   <data name="CaptionRestore" xml:space="preserve"><value>Ripristina giù</value></data>
   <data name="CaptionClose" xml:space="preserve"><value>Chiudi</value></data>
+  <data name="UpdatesSection" xml:space="preserve"><value>Aggiornamenti</value></data>
+  <data name="UpdatesCheck" xml:space="preserve"><value>Controlla gli aggiornamenti una volta al giorno</value></data>
+  <data name="UpdatesCheckNote" xml:space="preserve"><value>Veneer chiede a GitHub qual è l'ultima versione. Non invia altro e non scarica niente.</value></data>
+  <data name="UpdatesCheckNow" xml:space="preserve"><value>Controlla ora</value></data>
+  <data name="UpdatesChecking" xml:space="preserve"><value>Controllo in corso…</value></data>
+  <data name="UpdatesVersion" xml:space="preserve"><value>Veneer {0}</value></data>
+  <data name="UpdatesLatest" xml:space="preserve"><value>Veneer {0} è l'ultima versione.</value></data>
+  <data name="UpdatesAvailable" xml:space="preserve"><value>È disponibile Veneer {0}.</value></data>
+  <data name="UpdatesFailed" xml:space="preserve"><value>Controllo non riuscito: {0}</value></data>
+  <data name="UpdatesOpenPage" xml:space="preserve"><value>Apri la pagina della versione</value></data>
+  <data name="UpdateMenu" xml:space="preserve"><value>È disponibile Veneer {0}…</value></data>
+  <data name="UpdateNoticeTitle" xml:space="preserve"><value>È disponibile Veneer {0}</value></data>
+  <data name="UpdateNoticeText" xml:space="preserve"><value>Clicca per aprire la pagina della versione. Non viene scaricato niente finché non lo scegli tu.</value></data>
 </root>

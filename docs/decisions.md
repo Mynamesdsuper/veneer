@@ -6,6 +6,27 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-03: Update check (0.2, first of two blocks)
+
+- **Two blocks** (author, 2026-12-03): first a check that only tells, then automatic install with a signature check.
+  A download without our own signature would let whoever takes over the repository or a release install anything.
+- **The check**: off by default (Settings › General, `checkForUpdates` in `settings.json`). When on, at most once a
+  day (`lastUpdateCheck`, failures included, so an offline PC retries the next day rather than in a loop); "Check
+  now" works with it off, because the user asked. One `GET` to GitHub's `releases/latest` (drafts and pre-releases
+  are not returned, and are ignored if they were), User-Agent `Veneer/<version>` (GitHub refuses requests without
+  one), 20 s timeout, answer capped at 1 MiB. Checked against GitHub for real from the sandbox: "0.1.0 is the latest".
+- **The answer is untrusted**: only a `vMAJOR.MINOR.PATCH` tag is read from it (`\z`, not `$`: .NET's `$` also
+  matches before a final newline, and a test caught it). The page opened is built from that tag
+  (`github.com/Mynamesdsuper/veneer/releases/tag/<tag>`), never taken from the answer's `html_url`.
+- **The notice**: once per new version (`updateAnnounced`), as a notification from the notification-area icon
+  (`NIF_INFO`, respecting quiet time; a click opens the release page), plus a first item in the Veneer menu and a line
+  with "Open the release page" in Settings for as long as Veneer runs. A daily timer (`DispatcherTimer`, re-armed for
+  the time left), not polling; the request is awaited and the settings file is read and written off the UI thread.
+- `settings.json` reads and writes now share one lock: the check uses the file from a background thread; two
+  read-change-writes at once could lose a key, and a read in progress makes the writer's file swap fail.
+- Self-test steps `update-check` (one real request) and `update-pretend:<version>` (notice, menu item and Settings
+  line without the network). Whether the notification shows while the Windows taskbar is hidden: hand test.
+
 ## 2026-12-03: Quality-of-life before 0.1.0 (Phase 9d)
 
 - **Minimize animation toward the dock: postponed** (spike `spikes/GetMinRect`). A hidden top-level window with
