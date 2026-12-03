@@ -9,6 +9,7 @@ look.**
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat)](LICENSE)
 ![Windows 11](https://img.shields.io/badge/Windows-11_22H2+-0078D4?style=flat&logo=windows11&logoColor=white)
 ![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?style=flat&logo=dotnet&logoColor=white)
+[![Release](https://img.shields.io/github/v/release/Mynamesdsuper/veneer?style=flat)](https://github.com/Mynamesdsuper/veneer/releases/latest)
 ![Status](https://img.shields.io/badge/status-early_preview-orange?style=flat)
 
 [Screenshots](#screenshots) · [Status](#project-status) · [Why Veneer](#why-veneer) · [Is it safe?](#is-it-safe) ·
@@ -61,7 +62,7 @@ whether it comes from the theme or from you, with "reset to theme value".
 
 ## Project status
 
-**Early preview. Not ready for daily use yet.** The theme engine works and is tested. The app draws blurred bars
+**Early preview: [0.1.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.1.0) is the first release, tested on one PC.** The theme engine works and is tested. The app draws blurred bars
 from a theme with all their modules and a dock with magnification, hides the taskbar and always gives it back.
 Themes also set the wallpaper, accent color and light/dark mode, with a full restore. Profiles switch theme,
 overrides and Windows settings together, and a settings window changes the main values, installs themes and copies
@@ -87,15 +88,15 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | Profiles, Veneer menu (bar and notification area), start with Windows | ✅ Done (Phase 7a) |
 | Settings window: profiles, theme install, your values with "reset to theme value", Windows choices, diagnostics; English and Italian | ✅ Done (Phase 7b) |
 | First-run import of the taskbar's pinned apps (Store apps included, no duplicates) | ✅ Done (Phase 7c) |
-| Settings window polish and Veneer's own window frame (title bar, caption buttons, snap layouts kept) | ✅ Done (Phase 7d; snap flyout and drag still to be tried by hand) |
+| Settings window polish and Veneer's own window frame (title bar, caption buttons, snap layouts kept) | ✅ Done (Phase 7d) |
 | Two bundled themes with very different layouts: Aqua (menu bar + dock) and Strip (one floating taskbar-like bar) | ✅ Done (Phase 8a) |
 | Icon conversion tool (SVG → PNG with an exe map) and visual fidelity pass | ✅ Done (Phase 8b) |
 | More dock items: Downloads, Recycle Bin (empty/full, drop files on it), one dot per window and a window list | ✅ Done (Phase 8c) |
-| Reduced effects (no blur while Windows transparency effects are off or energy saver is on) and a stall watch in the log | ✅ Done (Phase 9a; energy saver still to be tried by hand) |
+| Reduced effects (no blur while Windows transparency effects are off or energy saver is on) and a stall watch in the log | ✅ Done (Phase 9a) |
 | Stress test, measured performance (see [Performance](#performance)) | ✅ Done (Phase 9b) |
-| Taskbar habits: auto-hide with a slide for bars and dock, show desktop (screen corner and a bar module), clock → notifications and calendar, status icons → Quick Settings, click the app in front to minimize it, middle click for a new window | ✅ Done (Phase 9d; still to be tried by hand) |
-| First release: a self-contained zip built by GitHub Actions from a version tag | ⏳ Packaging done (Phase 9c); published after the last hand tests |
-| Multi-monitor, display scaling above 100%, ARM64 | ❔ Not verified yet |
+| Taskbar habits: auto-hide with a slide for bars and dock, show desktop (screen corner and a bar module), clock → notifications and calendar, status icons → Quick Settings, click the app in front to minimize it, middle click for a new window | ✅ Done (Phase 9d) |
+| First release: a self-contained zip built by GitHub Actions from a version tag | ✅ [v0.1.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.1.0), 2026-12-03 |
+| Multi-monitor, ARM64 | ❔ Not verified yet (display scaling checked at 125%) |
 
 ✅ done · ⚠️ partly done · 🧪 proven in a spike, not in the app yet · ⏳ planned · ❔ not verified
 
@@ -152,8 +153,8 @@ every claim below can be checked in it.
 - **A 15-minute stress test** opens, minimizes, restores and closes 1,350 windows while the dock follows, and checks
   that memory, handles and GDI/USER objects stay flat ([tools/perf](tools/perf/README.md)).
 - **A code review at the end of every phase**, with the fixes listed in [docs/decisions.md](docs/decisions.md).
-- **Known gaps:** multi-monitor, display scaling above 100%, ARM64 and logoff with the taskbar hidden are not
-  verified yet. Drag to reorder and snap layouts still need a test by hand.
+- **Known gaps:** multi-monitor, ARM64 and logoff with the taskbar hidden are not verified yet; display scaling
+  was checked at 125% only. Drag to reorder still needs a test by hand.
 
 ## Performance
 
@@ -191,7 +192,7 @@ share of the whole machine, as Task Manager shows it. Start-up (the first 10 sec
 | 6 | Look and feel: what the engine can draw, and a real default theme | ✅ |
 | 7 | Profiles, settings window, tray, theme install, start with Windows | ✅ |
 | 8 | Bundled themes | ✅ |
-| 9 | Polish, reduced effects, stability checks, documentation, first release | ⏳ |
+| 9 | Polish, reduced effects, stability checks, documentation, first release | ✅ |
 
 **Later:** a frosted "glass material" option, desktop widgets (calendar, weather, battery, photos), widget tiles for the bars, a launcher,
 live window previews, a live theme editor, an in-app theme gallery, automatic profile switching, accent color from
@@ -200,7 +201,7 @@ the wallpaper, full multi-monitor support. Every feature, phase by phase, with i
 
 ## Install
 
-1. Download `Veneer-<version>-win-x64.zip` from [Releases](https://github.com/Mynamesdsuper/veneer/releases).
+1. Download `Veneer-<version>-win-x64.zip` from the [latest release](https://github.com/Mynamesdsuper/veneer/releases/latest).
    Nothing else is needed: the .NET runtime is inside the zip.
 2. Optional: check the file. `Get-FileHash Veneer-<version>-win-x64.zip -Algorithm SHA256` in PowerShell must print
    the same hash as the `.sha256` file next to the zip on the release page.

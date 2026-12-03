@@ -369,7 +369,8 @@ Split in three blocks: 8a (`strip` and the engine parts it needs), 8b (icon tool
       module.
 - [x] Clock click opens Windows notifications and calendar; volume, network and battery open Quick Settings.
 - [x] Dock and `apps` module: click on the app in front minimizes it; middle click opens a new window.
-- [ ] First release (v0.1.0), after the hand tests in [Not verified yet](#not-verified-yet).
+- [x] First release: [v0.1.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.1.0), published 2026-12-03 after the hand
+      tests in [Not verified yet](#not-verified-yet).
 
 ## After the first release
 
