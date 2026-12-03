@@ -512,6 +512,9 @@ sealed class App : Application
         }
 
         PlaceCorner();
+        // The reserved strips may have changed (a bar turned auto-hide, another theme): maximized windows follow.
+        if (WindowTools.RefitMaximizedWindows() is > 0 and var refitted)
+            Log.Write($"re-maximized {refitted} window(s) to the new work area");
 
         Log.Write($"theme \"{theme.Id}\": {bars.Count} bar(s), {docks.Count} dock(s) on a {monitor.Bounds.Width}x{monitor.Bounds.Height} monitor at {monitor.Dpi} dpi, built in {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms");
     }

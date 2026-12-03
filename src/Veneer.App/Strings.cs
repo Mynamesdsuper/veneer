@@ -101,6 +101,10 @@ static class Strings
 
     public static string StartWithWindows => Get();
 
+    public static string HideTopBar => Get();
+
+    public static string HideTopBarNone => Get();
+
     public static string ShowDesktopCorner => Get();
 
     public static string ShowDesktop => Get();

@@ -48,13 +48,32 @@ public sealed class ForegroundWatcher : IDisposable
 
     public ForegroundWatcher()
     {
-        callback = (_, _, hwnd, _, _, _, _) => Changed?.Invoke(hwnd);
+        Remember(Current);
+        callback = (_, _, hwnd, _, _, _, _) =>
+        {
+            Remember(hwnd);
+            Changed?.Invoke(hwnd);
+        };
         hook = PInvoke.SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, default, callback, 0, 0, 0 /* WINEVENT_OUTOFCONTEXT */);
     }
 
     public event Action<nint>? Changed;
 
     public static nint Current => PInvoke.GetForegroundWindow();
+
+    /// <summary>
+    /// The last foreground window of another process: the user's app, even when a click on one of our surfaces or menus
+    /// briefly made our window the foreground one.
+    /// </summary>
+    public nint LastOther { get; private set; }
+
+    unsafe void Remember(nint hwnd)
+    {
+        uint pid;
+        PInvoke.GetWindowThreadProcessId((HWND)hwnd, &pid);
+        if (hwnd != 0 && pid != Environment.ProcessId)
+            LastOther = hwnd;
+    }
 
     public void Dispose() => hook.Dispose();
 }

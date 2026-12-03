@@ -120,6 +120,14 @@ static class SelfTest
                         Log.Write($"self-test: dock revealed = {d.Revealed}, visible = {d.IsVisible}, bounds = {d.Bounds}");
                     Log.Write($"self-test: work area = {System.Windows.SystemParameters.WorkArea}, desktop corner = {app.Corner?.Bounds}");
                     break;
+                case ["show-desktop"]:
+                    Veneer.Interop.ShowDesktop.Toggle();
+                    break;
+                case ["corner"]:
+                    // Which window gets a click at the very corner, and which one is in front (classes only).
+                    var hit = Veneer.Interop.WindowTools.AtPoint(Veneer.Interop.Monitors.Primary().Bounds.Right - 1, Veneer.Interop.Monitors.Primary().Bounds.Bottom - 1);
+                    Log.Write($"self-test: corner hit {Veneer.Interop.WindowTools.ClassOf(hit)} (ours: {Veneer.Interop.WindowTools.IsOwn(hit)}), in front {Veneer.Interop.WindowTools.ClassOf(Veneer.Interop.ForegroundWatcher.Current)}");
+                    break;
                 case ["dock-state"]:
                     Log.Write($"self-test: dock revealed = {app.FirstDock?.Revealed}, visible = {app.FirstDock?.IsVisible}");
                     break;

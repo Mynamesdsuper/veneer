@@ -20,6 +20,44 @@ namespace Veneer.Interop;
 public sealed record AppWindow(nint Handle, int ProcessId, string? ExePath, string? Aumid);
 
 /// <summary>
+/// Show desktop, done by Veneer: minimizes the app windows (the taskbar's rule) and, on the next call, brings back the
+/// same ones if the user has not restored any of them since. Explorer's own toggle (<c>IShellDispatch4.ToggleDesktop</c>)
+/// was tried first: it acted once, then ignored later calls. Never waits for another process (async show calls).
+/// </summary>
+public static class ShowDesktop
+{
+    const SHOW_WINDOW_CMD SW_SHOWMINNOACTIVE = (SHOW_WINDOW_CMD)7, SW_SHOWNOACTIVATE = (SHOW_WINDOW_CMD)4;
+    static List<HWND> minimized = []; // front first
+
+    public static void Toggle()
+    {
+        var left = minimized.Where(h => PInvoke.IsWindow(h)).ToList();
+        if (left.Count > 0 && left.All(h => PInvoke.IsIconic(h)))
+        {
+            // Back to front, without activating each one; then the one that was in front gets the focus.
+            for (int i = left.Count - 1; i >= 0; i--)
+                PInvoke.ShowWindowAsync(left[i], SW_SHOWNOACTIVATE);
+            PInvoke.SetForegroundWindow(left[0]);
+            minimized = [];
+            Log.Write($"show desktop: restored {left.Count} window(s)");
+            return;
+        }
+
+        var windows = new List<HWND>();
+        PInvoke.EnumWindows((h, _) =>
+        {
+            if (AppWindowTracker.IsAppWindow(h) && !PInvoke.IsIconic(h) && !WindowTools.IsOwn(h))
+                windows.Add(h);
+            return true;
+        }, 0);
+        foreach (var h in windows)
+            PInvoke.ShowWindowAsync(h, SW_SHOWMINNOACTIVE);
+        minimized = windows;
+        Log.Write($"show desktop: minimized {windows.Count} window(s)");
+    }
+}
+
+/// <summary>
 /// Lists app windows the way the taskbar does and reports changes through WinEvent hooks (no polling).
 /// Only changes that matter raise <see cref="Changed"/>: an app window shown or uncloaked, or a window of the last
 /// listing hidden, destroyed or cloaked. Tooltips, menus and other windows cost nothing beyond the filter.
@@ -113,7 +151,7 @@ public sealed class AppWindowTracker : IDisposable
     }
 
     // The taskbar's rule: visible, not cloaked, and either WS_EX_APPWINDOW or an unowned non-tool window.
-    static unsafe bool IsAppWindow(HWND h)
+    internal static unsafe bool IsAppWindow(HWND h)
     {
         if (!PInvoke.IsWindowVisible(h))
             return false;

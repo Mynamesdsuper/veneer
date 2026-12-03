@@ -49,6 +49,8 @@
   <data name="PageWindows" xml:space="preserve"><value>Windows</value></data>
   <data name="PageDiagnostics" xml:space="preserve"><value>Diagnostics</value></data>
   <data name="StartWithWindows" xml:space="preserve"><value>Start Veneer when you sign in to Windows</value></data>
+  <data name="HideTopBar" xml:space="preserve"><value>Hide the top bar automatically</value></data>
+  <data name="HideTopBarNone" xml:space="preserve"><value>The theme in use has no top bar.</value></data>
   <data name="ShowDesktopCorner" xml:space="preserve"><value>Click the bottom-right screen corner to show the desktop</value></data>
   <data name="ShowDesktop" xml:space="preserve"><value>Show desktop</value></data>
   <data name="TaskbarSection" xml:space="preserve"><value>Windows taskbar</value></data>

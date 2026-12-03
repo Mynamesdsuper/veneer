@@ -308,6 +308,10 @@ sealed class BarWindow : Window
             return;
         appBar.MoveWindow(SurfaceLayout.Tucked(placed, strip, bar.Edge, progress));
         Follow();
+        // Fades as it slides. A DWM-drawn backdrop (radius up to 8) cannot fade: only the tint and modules do then.
+        if (plate is not null)
+            plate.Opacity = (float)(1 - progress);
+        root.Opacity = 1 - progress;
     }
 
     // The glass and the modules window follow the bar wherever the shell put it.

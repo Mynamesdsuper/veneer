@@ -163,9 +163,20 @@ sealed class SettingsWindow : VeneerWindow
         var corner = new CheckBox { IsChecked = app.ShowDesktopCorner, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(corner, Strings.ShowDesktopCorner);
         corner.Click += (_, _) => Act(() => app.ShowDesktopCorner = corner.IsChecked == true);
+        // The theme's top bars as one switch: the same per-bar value as Settings › Customize, saved in the profile.
+        var theme = app.CurrentTheme;
+        var topBars = app.ThemeFolder is null ? [] : theme.Surfaces.OfType<BarSurface>().Where(b => b.Edge == Edge.Top).ToList();
+        var hideTop = new CheckBox { IsChecked = topBars.Count > 0 && topBars.All(b => b.AutoHide), IsEnabled = topBars.Count > 0, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(hideTop, Strings.HideTopBar);
+        hideTop.Click += (_, _) =>
+        {
+            foreach (var b in topBars)
+                Set(SurfaceSettings.For(theme, b).Single(s => s.Key == "autoHide"), hideTop.IsChecked == true);
+        };
         bool snapshot = app.HasWindowsSnapshot;
         return Stack(
             Card(Labeled(Strings.StartWithWindows), autostart, null),
+            Card(Labeled(Strings.HideTopBar, topBars.Count == 0 ? Strings.HideTopBarNone : null), hideTop, null),
             Card(Labeled(Strings.ShowDesktopCorner), corner, null),
             Section(Strings.TaskbarSection),
             Card(Labeled(Strings.TaskbarNote), null, Button(Strings.TaskbarShow, app.RestoreTaskbar)),

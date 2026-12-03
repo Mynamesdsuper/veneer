@@ -102,13 +102,12 @@ public static class SurfaceLayout
 
     /// <summary>
     /// Auto-hide slide: <paramref name="surface"/> moved toward its <paramref name="edge"/>, from where it is
-    /// (<paramref name="progress"/> 0) to just past the outer side of <paramref name="outer"/> (1), with ease in and out.
+    /// (<paramref name="progress"/> 0) to just past the outer side of <paramref name="outer"/> (1), in proportion.
     /// <paramref name="outer"/> is the strip or area whose edge the surface sits on.
     /// </summary>
     public static PixelRect Tucked(PixelRect surface, PixelRect outer, Edge edge, double progress)
     {
         double t = Math.Clamp(progress, 0, 1);
-        t = t * t * (3 - 2 * t);
         int distance = edge switch
         {
             Edge.Top => surface.Bottom - outer.Top,
@@ -124,6 +123,13 @@ public static class SurfaceLayout
             Edge.Left => surface with { Left = surface.Left - d, Right = surface.Right - d },
             _ => surface with { Left = surface.Left + d, Right = surface.Right + d },
         };
+    }
+
+    /// <summary>Cubic ease-out for animations: starts fast, slows down at the end. 0 and 1 map to themselves.</summary>
+    public static double EaseOut(double t)
+    {
+        double u = 1 - Math.Clamp(t, 0, 1);
+        return 1 - u * u * u;
     }
 
     /// <summary>Converts device-independent pixels to physical pixels for a monitor DPI (96 = 100%).</summary>

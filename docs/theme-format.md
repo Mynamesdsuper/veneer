@@ -156,7 +156,7 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 |-------|------|-------|
 | `thickness` | integer 8–200 (`28`) | Height for top/bottom bars, width for left/right bars. |
 | `reserveSpace` | boolean (`true`) | Maximized windows stay clear of the bar. |
-| `autoHide` | boolean (`false`) | Hidden until the mouse touches the screen edge, then it slides in; slides out 0.6 s after the mouse leaves it and no bar menu is open. An auto-hidden bar never reserves space. With reduced effects it appears and goes without sliding. |
+| `autoHide` | boolean (`false`) | Hidden until the mouse touches the screen edge, then it slides and fades in (0.3 s); it slides out 0.6 s after the mouse leaves it and no bar menu is open. An auto-hidden bar never reserves space. With reduced effects it appears and goes without sliding. |
 | `margin` | number 0–200 (`0`) | Above 0 the bar floats: it keeps this distance from the screen edge and from both ends of its edge. The space it reserves is `thickness` + `margin`. A floating bar is outlined all around and keeps its window shadow. |
 | `cornerRadius` | number 0–100 (`0`) | Up to 8 physical pixels (8 at 100% scaling) uses native Windows rounding, which rounds to 4 or 8 px only. Larger values draw the bar like the dock's plate, blur included (no shadow). |
 | `defaultPinned` | array of strings | The pinned apps of the bar's `apps` modules. Same entries and user changes as a dock's (see below). |
@@ -179,7 +179,7 @@ tile of that color (`style.cornerRadius`, number 0–100, rounds it); the tile s
 | `network` | Click opens Windows' Quick Settings. `icons` states: `wifi`, `ethernet`, `offline`. |
 | `battery` | `showPercent` (`true`). Hidden on PCs without a battery. Click opens Windows' Quick Settings. `icons` states: `empty`, `low`, `medium`, `high`, `full`, `charging`. |
 | `spacer` | `size`: number 0–1000 (`8`), empty space along the bar. |
-| `show-desktop` | A click shows the desktop (what Win+D does); a second click brings the windows back. `icon`: an image, otherwise a monitor glyph in the text color. |
+| `show-desktop` | A click minimizes the app windows to show the desktop; a second click brings the same windows back, unless one of them was opened again in between. `icon`: an image, otherwise a monitor glyph in the text color. |
 | `apps` | Pinned apps (the bar's `defaultPinned`) and running apps, like a taskbar. `iconSize`: integer 12–64 (`24`). `itemPadding`: number 0–50 (`6`), space on both sides of each icon. `runningIndicator`: `shape`, `color`, `size` as on a dock (default: a 3 px dot in the text color), on the screen-edge side. `separateRunning` (`false`). A click shows the app's last used window or starts it; a right click opens Pin to Bar / Unpin from Bar / Close. Not reorderable by dragging yet. |
 
 Status modules show a glyph from the Windows icon font in the text color. A theme can replace it with its own
@@ -203,7 +203,7 @@ state names are ignored with a warning; missing states keep the glyph.
 | `runningIndicator.color` | color | |
 | `runningIndicator.size` | number 1–20 (`4`) | |
 | `runningIndicator.mode` | `app` \| `window` (`app`) | `window`: one mark per open window, up to three, a mark's size apart (lines share the length). |
-| `autoHide` | boolean (`false`) | Hidden until the mouse touches the screen edge, then it slides in; slides out 0.6 s after the mouse leaves it and no dock menu is open. An auto-hidden dock never reserves space. With reduced effects it appears and goes without sliding. |
+| `autoHide` | boolean (`false`) | Hidden until the mouse touches the screen edge, then it slides and fades in (0.3 s); it slides out 0.6 s after the mouse leaves it and no dock menu is open. An auto-hidden dock never reserves space. With reduced effects it appears and goes without sliding. |
 | `separateRunning` | boolean (`true`) | A separator between the pinned apps and the other running apps. |
 | `defaultPinned` | array of strings | See below. |
 | `label` | pop-up style | The app name shown above the icon under the mouse. Without it, Windows tooltips. |

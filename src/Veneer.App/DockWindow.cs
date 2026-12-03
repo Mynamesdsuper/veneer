@@ -248,6 +248,14 @@ sealed class DockWindow : Window
         var b = appBar.Bounds;
         appBar.MoveWindow(new PixelRect(b.Left + dx, b.Top + dy, b.Right + dx, b.Bottom + dy));
         icons.Shift(to.Left - basePlate.Left, to.Top - basePlate.Top);
+
+        // Fades as it slides. A DWM-drawn backdrop (radius up to 8) cannot fade: only the tint and icons do then.
+        double opacity = 1 - progress;
+        if (plate is not null)
+            plate.Opacity = (float)opacity;
+        if (Content is UIElement content)
+            content.Opacity = opacity;
+        icons.Opacity = opacity;
     }
 
     /// <summary>

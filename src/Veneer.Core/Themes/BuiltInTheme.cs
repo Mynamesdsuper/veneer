@@ -17,7 +17,7 @@ public static class BuiltInTheme
               "reserveSpace": true,
               "style": { "background": "#F0202020", "foreground": "#FFFFFFFF" },
               "start": [ { "module": "logo-menu" }, { "module": "active-app" } ],
-              "end": [ { "module": "volume" }, { "module": "network" }, { "module": "clock", "format": "HH:mm" } ]
+              "end": [ { "module": "volume" }, { "module": "network" }, { "module": "clock", "format": "HH:mm" }, { "module": "show-desktop" } ]
             }
           ]
         }

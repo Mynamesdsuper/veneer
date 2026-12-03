@@ -22,7 +22,7 @@ namespace Veneer.App;
 sealed class DockIconsWindow : Window
 {
     const double DragThreshold = 6;
-    static readonly TimeSpan Ramp = TimeSpan.FromMilliseconds(120);
+    static readonly TimeSpan Ramp = TimeSpan.FromMilliseconds(160);
 
     // A per-pixel transparent window gets Rendering callbacks far above the display rate (over 1000 per second
     // measured): cap the work to about 120 updates per second.
@@ -232,7 +232,7 @@ sealed class DockIconsWindow : Window
         if (items.Count != cellViews.Count)
             return;
         var cells = owner.Cells(items);
-        double effective = 1 + (MaxScale - 1) * strength;
+        double effective = 1 + (MaxScale - 1) * strength * strength * (3 - 2 * strength); // smoothstep: soft start and stop
         layout = dragging ? DragLayout(cells) : Magnifier.Layout(cells, Dock.Style.Spacing, cursor, effective, Dock.Magnification.Radius);
         for (int i = 0; i < layout.Length; i++)
             Arrange(i, layout[i]);

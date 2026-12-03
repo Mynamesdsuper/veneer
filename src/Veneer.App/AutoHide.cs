@@ -10,11 +10,12 @@ namespace Veneer.App;
 
 /// <summary>
 /// Auto-hide slide of a surface: <see cref="Progress"/> 0 is shown, 1 is tucked past its screen edge. The surface
-/// moves its windows in <c>apply</c>; <c>finished</c> gets true once it is fully tucked away.
+/// moves its windows and fades them (opacity 1 - progress) in <c>apply</c>; <c>finished</c> gets true once it is
+/// fully tucked away.
 /// </summary>
 sealed class SlideAnimation(Action<double> apply, Action<bool> finished)
 {
-    static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(200);
+    static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(300);
     static readonly TimeSpan MinFrame = TimeSpan.FromMilliseconds(8); // Rendering runs far above the display rate for layered windows
     double from, to;
     long started;
@@ -64,7 +65,7 @@ sealed class SlideAnimation(Action<double> apply, Action<bool> finished)
             return;
         lastFrame = now;
         double t = Math.Min(1, Stopwatch.GetElapsedTime(started) / Duration);
-        Progress = from + (to - from) * t; // SurfaceLayout.Tucked eases it
+        Progress = from + (to - from) * SurfaceLayout.EaseOut(t); // fast start, soft landing, both ways
         apply(Progress);
         if (t < 1)
             return;
@@ -88,7 +89,7 @@ sealed class DesktopCorner : Window
         ShowActivated = false;
         Topmost = true;
         SourceInitialized += (_, _) => SurfaceWindow.MakeOverlay(new WindowInteropHelper(this).Handle);
-        MouseLeftButtonUp += (_, _) => SystemActions.ToggleDesktop();
+        MouseLeftButtonUp += (_, _) => ShowDesktop.Toggle();
         Show();
         // Placed in physical pixels once shown, as EdgeTrigger does.
         int size = SurfaceLayout.ToPhysical(4, monitor.Dpi);

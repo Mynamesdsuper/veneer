@@ -342,7 +342,7 @@ sealed class ShowDesktopModule : ClickableModule
         Loaded += (_, _) => icon.Show("desktop", ""); // after the bar applied the text size the glyph follows
     }
 
-    protected override void OnClick() => SystemActions.ToggleDesktop();
+    protected override void OnClick() => ShowDesktop.Toggle();
 }
 
 /// <summary>Name of the foreground app; a click opens a fixed menu. The app's own menus are never read.</summary>

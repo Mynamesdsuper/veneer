@@ -50,6 +50,15 @@ public class SurfaceLayoutTests
     }
 
     [Fact]
+    public void Ease_out_starts_fast_and_lands_softly()
+    {
+        Assert.Equal(0, SurfaceLayout.EaseOut(0));
+        Assert.Equal(1, SurfaceLayout.EaseOut(1));
+        Assert.Equal(0.875, SurfaceLayout.EaseOut(0.5)); // most of the way after half the time
+        Assert.Equal(1, SurfaceLayout.EaseOut(3)); // clamped
+    }
+
+    [Fact]
     public void A_floating_side_bar_keeps_its_margin_along_its_length()
     {
         Assert.Equal(new PixelRect(8, 8, 48, 1072), SurfaceLayout.Float(new PixelRect(0, 0, 48, 1080), Edge.Left, 8));

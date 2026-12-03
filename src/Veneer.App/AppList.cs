@@ -65,17 +65,18 @@ sealed class AppList(string surfaceId, IReadOnlyList<string> pinned, AppWindowTr
     {
         if (item.Running is { Windows.Count: > 0 } app)
         {
-            // Our surfaces never take the focus, so the app in front is still the one the user was using.
+            // The app the user was in: a click on our surface can briefly make our own window the foreground one.
             nint front = ForegroundWatcher.Current;
-            if (app.Windows.Contains(front))
+            nint user = Modules.Foreground.LastOther;
+            if (app.Windows.Contains(user) && (front == user || WindowTools.IsOwn(front)))
             {
                 Log.Write($"{surfaceId}: minimize {item.Key}");
-                WindowTools.Minimize(front);
+                WindowTools.Minimize(user);
                 return false;
             }
 
             // The window used most recently, looked up now (foreground changes do not trigger a refresh).
-            Log.Write($"{surfaceId}: activate {item.Key}");
+            Log.Write($"{surfaceId}: activate {item.Key} (in front: {WindowTools.ClassOf(front)})"); // the class only: titles are personal
             WindowTools.Activate(app.Windows.MaxBy(tracker.LastActive));
             return false;
         }

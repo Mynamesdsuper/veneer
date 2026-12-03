@@ -20,6 +20,7 @@ public sealed class GlassPlate
     static Compositor? compositor;
 
     readonly DesktopWindowTarget target;
+    readonly ContainerVisual root;
     readonly CompositionRoundedRectangleGeometry clip, outline;
     readonly float edge;
 
@@ -37,7 +38,7 @@ public sealed class GlassPlate
         target = DesktopWindowTarget.FromAbi(raw);
         Marshal.Release(raw); // FromAbi holds its own reference
 
-        var root = compositor.CreateContainerVisual();
+        root = compositor.CreateContainerVisual();
         root.RelativeSizeAdjustment = Vector2.One;
 
         clip = compositor.CreateRoundedRectangleGeometry();
@@ -69,6 +70,12 @@ public sealed class GlassPlate
         shapes.Shapes.Add(shape);
         root.Children.InsertAtTop(shapes);
         target.Root = root;
+    }
+
+    /// <summary>The whole plate (blur, tint and edge) fades with this: 1 opaque, 0 gone.</summary>
+    public float Opacity
+    {
+        set => root.Opacity = value;
     }
 
     /// <summary>Call after every resize, with the window size in physical pixels.</summary>
