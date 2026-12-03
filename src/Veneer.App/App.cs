@@ -77,6 +77,7 @@ sealed class App : Application
         CreateMessageWindow();
         updates = new UpdateChecker(profiles, AnnounceUpdate);
         tray!.NoticeClicked += OpenUpdatePage;
+        updates.Changed += () => Modules.SetNotice(updates.Available is { } update ? (Strings.UpdateMenu(update.Version.ToString()), OpenUpdatePage) : null);
         _ = updates.Start();
 
         themes.Loaded += r => Dispatcher.BeginInvoke(() => OnThemeLoaded(r));

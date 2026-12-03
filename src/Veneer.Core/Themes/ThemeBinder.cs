@@ -276,6 +276,15 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
             case "spacer":
                 Num(m, "size", p, 0, 1000);
                 break;
+            case "logo-menu":
+                if (Obj(m, "badge", p) is { } badge)
+                {
+                    string bp = ThemeLayers.Join(p, "badge");
+                    Color(badge, "color", bp);
+                    Num(badge, "size", bp, 2, 32);
+                }
+
+                break;
             case "active-app":
                 Str(m, "desktopName", p);
                 if (Obj(m, "names", p) is { } names && names.Any(kv => kv.Value is not JsonValue v || v.GetValueKind() != JsonValueKind.String))

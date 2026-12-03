@@ -150,6 +150,22 @@ static class Modules
     /// <summary>Veneer's own menu (profiles, themes, quit...), built by the app each time it opens.</summary>
     public static Func<ContextMenu>? VeneerMenu { get; set; }
 
+    /// <summary>
+    /// Something Veneer wants the user to see, such as a newer release: a badge on the logo and the first item of the
+    /// logo menu. Null when there is nothing.
+    /// </summary>
+    public static (string Text, Action Open)? Notice { get; private set; }
+
+    public static event Action? NoticeChanged;
+
+    public static void SetNotice((string Text, Action Open)? notice)
+    {
+        if (Notice?.Text == notice?.Text)
+            return;
+        Notice = notice;
+        NoticeChanged?.Invoke();
+    }
+
     /// <summary>A section title: a disabled item.</summary>
     public static MenuItem Header(string text) => new() { Header = text, IsEnabled = false };
 
@@ -299,12 +315,48 @@ sealed class LogoMenuModule : ClickableModule
 {
     readonly ModuleContext ctx;
 
+    readonly System.Windows.Shapes.Ellipse badge;
+
     public LogoMenuModule(ModuleSpec spec, ModuleContext ctx)
     {
         this.ctx = ctx;
-        Child = spec.Icon is not null && ThemeVisuals.LoadImage(spec.Icon) is { } logo
-            ? new Image { Source = logo, Height = 16, Stretch = Stretch.Uniform }
-            : new TextBlock { Text = "⊞", FontSize = 16 }; // placeholder when the theme has no logo
+        const double logoSize = 16;
+        FrameworkElement logo = spec.Icon is not null && ThemeVisuals.LoadImage(spec.Icon) is { } image
+            ? new Image { Source = image, Height = logoSize, Stretch = Stretch.Uniform }
+            : new TextBlock { Text = "⊞", FontSize = logoSize }; // placeholder when the theme has no logo
+
+        // The notice badge: the theme's badge.color and badge.size, else the Windows accent color at 3/8 of the logo
+        // (Veneer's own default, not measured from a reference).
+        var options = spec.Options["badge"] as System.Text.Json.Nodes.JsonObject;
+        double size = options?["size"] is System.Text.Json.Nodes.JsonValue s && s.TryGetValue(out double d) ? d : logoSize * 3 / 8;
+        badge = new System.Windows.Shapes.Ellipse
+        {
+            Width = size,
+            Height = size,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, -size / 3, -size / 3, 0), // on the logo's corner, a little outside it
+            IsHitTestVisible = false,
+        };
+        if (options?["color"] is System.Text.Json.Nodes.JsonValue c && c.TryGetValue(out string? text) && ThemeColor.TryParse(text, out var color))
+            badge.Fill = ThemeVisuals.Brush(color);
+        else
+            badge.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "AccentFillColorDefaultBrush");
+
+        var grid = new Grid();
+        grid.Children.Add(logo);
+        grid.Children.Add(badge);
+        Child = grid;
+        ShowBadge();
+        // The bar is rebuilt with each theme change: only the live module listens.
+        Loaded += (_, _) => { Modules.NoticeChanged += ShowBadge; ShowBadge(); };
+        Unloaded += (_, _) => Modules.NoticeChanged -= ShowBadge;
+    }
+
+    void ShowBadge()
+    {
+        badge.Visibility = Modules.Notice is null ? Visibility.Collapsed : Visibility.Visible;
+        ToolTip = Modules.Notice?.Text;
     }
 
     protected override void OnClick() => Open();
@@ -312,6 +364,12 @@ sealed class LogoMenuModule : ClickableModule
     public void Open()
     {
         var menu = new ContextMenu();
+        if (Modules.Notice is { } notice)
+        {
+            menu.Items.Add(Modules.Item(notice.Text, notice.Open));
+            menu.Items.Add(new Separator());
+        }
+
         menu.Items.Add(Modules.Item(Strings.LogoAbout, () => SystemActions.Open("ms-settings:about")));
         menu.Items.Add(Modules.Item(Strings.LogoSystemSettings, () => SystemActions.Open("ms-settings:")));
         menu.Items.Add(new Separator());

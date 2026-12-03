@@ -25,7 +25,12 @@ C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 202
 - `settings.json` reads and writes now share one lock: the check uses the file from a background thread; two
   read-change-writes at once could lose a key, and a read in progress makes the writer's file swap fail.
 - Self-test steps `update-check` (one real request) and `update-pretend:<version>` (notice, menu item and Settings
-  line without the network). Whether the notification shows while the Windows taskbar is hidden: hand test.
+  line without the network). The author saw the notification with the Windows taskbar hidden.
+- **In the top bar too** (author's choice among a logo badge, a bar "notices" module, or waiting for the island): a
+  dot on the `logo-menu` logo while there is a notice, and the notice as the logo menu's first item. It works with
+  every theme without changes; a theme styles it with `badge.color` and `badge.size`. The default (Windows accent
+  color, 3/8 of the 16 px logo) is Veneer's own, not measured from a reference. The notice is generic
+  (`Modules.Notice`), so later notices can use the same dot. The Windows notification stays, once per version.
 
 ## 2026-12-03: Quality-of-life before 0.1.0 (Phase 9d)
 

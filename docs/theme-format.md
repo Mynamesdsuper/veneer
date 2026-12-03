@@ -165,6 +165,10 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`, `show-desktop`. Unknown
 modules are skipped with a warning. A module's `icon` option is a theme path (`.png`, `.ico`, `.jpg`, `.jpeg`).
 
+`logo-menu` shows a badge (a dot on the logo's top-right corner) while Veneer has something to tell, such as a newer
+release; the message is then the first item of the logo menu. `"badge": { "color": "#FF3B30", "size": 6 }` styles it
+(`size` 2–32); without it the dot uses the Windows accent color at 3/8 of the logo's 16 px.
+
 Every module accepts a `style` with `foreground`, `font`, `fontSize`, `fontWeight` and `padding` (space on
 both sides of the module). Missing values come from the bar's `style`. A `style.background` puts the module on a
 tile of that color (`style.cornerRadius`, number 0–100, rounds it); the tile spans the bar minus

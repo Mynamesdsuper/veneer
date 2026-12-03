@@ -568,6 +568,9 @@ public class ThemeLoaderTests
     [InlineData("\"center\": [],", "\"center\": [ { \"module\": \"apps\", \"iconSize\": 100 } ],", "surfaces[id=menubar].center[0].iconSize")]
     [InlineData("\"center\": [],", "\"center\": [ { \"module\": \"apps\", \"runningIndicator\": { \"shape\": \"star\" } } ],", "surfaces[id=menubar].center[0].runningIndicator.shape")]
     [InlineData("\"center\": [],", "\"center\": [ { \"module\": \"clock\", \"style\": { \"background\": \"red\" } } ],", "surfaces[id=menubar].center[0].style.background")]
+    [InlineData("\"center\": [],", "\"center\": [ { \"module\": \"logo-menu\", \"badge\": { \"size\": 100 } } ],", "surfaces[id=menubar].center[0].badge.size")]
+    [InlineData("\"center\": [],", "\"center\": [ { \"module\": \"logo-menu\", \"badge\": { \"color\": \"red\" } } ],", "surfaces[id=menubar].center[0].badge.color")]
+    [InlineData("\"center\": [],", "\"center\": [ { \"module\": \"logo-menu\", \"badge\": \"red\" } ],", "surfaces[id=menubar].center[0].badge")]
     public void Bad_floating_bar_and_apps_values_are_errors(string from, string to, string path)
     {
         var r = LoadSample(json: Replace(from, to));
