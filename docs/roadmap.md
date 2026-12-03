@@ -314,8 +314,8 @@ polished, macOS-like interface; **6b** ships a real default theme built on it.
 - [x] Replace the native Windows window frame (title bar, borders) with Veneer's own, drawn in the app's style
       (`VeneerWindow`: settings, the taskbar import offer, the profile name dialog). Keeps move, resize, snap layouts
       (checked by hit test), minimize/maximize/close, Alt+Space, Win+arrows, rounded corners and the shadow.
-- [ ] By hand (no simulated input here): the snap layouts flyout over Maximize, dragging the title bar, resizing
-      from the edges, a monitor above 100% scaling.
+- [x] By hand (no simulated input here; the author, 2026-12-03): the snap layouts flyout over Maximize, dragging
+      the title bar, resizing from the edges, a monitor above 100% scaling.
 - [ ] Later, if wanted: the window frame styled by the theme (for example Aqua-style buttons). Needs a theme format
       section; the frame now has one fixed Veneer style.
 
@@ -439,15 +439,15 @@ These need hardware or conditions the test PC lacks. They are checked as soon as
 - [ ] Logoff and shutdown while the taskbar is hidden.
 - [ ] ARM64 build.
 
-By hand before v0.1.0, with the release zip:
+By hand before v0.1.0 (all done by the author, 2026-12-01 to 2026-12-03, on the dev build):
 
-- [ ] Recycle Bin: "Empty Recycle Bin…" (Windows' confirmation, both answers) and a real drag of a file from
+- [x] Recycle Bin: "Empty Recycle Bin…" (Windows' confirmation, both answers) and a real drag of a file from
       Explorer onto the dock's bin.
-- [ ] Explorer restart (Task Manager › Windows Explorer › Restart): bars and dock come back, taskbar stays hidden,
+- [x] Explorer restart (Task Manager › Windows Explorer › Restart): bars and dock come back, taskbar stays hidden,
       the Recycle Bin item still follows the bin.
-- [ ] Settings window: snap layouts flyout over Maximize, title bar drag, resize from the edges.
-- [ ] Display scaling above 100% (for example 125%): bars, dock and Settings sharp and in place.
-- [ ] Energy saver on: the log says "effects: reduced" and the glass turns solid; off again: glass comes back.
+- [x] Settings window: snap layouts flyout over Maximize, title bar drag, resize from the edges.
+- [x] Display scaling above 100% (for example 125%): bars, dock and Settings sharp and in place.
+- [x] Energy saver on: the log says "effects: reduced" and the glass turns solid; off again: glass comes back.
 
 ## Ideas from FluidWin
 
