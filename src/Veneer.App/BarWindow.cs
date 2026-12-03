@@ -38,7 +38,7 @@ sealed class BarWindow : Window
         this.bar = bar;
         this.strip = strip;
         this.dpi = dpi;
-        slide = new SlideAnimation(ApplySlide, _ => ApplyVisibility());
+        slide = new SlideAnimation($"slide-{bar.Id}", ApplySlide, _ => ApplyVisibility());
         conceal.Tick += (_, _) =>
         {
             // Still on the bar, or one of its menus is open: ask again at the next tick.
@@ -116,7 +116,7 @@ sealed class BarWindow : Window
             // A GlassPlate hides its window's WPF content, so the modules live in a transparent window on top (as the
             // dock's icons do); this window keeps only an almost invisible shape and reserves the screen strip.
             Content = new Border { Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), CornerRadius = new CornerRadius(bar.CornerRadius) };
-            modules = new BarModulesWindow(root);
+            modules = new BarModulesWindow(root, SwitchesApps);
             if (bar.AutoHide)
             {
                 modules.MouseEnter += (_, _) => conceal.Stop();
@@ -158,6 +158,9 @@ sealed class BarWindow : Window
                     SurfaceWindow.RemoveShadow(hwnd);
             }
 
+            if (SwitchesApps)
+                SurfaceWindow.AllowActivation(hwnd); // see DockIconsWindow: clicks on apps must bring them to the front
+
             appBar = new AppBar(hwnd);
             appBar.FullScreenChanged += full => FullScreenChanged?.Invoke(full);
             appBar.Moved += Follow;
@@ -170,6 +173,8 @@ sealed class BarWindow : Window
     BarModulesWindow? modules;
 
     bool Floating => margin > 0 || radius > 0;
+
+    bool SwitchesApps => bar.Modules.Any(m => m.Module == "apps");
 
     // Above the radius DWM can round, DWM's backdrop and frame would fill the square corners (see DockWindow).
     // Without blur, DWM's extended frame would show its dark frame color through a see-through background.
@@ -333,7 +338,7 @@ sealed class BarWindow : Window
     {
         nint hwnd;
 
-        public BarModulesWindow(FrameworkElement content)
+        public BarModulesWindow(FrameworkElement content, bool activateOnClick)
         {
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -347,6 +352,8 @@ sealed class BarWindow : Window
             {
                 hwnd = new WindowInteropHelper(this).Handle;
                 SurfaceWindow.MakeOverlay(hwnd);
+                if (activateOnClick)
+                    SurfaceWindow.AllowActivation(hwnd);
             };
         }
 

@@ -114,6 +114,8 @@ public static class WindowTools
     public static nint AtPoint(int x, int y) =>
         PInvoke.GetAncestor(PInvoke.WindowFromPoint(new System.Drawing.Point(x, y)), GET_ANCESTOR_FLAGS.GA_ROOT);
 
+    public static bool IsMinimized(nint hwnd) => PInvoke.IsIconic((HWND)hwnd);
+
     /// <summary>The window belongs to Veneer itself (a surface, menu or dialog).</summary>
     public static unsafe bool IsOwn(nint hwnd)
     {
@@ -158,15 +160,23 @@ public static class WindowTools
 
     /// <summary>
     /// Brings a window to the front, restoring it if minimized. Allowed because the user just clicked one of our
-    /// windows (Windows lets the process that received the last input set the foreground window).
+    /// windows (Windows lets the process that received the last input set the foreground window). False when Windows
+    /// refused the foreground (the window may still come back from minimized, behind the others).
     /// </summary>
-    public static void Activate(nint hwnd)
+    public static unsafe bool Activate(nint hwnd)
     {
         var h = (HWND)hwnd;
+        uint pid;
+        PInvoke.GetWindowThreadProcessId(h, &pid);
+        // Hand our foreground right to the app too: its own activation, when it handles the restore below, then
+        // succeeds even if ours came too early.
+        PInvoke.AllowSetForegroundWindow(pid);
+        // Foreground first, restore after: a restore that runs first can land behind the window in front.
+        bool ok = PInvoke.SetForegroundWindow(h);
         // Async: ShowWindow on another process's window waits for it, and a hung app would freeze the dock.
         if (PInvoke.IsIconic(h))
             PInvoke.ShowWindowAsync(h, SHOW_WINDOW_CMD.SW_RESTORE);
-        PInvoke.SetForegroundWindow(h);
+        return ok;
     }
 
     /// <summary>

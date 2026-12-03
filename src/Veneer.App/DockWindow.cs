@@ -38,6 +38,7 @@ sealed class DockWindow : Window
     readonly SlideAnimation slide;
     PixelRect basePlate; // where Place() put the plate
     PixelRect origin; // basePlate moved by the auto-hide slide; the plate stretches from here while icons are magnified
+    int room; // extra window length on each side for the stretched glass (0: the window itself stretches)
 
     public DockWindow(Theme theme, DockSurface dock, PixelRect area, uint dpi, AppWindowTracker tracker, string? overridesPath)
     {
@@ -46,7 +47,7 @@ sealed class DockWindow : Window
         this.area = area;
         this.dpi = dpi;
         this.tracker = tracker;
-        slide = new SlideAnimation(ApplySlide, _ => ApplyVisibility());
+        slide = new SlideAnimation($"slide-{dock.Id}", ApplySlide, _ => ApplyVisibility());
         var extras = new List<string>();
         if (dock.Downloads)
             extras.Add(DockModel.Downloads);
@@ -221,15 +222,27 @@ sealed class DockWindow : Window
             Edge.Right => area with { Left = area.Right - strip },
             _ => area with { Top = area.Bottom - strip },
         };
+        // With composition glass the window is made long enough for the most magnified row once, and the glass is
+        // stretched inside it: resizing this per-pixel transparent window on every frame cost ~10 ms (frame log).
+        room = plate is not null && dock.Magnification.Enabled
+            ? SurfaceLayout.ToPhysical(dock.IconSize * (dock.Magnification.MaxScale - 1) * (dock.Magnification.Radius + 1), dpi)
+            : 0;
+        if (room > 0)
+            Content = null; // fully click-through: the icons window above takes the clicks on the plate
+        PixelRect placed = default;
         // An auto-hidden dock never reserves space: it covers windows only while shown.
-        appBar.Place(dock.Edge, desired, dock.ReserveSpace && !dock.AutoHide, granted => DockModel.Place(granted, dock.Edge, length, Thickness, margin));
-        plate?.Resize(appBar.Bounds.Width, appBar.Bounds.Height);
-        basePlate = origin = appBar.Bounds;
-        icons.Place(appBar.Bounds, area);
+        appBar.Place(dock.Edge, desired, dock.ReserveSpace && !dock.AutoHide, granted =>
+        {
+            placed = DockModel.Place(granted, dock.Edge, length, Thickness, margin);
+            return Along(placed, room, room, granted);
+        });
+        basePlate = origin = placed;
+        DrawPlate(basePlate);
+        icons.Place(basePlate, area);
         if (dock.AutoHide)
         {
             trigger ??= new EdgeTrigger(() => SetRevealed(true));
-            trigger.Place(appBar.Bounds, area, dock.Edge);
+            trigger.Place(basePlate, area, dock.Edge);
         }
 
         if (slide.Progress > 0)
@@ -267,13 +280,41 @@ sealed class DockWindow : Window
         if (appBar is null || closed || origin.Width == 0)
             return;
         int b = SurfaceLayout.ToPhysical(before, dpi), a = SurfaceLayout.ToPhysical(after, dpi);
-        var rect = dock.Edge is Edge.Left or Edge.Right
-            ? origin with { Top = origin.Top - b, Bottom = origin.Bottom + a }
-            : origin with { Left = origin.Left - b, Right = origin.Right + a };
-        if (rect == appBar.Bounds)
+        long work = System.Diagnostics.Stopwatch.GetTimestamp();
+        if (room > 0)
+        {
+            DrawPlate(Along(origin, b, a, appBar.Bounds)); // inside the window, which never resizes
+        }
+        else
+        {
+            var rect = Along(origin, b, a, null);
+            if (rect == appBar.Bounds)
+                return;
+            appBar.MoveWindow(rect);
+            plate?.Resize(rect.Width, rect.Height);
+        }
+
+        FrameLog.Step("dock-plate", work);
+    }
+
+    // The plate rect grown along the dock by before/after pixels, kept inside limit when given.
+    PixelRect Along(PixelRect r, int before, int after, PixelRect? limit)
+    {
+        var grown = dock.Edge is Edge.Left or Edge.Right
+            ? r with { Top = r.Top - before, Bottom = r.Bottom + after }
+            : r with { Left = r.Left - before, Right = r.Right + after };
+        return limit is { } l
+            ? new PixelRect(Math.Max(grown.Left, l.Left), Math.Max(grown.Top, l.Top), Math.Min(grown.Right, l.Right), Math.Min(grown.Bottom, l.Bottom))
+            : grown;
+    }
+
+    // The glass at this screen rect, inside the plate window.
+    void DrawPlate(PixelRect r)
+    {
+        if (appBar is null)
             return;
-        appBar.MoveWindow(rect);
-        plate?.Resize(rect.Width, rect.Height);
+        var w = appBar.Bounds;
+        plate?.SetBounds(r.Left - w.Left, r.Top - w.Top, r.Width, r.Height);
     }
 
     /// <summary>Plate and icons are shown unless a full-screen app is in front or the auto-hidden dock is tucked away.</summary>
@@ -497,7 +538,7 @@ sealed class DockWindow : Window
     public bool Revealed => revealed;
 
     /// <summary>Where the plate is, in physical pixels.</summary>
-    public PixelRect Bounds => appBar?.Bounds ?? default;
+    public PixelRect Bounds => origin;
 
     /// <summary>The icons' drawing surface, for a WPF-only rendering in self-tests.</summary>
     public FrameworkElement? IconsView => icons.Content as FrameworkElement;

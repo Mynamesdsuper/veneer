@@ -24,9 +24,6 @@ sealed class DockIconsWindow : Window
     const double DragThreshold = 6;
     static readonly TimeSpan Ramp = TimeSpan.FromMilliseconds(160);
 
-    // A per-pixel transparent window gets Rendering callbacks far above the display rate (over 1000 per second
-    // measured): cap the work to about 120 updates per second.
-    static readonly TimeSpan MinFrame = TimeSpan.FromMilliseconds(8);
     readonly System.Windows.Threading.DispatcherTimer concealDelay = new() { Interval = TimeSpan.FromMilliseconds(600) };
 
     readonly DockWindow owner;
@@ -42,6 +39,7 @@ sealed class DockIconsWindow : Window
     double targetStrength;
     bool animating;
     TimeSpan lastFrame;
+    bool hoverDirty, hoverTicking;
     int pressIndex = -1;
     Point pressPoint;
     bool dragging;
@@ -68,11 +66,18 @@ sealed class DockIconsWindow : Window
         {
             hwnd = new WindowInteropHelper(this).Handle;
             SurfaceWindow.MakeOverlay(hwnd);
+            SurfaceWindow.AllowActivation(hwnd); // a click must give us the right to bring an app to the front
         };
         MouseMove += OnMouseMove;
-        MouseEnter += (_, _) => concealDelay.Stop();
+        MouseEnter += (_, _) =>
+        {
+            concealDelay.Stop();
+            HoverTicks(true);
+        };
         MouseLeave += (_, _) =>
         {
+            HoverTicks(false);
+            hoverDirty = false;
             if (dragging)
                 return;
             Animate(0);
@@ -104,6 +109,7 @@ sealed class DockIconsWindow : Window
         };
         Closed += (_, _) =>
         {
+            HoverTicks(false);
             StopAnimation();
             concealDelay.Stop();
         };
@@ -400,7 +406,29 @@ sealed class DockIconsWindow : Window
         else if (strength < 1)
             Animate(1);
         else
-            Relayout();
+            hoverDirty = true; // drawn at the next frame (HoverTick): a fast mouse sends several moves per frame
+    }
+
+    // While the mouse is on the dock: at most one hover layout per DWM frame.
+    void HoverTick()
+    {
+        if (!hoverDirty || animating || dragging)
+            return;
+        hoverDirty = false;
+        long work = Stopwatch.GetTimestamp();
+        Relayout();
+        FrameLog.Step("dock-hover", work);
+    }
+
+    void HoverTicks(bool on)
+    {
+        if (on == hoverTicking)
+            return;
+        hoverTicking = on;
+        if (on)
+            FrameTicker.Add(HoverTick);
+        else
+            FrameTicker.Remove(HoverTick);
     }
 
     void Animate(double target)
@@ -410,20 +438,22 @@ sealed class DockIconsWindow : Window
             return;
         animating = true;
         lastFrame = TimeSpan.Zero;
-        CompositionTarget.Rendering += OnFrame; // only while animating: an idle dock costs nothing
+        FrameLog.Begin("dock-ramp");
+        FrameTicker.Add(OnFrame); // only while animating: an idle dock costs nothing
     }
 
-    void OnFrame(object? sender, EventArgs e)
+    // One step per DWM composition (FrameTicker, see SlideAnimation), by the time elapsed.
+    void OnFrame()
     {
-        var now = ((RenderingEventArgs)e).RenderingTime;
-        if (lastFrame != TimeSpan.Zero && now - lastFrame < MinFrame)
-            return;
+        var now = TimeSpan.FromTicks(System.Diagnostics.Stopwatch.GetElapsedTime(0).Ticks);
         double step = lastFrame == TimeSpan.Zero ? 0.25 : (now - lastFrame).TotalMilliseconds / Ramp.TotalMilliseconds;
         lastFrame = now;
         strength = targetStrength > strength ? Math.Min(targetStrength, strength + step) : Math.Max(targetStrength, strength - step);
         if (strength == 0)
             cursor = null;
+        long work = Stopwatch.GetTimestamp();
         Relayout();
+        FrameLog.Step("dock-ramp", work);
         if (strength == targetStrength && !Bouncing)
         {
             bounceIndex = -1;
@@ -437,7 +467,7 @@ sealed class DockIconsWindow : Window
         if (!animating)
             return;
         animating = false;
-        CompositionTarget.Rendering -= OnFrame;
+        FrameTicker.Remove(OnFrame);
     }
 
     // ----- click, menu, drag -----
@@ -586,7 +616,7 @@ sealed class DockIconsWindow : Window
 
     /// <summary>
     /// Debug self-test: moves a virtual cursor across the dock for two seconds at full magnification, one step per
-    /// rendered frame, and logs the frame rate and the slowest frame.
+    /// DWM frame (FrameTicker, as the real animations), and logs the frame rate and the slowest frame.
     /// </summary>
     public void Sweep()
     {
@@ -596,25 +626,25 @@ sealed class DockIconsWindow : Window
         var frames = new List<double>();
         double last = 0;
         strength = 1;
-        EventHandler? handler = null;
-        handler = (_, _) =>
+        Action? tick = null;
+        tick = () =>
         {
             double t = clock.Elapsed.TotalMilliseconds;
-            if (t - last < MinFrame.TotalMilliseconds)
-                return;
             frames.Add(t - last);
             last = t;
             cursor = row * Math.Min(1, t / 2000);
+            long work = Stopwatch.GetTimestamp();
             Relayout();
+            FrameLog.Step("dock-sweep", work);
             if (t < 2000)
                 return;
-            CompositionTarget.Rendering -= handler;
+            FrameTicker.Remove(tick!);
             strength = 0;
             cursor = null;
             Relayout();
             var steady = frames.Skip(1).ToList();
             Log.Write($"dock sweep: {steady.Count} frames in {t:F0} ms = {steady.Count / (t / 1000):F1} fps, slowest {steady.DefaultIfEmpty(0).Max():F1} ms");
         };
-        CompositionTarget.Rendering += handler;
+        FrameTicker.Add(tick);
     }
 }

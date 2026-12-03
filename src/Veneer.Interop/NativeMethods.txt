@@ -91,3 +91,6 @@ GetGuiResources
 WindowFromPoint
 GetAncestor
 IsWindow
+DwmGetCompositionTimingInfo
+AllowSetForegroundWindow
+DwmFlush

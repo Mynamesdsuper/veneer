@@ -70,6 +70,8 @@ sealed class App : Application
     {
         base.OnStartup(e);
         StallWatch.Start(Dispatcher);
+        if (options.FrameLog)
+            FrameLog.Start();
         CreateMessageWindow();
 
         themes.Loaded += r => Dispatcher.BeginInvoke(() => OnThemeLoaded(r));
@@ -747,6 +749,7 @@ sealed class App : Application
         finally
         {
             taskbar.Restore("exit");
+            Step(FrameLog.Finish); // after the restore: summing up a long frame log must not delay the taskbar
             Log.Write($"exit ({StallWatch.Summary})");
             Log.Flush(); // a crash may end the process before the log thread runs again
         }

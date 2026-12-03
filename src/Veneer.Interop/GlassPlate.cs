@@ -78,10 +78,18 @@ public sealed class GlassPlate
         set => root.Opacity = value;
     }
 
-    /// <summary>Call after every resize, with the window size in physical pixels.</summary>
-    public void Resize(int width, int height)
+    /// <summary>Call after every resize, with the window size in physical pixels: the plate fills the window.</summary>
+    public void Resize(int width, int height) => SetBounds(0, 0, width, height);
+
+    /// <summary>
+    /// Draws the plate at this rectangle inside its window (physical pixels). Only composition values change: no window
+    /// resize and no WPF redraw, so it is cheap enough for every animation frame.
+    /// </summary>
+    public void SetBounds(int x, int y, int width, int height)
     {
+        clip.Offset = new Vector2(x, y);
         clip.Size = new Vector2(width, height);
+        outline.Offset = new Vector2(x + edge / 2, y + edge / 2);
         outline.Size = new Vector2(Math.Max(0, width - edge), Math.Max(0, height - edge));
     }
 

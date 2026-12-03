@@ -6,7 +6,7 @@ namespace Veneer.App;
 /// <summary>
 /// Command line:
 /// <code>
-///   Veneer.App [--theme &lt;folder&gt;] [--variant &lt;name&gt;] [--overrides &lt;file&gt;] [--keep-taskbar] [--quit-after &lt;seconds&gt;]
+///   Veneer.App [--theme &lt;folder&gt;] [--variant &lt;name&gt;] [--overrides &lt;file&gt;] [--keep-taskbar] [--quit-after &lt;seconds&gt;] [--frame-log]
 ///   Veneer.App --restore-taskbar     give the taskbar back by hand and exit
 ///   Veneer.App --restore-windows-settings   put back the wallpaper, accent and light/dark Veneer changed
 ///   Veneer.App --watchdog &lt;pid&gt;     internal: started by Veneer itself
@@ -68,6 +68,7 @@ static class Program
             Value(args, "--variant"),
             Value(args, "--overrides"),
             KeepTaskbar: args.Contains("--keep-taskbar"),
+        FrameLog: args.Contains("--frame-log"),
             SelfTest: Value(args, "--self-test"),
             QuitAfter: double.TryParse(Value(args, "--quit-after"), System.Globalization.CultureInfo.InvariantCulture, out double s) && s is > 0 and <= 2_000_000 ? s : null); // DispatcherTimer caps at ~24 days
         DockWindow.Demo = args.Contains("--demo"); // screenshots for the public repository: no personal apps shown
@@ -104,4 +105,4 @@ static class Program
     }
 }
 
-sealed record Options(string? Theme, string? Variant, string? Overrides, bool KeepTaskbar, string? SelfTest, double? QuitAfter = null);
+sealed record Options(string? Theme, string? Variant, string? Overrides, bool KeepTaskbar, string? SelfTest, double? QuitAfter = null, bool FrameLog = false);

@@ -13,13 +13,11 @@ namespace Veneer.App;
 /// moves its windows and fades them (opacity 1 - progress) in <c>apply</c>; <c>finished</c> gets true once it is
 /// fully tucked away.
 /// </summary>
-sealed class SlideAnimation(Action<double> apply, Action<bool> finished)
+sealed class SlideAnimation(string name, Action<double> apply, Action<bool> finished)
 {
     static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(300);
-    static readonly TimeSpan MinFrame = TimeSpan.FromMilliseconds(8); // Rendering runs far above the display rate for layered windows
     double from, to;
     long started;
-    TimeSpan lastFrame;
     bool running;
 
     /// <summary>Reduced effects (transparency off, energy saver): surfaces appear and go without sliding.</summary>
@@ -41,12 +39,13 @@ sealed class SlideAnimation(Action<double> apply, Action<bool> finished)
             return;
         }
 
+        FrameLog.Begin(name);
         from = Progress;
         started = Stopwatch.GetTimestamp();
         if (!running)
         {
             running = true;
-            CompositionTarget.Rendering += Tick;
+            FrameTicker.Add(Tick);
         }
     }
 
@@ -55,18 +54,17 @@ sealed class SlideAnimation(Action<double> apply, Action<bool> finished)
         if (!running)
             return;
         running = false;
-        CompositionTarget.Rendering -= Tick;
+        FrameTicker.Remove(Tick);
     }
 
-    void Tick(object? sender, EventArgs e)
+    // One step per DWM composition (FrameTicker), placed by the time elapsed.
+    void Tick()
     {
-        var now = ((RenderingEventArgs)e).RenderingTime;
-        if (now - lastFrame < MinFrame)
-            return;
-        lastFrame = now;
-        double t = Math.Min(1, Stopwatch.GetElapsedTime(started) / Duration);
+        double t = Math.Clamp(Stopwatch.GetElapsedTime(started) / Duration, 0, 1);
         Progress = from + (to - from) * SurfaceLayout.EaseOut(t); // fast start, soft landing, both ways
+        long work = Stopwatch.GetTimestamp();
         apply(Progress);
+        FrameLog.Step(name, work);
         if (t < 1)
             return;
         Stop();

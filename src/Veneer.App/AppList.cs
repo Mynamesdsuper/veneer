@@ -65,19 +65,22 @@ sealed class AppList(string surfaceId, IReadOnlyList<string> pinned, AppWindowTr
     {
         if (item.Running is { Windows.Count: > 0 } app)
         {
-            // The app the user was in: a click on our surface can briefly make our own window the foreground one.
-            nint front = ForegroundWatcher.Current;
+            // The app the user was in, from the foreground events: GetForegroundWindow at click time was seen to disagree
+            // (our own window, or the window before), and a minimized window can stay "foreground" after show desktop.
             nint user = Modules.Foreground.LastOther;
-            if (app.Windows.Contains(user) && (front == user || WindowTools.IsOwn(front)))
+            if (app.Windows.Contains(user) && !WindowTools.IsMinimized(user))
             {
                 Log.Write($"{surfaceId}: minimize {item.Key}");
                 WindowTools.Minimize(user);
                 return false;
             }
 
+            nint front = ForegroundWatcher.Current;
+
             // The window used most recently, looked up now (foreground changes do not trigger a refresh).
-            Log.Write($"{surfaceId}: activate {item.Key} (in front: {WindowTools.ClassOf(front)})"); // the class only: titles are personal
-            WindowTools.Activate(app.Windows.MaxBy(tracker.LastActive));
+            bool ok = WindowTools.Activate(app.Windows.MaxBy(tracker.LastActive));
+            // Classes only: titles are personal.
+            Log.Write($"{surfaceId}: activate {item.Key} (in front: {WindowTools.ClassOf(front)}, last app: {WindowTools.ClassOf(user)}){(ok ? "" : ", foreground refused")}");
             return false;
         }
 

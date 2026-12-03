@@ -49,6 +49,38 @@ C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 202
   General (author: a separate preference); it writes the same `autoHide` override on the theme's top bars. Every
   rebuild now re-maximizes maximized windows when the reserved strips changed (turning a bar to auto-hide left
   maximized apps below the old bar's strip). The dock magnification ramp is 160 ms with a smoothstep.
+- **After the second hand test**: animations looked choppy. The author's display runs at 164 Hz (6.1 ms a frame).
+  The first fix (step only when DWM's frame counter moved) was not enough; a frame log then showed why.
+- **Frame log** (`--frame-log`, off by default): one CSV row in `logs\frames.csv` per frame Veneer draws (slides,
+  dock magnification ramp, dock hover): time since the previous step, refreshes since it, UI thread work, DWM's
+  refresh period and its missed/dropped/late counters; a summary per kind goes to the main log at exit. A background
+  thread writes the file. Findings (sandbox, 6 reveal/hide cycles each):
+  - Animations were driven by WPF's `CompositionTarget.Rendering`, which does not beat evenly: with only window moves
+    (a slide without fade) it slowed to one step every ~31 ms; with the fade it gave 6 ms steps with 20-35 ms gaps
+    (p99 29-35 ms).
+  - DWM's `cFrame` and `cRefresh` advanced 2-4 times per 6 ms refresh on this PC (it also has two virtual displays),
+    so they cannot count frames; refreshes are counted from the time and the refresh period.
+  - Now a background thread waits for each DWM composition (`DwmFlush`) and posts one step to the UI thread, never two
+    queued (`FrameTicker`); it runs only while something animates or the mouse is on the dock. Steps p50/p95/p99:
+    bar 6.0/6.9/7.3 ms, dock 6.0/7.4/9.2 ms, both at once about 99% on the next refresh. The dock fade costs
+    1.2 ms of UI thread work a step (p99 4.6-5.4 ms), so it stays. Dock hover layouts are drawn at most once per
+    frame instead of once per mouse move.
+  - The author's 15-minute run with `--frame-log` (5,805 frames, DWM missed/dropped 0): bar slide 93% on the next
+    refresh, dock slide 84%, dock magnification ramp 70% with 4.5 ms of work a step (p99 17, max 40 ms). A split
+    measurement put it on the plate: resizing the per-pixel transparent plate window cost 9.8 ms a frame. With
+    composition glass the plate window is now made long enough for the most magnified row once
+    (`iconSize × (maxScale − 1) × (radius + 1)` on each side) and only the glass is stretched inside it
+    (`GlassPlate.SetBounds`: composition values, no resize, no WPF redraw); the window has no content, so its empty
+    ends let clicks through, and the icons window takes the clicks on the plate. Plate step 0.01 ms; the dock sweep
+    went from 61-73 fps to 161-165 fps at 164 Hz (the sweep self-test now runs on `FrameTicker` too). Minimize on
+  click now trusts only the foreground events (the last app window seen there), and never "minimizes" a window that
+  is already minimized: after show desktop the minimized window stayed the foreground one, so the dock kept
+  minimizing it instead of bringing it back.
+- Dock names: an exe with no file description (a Steam game) gave the shell's name, the file name with `.exe`, and an
+  AppUserModelID missing from the Apps folder (Steam's `valve.steam.client`, on `steamwebhelper.exe`) gave the exe
+  file name. The window title now comes before the file name ("Rayman Legends Retold", "Steam"); the file name is not
+  cached, so a pinned app that starts later gets its title. The bar's active-app name keeps the file name first: a
+  title there changes with the open document.
 
 ## 2026-12-01: Release packaging, sandboxed tests, theme format 1 (Phase 9c)
 

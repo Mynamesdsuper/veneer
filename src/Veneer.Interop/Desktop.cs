@@ -39,6 +39,42 @@ public static class Monitors
     }
 }
 
+/// <summary>
+/// DWM's frame clock, so animations step exactly once per composed frame at the display's own rate (60, 144 Hz...),
+/// with the time of the frame they will appear in, instead of a fixed timer that beats against the refresh rate.
+/// </summary>
+public static class FrameClock
+{
+    /// <summary>
+    /// The display refresh count (one per vblank; DWM's own frame count runs faster), and when the next refresh reaches the screen (QPC ticks, the clock of
+    /// <see cref="System.Diagnostics.Stopwatch.GetTimestamp"/>). Null when DWM does not answer.
+    /// </summary>
+    public static unsafe (ulong Frame, long ShownAt)? Now()
+    {
+        var info = new Windows.Win32.Graphics.Dwm.DWM_TIMING_INFO { cbSize = (uint)sizeof(Windows.Win32.Graphics.Dwm.DWM_TIMING_INFO) };
+        if (PInvoke.DwmGetCompositionTimingInfo(default, &info).Failed)
+            return null;
+        return (info.cRefresh, (long)(info.qpcVBlank + info.qpcRefreshPeriod));
+    }
+
+    /// <summary>
+    /// Blocks until DWM's next composition (call it on a background thread only). False when DWM does not answer.
+    /// </summary>
+    public static bool WaitForFrame() => PInvoke.DwmFlush().Succeeded;
+
+    /// <summary>
+    /// DWM's counters for <c>--frame-log</c>: the refresh count, the refresh period (QPC ticks) and the running totals of
+    /// frames DWM missed, dropped or composed late. Null when DWM does not answer.
+    /// </summary>
+    public static unsafe (ulong Frame, long RefreshPeriod, ulong Missed, ulong Dropped, ulong Late)? Counters()
+    {
+        var info = new Windows.Win32.Graphics.Dwm.DWM_TIMING_INFO { cbSize = (uint)sizeof(Windows.Win32.Graphics.Dwm.DWM_TIMING_INFO) };
+        if (PInvoke.DwmGetCompositionTimingInfo(default, &info).Failed)
+            return null;
+        return (info.cRefresh, (long)info.qpcRefreshPeriod, info.cFramesMissed, info.cFramesDropped, info.cFramesLate);
+    }
+}
+
 /// <summary>Reports the foreground window as it changes (WinEvent hook, no polling). Create it on a thread with a message loop.</summary>
 public sealed class ForegroundWatcher : IDisposable
 {

@@ -142,11 +142,18 @@ static class DockIcons
         if (Names.TryGetValue(item.Key, out string? name))
             return name;
         string? parsing = ParsingName(item);
-        // For an exe the shell's name is the file name ("explorer.exe"); its description is the app name.
-        name = (Aumid(item) is null && parsing is not null && System.IO.File.Exists(parsing) ? Description(parsing) : null)
-            ?? (parsing is not null ? ShellItems.DisplayName(parsing) : null)
-            ?? (item.Running?.ExePath is { } exe ? System.IO.Path.GetFileNameWithoutExtension(exe) : item.Pinned) ?? "";
-        Names[item.Key] = name;
-        return name;
+        bool file = parsing is not null && System.IO.File.Exists(parsing);
+        // For an exe the shell's name is the file name ("explorer.exe"); its description is the app name. Without a
+        // description (games), or with an AppUserModelID missing from the Apps folder (Steam), the window title is.
+        // shortcut: a title can carry a document name; it is used only when nothing better exists.
+        string? title = item.Running?.Windows.FirstOrDefault() is { } w and not 0 ? WindowTools.TitleOf(w) : null;
+        name = (Aumid(item) is null && file ? Description(parsing!) : null)
+            ?? (parsing is not null && !file ? ShellItems.DisplayName(parsing) : null)
+            ?? (string.IsNullOrWhiteSpace(title) ? null : title.Trim());
+        if (name is not null)
+            Names[item.Key] = name;
+        // The file name is not cached: once the app runs, its window title can do better.
+        string? path = item.Running?.ExePath ?? (file ? parsing : null);
+        return name ?? (path is not null ? System.IO.Path.GetFileNameWithoutExtension(path) : item.Pinned) ?? "";
     }
 }
