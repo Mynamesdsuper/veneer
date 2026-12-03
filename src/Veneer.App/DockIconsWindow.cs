@@ -35,6 +35,7 @@ sealed class DockIconsWindow : Window
     readonly List<FrameworkElement> cellViews = [];
     readonly List<FrameworkElement?> indicators = [];
     nint hwnd;
+    PixelRect bounds; // where Place() put this window
     Rect plate; // the plate inside this window, in DIPs
     double? cursor; // along the row, from its start
     double strength; // 0 = no magnification, 1 = full
@@ -81,7 +82,9 @@ sealed class DockIconsWindow : Window
         concealDelay.Tick += (_, _) =>
         {
             concealDelay.Stop();
-            if (!IsMouseOver)
+            if (Modules.MenuOpen)
+                concealDelay.Start(); // a dock menu is open: ask again later
+            else if (!IsMouseOver)
                 owner.SetRevealed(false);
         };
         AllowDrop = true; // files dragged from Explorer onto the Recycle Bin item
@@ -93,6 +96,11 @@ sealed class DockIconsWindow : Window
         {
             if (IndexAt(Along(e.GetPosition(canvas))) is >= 0 and var i)
                 OpenMenu(i);
+        };
+        MouseUp += (_, e) =>
+        {
+            if (e.ChangedButton == MouseButton.Middle && !dragging && IndexAt(Along(e.GetPosition(canvas))) is >= 0 and var i)
+                owner.LaunchNew(owner.Items[i]);
         };
         Closed += (_, _) =>
         {
@@ -138,6 +146,7 @@ sealed class DockIconsWindow : Window
 
         // Create the window without showing it: the plate decides visibility (auto-hide, full screen).
         new WindowInteropHelper(this).EnsureHandle();
+        bounds = r;
         SurfaceWindow.PlaceTopmost(hwnd, r); // also lifts it above the plate, which just moved to the top too
         Width = r.Width / scale;
         Height = r.Height / scale;
@@ -150,6 +159,10 @@ sealed class DockIconsWindow : Window
         hitArea.Height = plate.Height;
         Relayout();
     }
+
+    /// <summary>Auto-hide slide: moves the window by that many pixels from where <see cref="Place"/> put it.</summary>
+    public void Shift(int dx, int dy) =>
+        SurfaceWindow.PlaceTopmost(hwnd, new PixelRect(bounds.Left + dx, bounds.Top + dy, bounds.Right + dx, bounds.Bottom + dy));
 
     /// <summary>Recreates the icon views for <see cref="DockWindow.Items"/>.</summary>
     public void Rebuild()

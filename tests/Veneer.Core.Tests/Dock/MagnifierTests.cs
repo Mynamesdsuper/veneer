@@ -61,7 +61,22 @@ public class MagnifierTests
     {
         Assert.Empty(Magnifier.Layout([], 6, 10, 2, 3));
         Assert.All(Magnifier.Layout(FiveIcons, 6, -500, 2, 3), c => Assert.False(double.IsNaN(c.Start)));
-        Assert.All(Magnifier.Layout(FiveIcons, 6, 5000, 2, 3), c => Assert.Equal(1, c.Scale));
+        // Counts as the end of the row (264).
+        Assert.Equal(Magnifier.Layout(FiveIcons, 6, 264, 2, 3), Magnifier.Layout(FiveIcons, 6, 5000, 2, 3));
+    }
+
+    [Theory]
+    [InlineData(-10, -60)] // before the first icon, over the stretched plate
+    [InlineData(274, 330)] // after the last icon (the row ends at 264)
+    public void Cursor_past_the_ends_does_not_drag_the_row_along(double near, double far)
+    {
+        // The plate stretches with the row and keeps the mouse over the dock: if the row followed a cursor past its
+        // ends, the plate would grow again and again as the mouse moves outward.
+        var a = Magnifier.Layout(FiveIcons, 6, near, 1.8, 2);
+        var b = Magnifier.Layout(FiveIcons, 6, far, 1.8, 2);
+
+        Assert.Equal(a.Select(c => c.Start), b.Select(c => c.Start));
+        Assert.Equal(a.Select(c => c.Length), b.Select(c => c.Length));
     }
 
     [Fact]

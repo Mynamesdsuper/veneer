@@ -57,6 +57,13 @@ public sealed class ProfileStore(string root)
         set => WriteSetting("pinImportOffered", value);
     }
 
+    /// <summary>A click on the bottom-right screen corner shows the desktop, like on the Windows taskbar. On by default.</summary>
+    public bool ShowDesktopCorner
+    {
+        get => ReadSettings()?["showDesktopCorner"] is not JsonValue v || !v.TryGetValue(out bool b) || b;
+        set => WriteSetting("showDesktopCorner", value);
+    }
+
     JsonObject? ReadSettings()
     {
         try

@@ -100,6 +100,32 @@ public static class SurfaceLayout
         return new PixelRect(work.Left - inset, work.Top - inset, work.Right + inset, work.Bottom + inset);
     }
 
+    /// <summary>
+    /// Auto-hide slide: <paramref name="surface"/> moved toward its <paramref name="edge"/>, from where it is
+    /// (<paramref name="progress"/> 0) to just past the outer side of <paramref name="outer"/> (1), with ease in and out.
+    /// <paramref name="outer"/> is the strip or area whose edge the surface sits on.
+    /// </summary>
+    public static PixelRect Tucked(PixelRect surface, PixelRect outer, Edge edge, double progress)
+    {
+        double t = Math.Clamp(progress, 0, 1);
+        t = t * t * (3 - 2 * t);
+        int distance = edge switch
+        {
+            Edge.Top => surface.Bottom - outer.Top,
+            Edge.Bottom => outer.Bottom - surface.Top,
+            Edge.Left => surface.Right - outer.Left,
+            _ => outer.Right - surface.Left,
+        };
+        int d = (int)Math.Round(Math.Max(0, distance) * t);
+        return edge switch
+        {
+            Edge.Top => surface with { Top = surface.Top - d, Bottom = surface.Bottom - d },
+            Edge.Bottom => surface with { Top = surface.Top + d, Bottom = surface.Bottom + d },
+            Edge.Left => surface with { Left = surface.Left - d, Right = surface.Right - d },
+            _ => surface with { Left = surface.Left + d, Right = surface.Right + d },
+        };
+    }
+
     /// <summary>Converts device-independent pixels to physical pixels for a monitor DPI (96 = 100%).</summary>
     public static int ToPhysical(double dips, uint dpi) => (int)Math.Round(dips * dpi / 96.0, MidpointRounding.AwayFromZero);
 }

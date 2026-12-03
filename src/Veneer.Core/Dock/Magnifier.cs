@@ -30,6 +30,10 @@ public static class Magnifier
         if (cursor is not { } x || maxScale <= 1 || radius <= 0 || cells.Count == 0)
             return result;
 
+        // Past either end the cursor counts as at that end. The plate stretches with the row and keeps the mouse
+        // over the dock, so a row that followed the cursor outward would stretch the plate without end.
+        x = Math.Clamp(x, 0, pos - spacing);
+
         double unit = (cells.FirstOrDefault(c => c.Scales).Size is > 0 and var s ? s : 1) + spacing;
         double reach = radius * unit;
         pos = 0;

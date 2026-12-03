@@ -172,6 +172,13 @@ sealed class AppsModule : StackPanel
                 e.Handled = true;
                 owner.OpenMenu(this);
             };
+            MouseUp += (_, e) =>
+            {
+                if (e.ChangedButton != System.Windows.Input.MouseButton.Middle)
+                    return;
+                e.Handled = true;
+                owner.apps.LaunchNew(Item);
+            };
         }
 
         public DockItem Item { get; }

@@ -28,6 +28,36 @@ public static class SystemActions
             ? new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\" + entry) { UseShellExecute = true }
             : new ProcessStartInfo(entry) { UseShellExecute = true });
 
+    /// <summary>
+    /// Shows the desktop, or brings the windows back on a second call: what Win+D does (<c>IShellDispatch4.ToggleDesktop</c>).
+    /// It talks to Explorer, so it runs on its own STA thread and never blocks the caller.
+    /// </summary>
+    public static void ToggleDesktop()
+    {
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", throwOnError: true)!)!;
+                try
+                {
+                    shell.ToggleDesktop();
+                }
+                finally
+                {
+                    System.Runtime.InteropServices.Marshal.FinalReleaseComObject(shell);
+                }
+            }
+            catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidCastException or TypeLoadException
+                or Microsoft.CSharp.RuntimeBinder.RuntimeBinderException)
+            {
+                Log.Write($"show desktop: {e.Message}");
+            }
+        }) { IsBackground = true, Name = "Veneer show desktop" };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+    }
+
     /// <summary>Opens a URI such as <c>ms-settings:about</c> with its registered handler.</summary>
     public static void Open(string uri) => Start(new ProcessStartInfo(uri) { UseShellExecute = true });
 

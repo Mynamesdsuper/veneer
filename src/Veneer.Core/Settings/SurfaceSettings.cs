@@ -72,6 +72,7 @@ public static class SurfaceSettings
                 Choice("edge", edge, BarEdges),
                 Number("thickness", bar.Thickness, 8, 200),
                 Toggle("reserveSpace", bar.ReserveSpace),
+                Toggle("autoHide", bar.AutoHide),
             ],
             DockSurface dock => DockSettings(dock, Choice, Number, Toggle, edge, Origin),
             _ => [],

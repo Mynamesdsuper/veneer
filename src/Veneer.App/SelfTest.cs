@@ -108,6 +108,18 @@ static class SelfTest
                     app.FirstDock?.SetRevealed(on == "on");
                     Log.Write($"self-test: dock revealed = {app.FirstDock?.Revealed}, visible = {app.FirstDock?.IsVisible}");
                     break;
+                case ["bar-reveal", var on]:
+                    foreach (var bar in app.Bars)
+                        bar.SetRevealed(on == "on");
+                    break;
+                case ["surfaces"]:
+                    // Where every surface is right now: auto-hide slides show up as bounds between shown and tucked away.
+                    foreach (var bar in app.Bars)
+                        Log.Write($"self-test: bar {bar.Bar.Id} revealed = {bar.Revealed}, visible = {bar.IsVisible}, bounds = {bar.Bounds}");
+                    if (app.FirstDock is { } d)
+                        Log.Write($"self-test: dock revealed = {d.Revealed}, visible = {d.IsVisible}, bounds = {d.Bounds}");
+                    Log.Write($"self-test: work area = {System.Windows.SystemParameters.WorkArea}, desktop corner = {app.Corner?.Bounds}");
+                    break;
                 case ["dock-state"]:
                     Log.Write($"self-test: dock revealed = {app.FirstDock?.Revealed}, visible = {app.FirstDock?.IsVisible}");
                     break;

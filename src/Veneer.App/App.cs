@@ -46,6 +46,8 @@ sealed class App : Application
     HotKeys? hotKeys;
     SystemEffects? effects;
     bool reducedEffects; // glass off: transparency effects off or energy saver on
+    bool showDesktopCorner;
+    DesktopCorner? corner;
     int cleanedUp;
 
     public App(Options options, ITaskbar taskbar)
@@ -72,6 +74,7 @@ sealed class App : Application
 
         themes.Loaded += r => Dispatcher.BeginInvoke(() => OnThemeLoaded(r));
         Modules.VeneerMenu = VeneerMenu;
+        showDesktopCorner = profiles.ShowDesktopCorner;
         LoadSession(rebuildBuiltIn: false); // the surfaces are built below, once the taskbar is hidden
 
         if (!options.KeepTaskbar)
@@ -492,8 +495,8 @@ sealed class App : Application
             window.FullScreenChanged += OnFullScreenChanged;
             window.Show();
             window.Place();
-            if (fullScreen)
-                window.Visibility = Visibility.Hidden; // a resolution change during a game must not bring the bars back
+            window.Start();
+            window.SetFullScreen(fullScreen); // a resolution change during a game must not bring the bars back
             bars.Add(window);
         }
 
@@ -507,6 +510,8 @@ sealed class App : Application
             window.SetFullScreen(fullScreen);
             docks.Add(window);
         }
+
+        PlaceCorner();
 
         Log.Write($"theme \"{theme.Id}\": {bars.Count} bar(s), {docks.Count} dock(s) on a {monitor.Bounds.Width}x{monitor.Bounds.Height} monitor at {monitor.Dpi} dpi, built in {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms");
     }
@@ -620,9 +625,31 @@ sealed class App : Application
         // the class only: a title can hold personal text, and the log goes into the diagnostics report
         Log.Write($"full-screen app: {fullScreen} (in front: {WindowTools.ClassOf(ForegroundWatcher.Current)})");
         foreach (var bar in bars)
-            bar.Visibility = fullScreen ? Visibility.Hidden : Visibility.Visible;
+            bar.SetFullScreen(fullScreen); // bar and auto-hide strip together
         foreach (var dock in docks)
             dock.SetFullScreen(fullScreen); // plate, icons and auto-hide strip together
+        PlaceCorner();
+    }
+
+    /// <summary>A click on the bottom-right screen corner shows the desktop (Settings › General).</summary>
+    internal bool ShowDesktopCorner
+    {
+        get => showDesktopCorner;
+        set
+        {
+            profiles.ShowDesktopCorner = value;
+            showDesktopCorner = value;
+            PlaceCorner();
+        }
+    }
+
+    internal DesktopCorner? Corner => corner;
+
+    // Created after the surfaces, so it is above them in the topmost band; never while a full-screen app is in front.
+    void PlaceCorner()
+    {
+        corner?.Close();
+        corner = showDesktopCorner && !fullScreen ? new DesktopCorner(Monitors.Primary()) : null;
     }
 
     // Transparency effects or energy saver changed: glass surfaces switch between blur and their solid tint.
@@ -632,6 +659,7 @@ sealed class App : Application
         if (reduced == reducedEffects)
             return;
         reducedEffects = reduced;
+        SlideAnimation.Instant = reduced;
         Log.Write($"effects: {(reduced ? "reduced" : "full")} (transparency {(effects!.Transparency ? "on" : "off")}, energy saver {(effects.EnergySaver ? "on" : "off")})");
         if (applied is not null)
             Rebuild(); // otherwise the theme load under way builds the surfaces with the new look

@@ -35,7 +35,9 @@ sealed class DockWindow : Window
     bool revealed = true;
     bool fullScreen;
     bool closed;
-    PixelRect basePlate; // where Place() put the plate; it stretches from here while icons are magnified
+    readonly SlideAnimation slide;
+    PixelRect basePlate; // where Place() put the plate
+    PixelRect origin; // basePlate moved by the auto-hide slide; the plate stretches from here while icons are magnified
 
     public DockWindow(Theme theme, DockSurface dock, PixelRect area, uint dpi, AppWindowTracker tracker, string? overridesPath)
     {
@@ -44,6 +46,7 @@ sealed class DockWindow : Window
         this.area = area;
         this.dpi = dpi;
         this.tracker = tracker;
+        slide = new SlideAnimation(ApplySlide, _ => ApplyVisibility());
         var extras = new List<string>();
         if (dock.Downloads)
             extras.Add(DockModel.Downloads);
@@ -137,6 +140,7 @@ sealed class DockWindow : Window
             apps.Closed = true;
             debounce.Stop();
             trashCheck.Stop();
+            slide.Stop();
             RecycleBin.Unwatch(trashWatch);
             tracker.Changed -= OnWindowsChanged;
             icons.Close();
@@ -220,15 +224,30 @@ sealed class DockWindow : Window
         // An auto-hidden dock never reserves space: it covers windows only while shown.
         appBar.Place(dock.Edge, desired, dock.ReserveSpace && !dock.AutoHide, granted => DockModel.Place(granted, dock.Edge, length, Thickness, margin));
         plate?.Resize(appBar.Bounds.Width, appBar.Bounds.Height);
-        basePlate = appBar.Bounds;
+        basePlate = origin = appBar.Bounds;
         icons.Place(appBar.Bounds, area);
         if (dock.AutoHide)
         {
-            trigger ??= new EdgeTrigger(this);
+            trigger ??= new EdgeTrigger(() => SetRevealed(true));
             trigger.Place(appBar.Bounds, area, dock.Edge);
         }
 
+        if (slide.Progress > 0)
+            ApplySlide(slide.Progress);
         ApplyVisibility();
+    }
+
+    // Auto-hide: plate (with its current stretch) and icons move together toward the screen edge.
+    void ApplySlide(double progress)
+    {
+        if (appBar is null || closed || basePlate.Width == 0)
+            return;
+        var to = SurfaceLayout.Tucked(basePlate, area, dock.Edge, progress);
+        int dx = to.Left - origin.Left, dy = to.Top - origin.Top;
+        origin = to;
+        var b = appBar.Bounds;
+        appBar.MoveWindow(new PixelRect(b.Left + dx, b.Top + dy, b.Right + dx, b.Bottom + dy));
+        icons.Shift(to.Left - basePlate.Left, to.Top - basePlate.Top);
     }
 
     /// <summary>
@@ -237,12 +256,12 @@ sealed class DockWindow : Window
     /// </summary>
     public void StretchPlate(double before, double after)
     {
-        if (appBar is null || closed || basePlate.Width == 0)
+        if (appBar is null || closed || origin.Width == 0)
             return;
         int b = SurfaceLayout.ToPhysical(before, dpi), a = SurfaceLayout.ToPhysical(after, dpi);
         var rect = dock.Edge is Edge.Left or Edge.Right
-            ? basePlate with { Top = basePlate.Top - b, Bottom = basePlate.Bottom + a }
-            : basePlate with { Left = basePlate.Left - b, Right = basePlate.Right + a };
+            ? origin with { Top = origin.Top - b, Bottom = origin.Bottom + a }
+            : origin with { Left = origin.Left - b, Right = origin.Right + a };
         if (rect == appBar.Bounds)
             return;
         appBar.MoveWindow(rect);
@@ -250,7 +269,7 @@ sealed class DockWindow : Window
     }
 
     /// <summary>Plate and icons are shown unless a full-screen app is in front or the auto-hidden dock is tucked away.</summary>
-    public bool ShowsSurfaces => !closed && !fullScreen && (revealed || !dock.AutoHide);
+    public bool ShowsSurfaces => !closed && !fullScreen && (revealed || slide.Running || !dock.AutoHide);
 
     // The edge strip exists only while the dock is tucked away, so it never covers the dock's own bottom pixels.
     bool ShowsTrigger => !closed && !fullScreen && dock.AutoHide && !revealed;
@@ -275,18 +294,20 @@ sealed class DockWindow : Window
             trigger.Visibility = ShowsTrigger ? Visibility.Visible : Visibility.Hidden;
     }
 
-    /// <summary>Auto-hide: shows or hides the plate and the icons.</summary>
+    /// <summary>Auto-hide: slides the plate and the icons in or out.</summary>
     public void SetRevealed(bool show)
     {
         if (show == revealed || !dock.AutoHide || closed)
             return;
         revealed = show;
-        ApplyVisibility();
         if (show)
         {
-            Place();
+            Place(); // shows them where the slide is now (tucked away, or halfway out)
             icons.StartConcealCountdown(); // hides again if the mouse leaves without ever reaching the icons
         }
+
+        slide.Run(hide: !show); // before ApplyVisibility: a running slide keeps the surfaces shown
+        ApplyVisibility();
     }
 
     /// <summary>A full-screen app (game, video) is in front: hide plate, icons and edge strip together.</summary>
@@ -303,7 +324,7 @@ sealed class DockWindow : Window
         if (dock.AutoHide)
         {
             revealed = false;
-            ApplyVisibility();
+            slide.Run(hide: true, instant: true);
         }
     }
 
@@ -413,6 +434,12 @@ sealed class DockWindow : Window
             icons.Bounce(index);
     }
 
+    public void LaunchNew(DockItem item)
+    {
+        if (apps.LaunchNew(item) && dock.BounceOnLaunch && Items.IndexOf(item) is >= 0 and var index)
+            icons.Bounce(index);
+    }
+
     public void CloseWindows(DockItem item) => apps.CloseWindows(item);
 
     public void KeepInDock(DockItem item) => apps.Pin(item);
@@ -461,42 +488,9 @@ sealed class DockWindow : Window
 
     public bool Revealed => revealed;
 
+    /// <summary>Where the plate is, in physical pixels.</summary>
+    public PixelRect Bounds => appBar?.Bounds ?? default;
+
     /// <summary>The icons' drawing surface, for a WPF-only rendering in self-tests.</summary>
     public FrameworkElement? IconsView => icons.Content as FrameworkElement;
-}
-
-/// <summary>Auto-hide: a thin, almost invisible strip on the screen edge that brings the dock back on hover.</summary>
-sealed class EdgeTrigger : Window
-{
-    nint hwnd;
-
-    public EdgeTrigger(DockWindow dock)
-    {
-        WindowStyle = WindowStyle.None;
-        AllowsTransparency = true;
-        Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)); // alpha 1: invisible but receives the mouse
-        ShowInTaskbar = false;
-        ShowActivated = false;
-        Topmost = true;
-        SourceInitialized += (_, _) =>
-        {
-            hwnd = new WindowInteropHelper(this).Handle;
-            SurfaceWindow.MakeOverlay(hwnd);
-        };
-        MouseEnter += (_, _) => dock.SetRevealed(true);
-        Show();
-    }
-
-    /// <summary>A 2 px strip on the screen edge, as long as the dock.</summary>
-    public void Place(PixelRect plate, PixelRect area, Edge edge)
-    {
-        const int Px = 2;
-        var r = edge switch
-        {
-            Edge.Left => new PixelRect(area.Left, plate.Top, area.Left + Px, plate.Bottom),
-            Edge.Right => new PixelRect(area.Right - Px, plate.Top, area.Right, plate.Bottom),
-            _ => new PixelRect(plate.Left, area.Bottom - Px, plate.Right, area.Bottom),
-        };
-        SurfaceWindow.PlaceTopmost(hwnd, r);
-    }
 }

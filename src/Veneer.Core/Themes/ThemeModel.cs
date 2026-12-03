@@ -121,6 +121,7 @@ public abstract record Surface(string Id, Edge Edge, string Monitor, SurfaceStyl
 /// width for left/right. A <see cref="Margin"/> above 0 makes the bar float: it keeps that distance from the screen
 /// edge and from the two screen sides next to it. <see cref="DefaultPinned"/> is the pinned list of its
 /// <c>apps</c> modules (kept on the surface, like a dock's, so the user's changes are one override key).
+/// An <see cref="AutoHide"/> bar reserves no space and slides in when the mouse touches its screen edge.
 /// </summary>
 public sealed record BarSurface(
     string Id,
@@ -134,7 +135,8 @@ public sealed record BarSurface(
     IReadOnlyList<ModuleSpec> End,
     double Margin = 0,
     double CornerRadius = 0,
-    IReadOnlyList<string>? DefaultPinned = null) : Surface(Id, Edge, Monitor, Style)
+    IReadOnlyList<string>? DefaultPinned = null,
+    bool AutoHide = false) : Surface(Id, Edge, Monitor, Style)
 {
     public IEnumerable<ModuleSpec> Modules => Start.Concat(Center).Concat(End);
 

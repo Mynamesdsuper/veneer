@@ -363,6 +363,12 @@ Split in three blocks: 8a (`strip` and the engine parts it needs), 8b (icon tool
 - [x] Self-contained release build: a win-x64 zip and its SHA-256, built by GitHub Actions on a `v*` tag as a draft
       pre-release.
 - [x] Tests run in a temp `VENEER_HOME`: they never write the real log or settings.
+- [x] Auto-hide for every surface (bars too), a per-surface user toggle, a slide animation (instant with reduced
+      effects). A hidden bar reserves no space.
+- [x] Show desktop: click the bottom-right screen corner (user setting, on by default) and a `show-desktop` bar
+      module.
+- [x] Clock click opens Windows notifications and calendar; volume, network and battery open Quick Settings.
+- [x] Dock and `apps` module: click on the app in front minimizes it; middle click opens a new window.
 - [ ] First release (v0.1.0), after the hand tests in [Not verified yet](#not-verified-yet).
 
 ## After the first release
@@ -403,9 +409,16 @@ Not built yet. The theme format already leaves room for these.
 - [ ] Jump lists (new window, recent files) in the dock menu. Needs a spike first: there is no simple public API to
       read other apps' jump lists.
 - [ ] Notification badges on dock icons (`UserNotificationListener`; Windows asks the user for permission).
+- [ ] Minimize and restore animate toward the dock icon. Windows' own animation cannot be pointed there without a
+      hook DLL (spike 2026-12-03, see decisions), so: our own animation with a DWM thumbnail (no pixel reading) while
+      Windows' animation is off (snapshot and restore). Postponed from 0.1.0 (author, 2026-12-03).
 
 **Updates**
-- [ ] Opt-in update check against GitHub releases: verify the downloaded file's hash, never update silently.
+- [ ] Update check (0.2), off by default: at most once a day, GitHub's releases API, no data sent; a newer version
+      only shows a notice with a link to the release page. Not in 0.1.0 (author, 2026-12-01).
+- [ ] Later, automatic download: only with a signature check (our own key, public half in the exe, or code
+      signing; the release's SHA-256 alone proves nothing), Veneer quits and gives the taskbar back before the
+      files are swapped, and the old version comes back if the new one fails to start.
       (FluidWin)
 
 **Themes**

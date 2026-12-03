@@ -160,9 +160,13 @@ sealed class SettingsWindow : VeneerWindow
         var autostart = new CheckBox { IsChecked = Autostart.IsEnabled, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(autostart, Strings.StartWithWindows);
         autostart.Click += (_, _) => Act(() => Autostart.Set(autostart.IsChecked == true));
+        var corner = new CheckBox { IsChecked = app.ShowDesktopCorner, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(corner, Strings.ShowDesktopCorner);
+        corner.Click += (_, _) => Act(() => app.ShowDesktopCorner = corner.IsChecked == true);
         bool snapshot = app.HasWindowsSnapshot;
         return Stack(
             Card(Labeled(Strings.StartWithWindows), autostart, null),
+            Card(Labeled(Strings.ShowDesktopCorner), corner, null),
             Section(Strings.TaskbarSection),
             Card(Labeled(Strings.TaskbarNote), null, Button(Strings.TaskbarShow, app.RestoreTaskbar)),
             Section(Strings.WindowsSettingsSection),

@@ -46,6 +46,17 @@ public class SettingsWindowLogicTests : IDisposable
     }
 
     [Fact]
+    public void Bars_auto_hide_when_the_user_turns_it_on()
+    {
+        Assert.False((bool)Setting(Load(), "menubar", "autoHide").Value);
+
+        Assert.True(OverridesFile.TrySetSurfaceValue(Overrides, "menubar", "autoHide", true, out _));
+        var t = Load();
+        Assert.True(((BarSurface)t.Surfaces.Single(s => s.Id == "menubar")).AutoHide);
+        Assert.True(Setting(t, "menubar", "autoHide").IsYours);
+    }
+
+    [Fact]
     public void Reset_removes_the_value_and_the_empty_objects_around_it()
     {
         Assert.True(OverridesFile.TrySetSurfaceValue(Overrides, "dock", "magnification.maxScale", 2.0, out _));

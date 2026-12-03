@@ -26,6 +26,29 @@ public class SurfaceLayoutTests
         Assert.Equal(new PixelRect(left, top, right, bottom), SurfaceLayout.Float(strip, edge, 8));
     }
 
+    [Theory]
+    [InlineData(Edge.Top, 0, -48, 1920, 0)]
+    [InlineData(Edge.Bottom, 0, 1080, 1920, 1128)]
+    [InlineData(Edge.Left, -48, 0, 0, 1080)]
+    [InlineData(Edge.Right, 1920, 0, 1968, 1080)]
+    public void Tucked_away_a_surface_sits_just_past_its_edge(Edge edge, int left, int top, int right, int bottom)
+    {
+        var strip = SurfaceLayout.Compute(Screen, [new("bar", edge, 48)])["bar"];
+
+        Assert.Equal(strip, SurfaceLayout.Tucked(strip, Screen, edge, 0));
+        Assert.Equal(new PixelRect(left, top, right, bottom), SurfaceLayout.Tucked(strip, Screen, edge, 1));
+    }
+
+    [Fact]
+    public void A_floating_dock_slides_its_margin_too_and_halfway_is_half()
+    {
+        var dock = new PixelRect(700, 1000, 1220, 1072); // 8 px above the screen bottom
+
+        Assert.Equal(1080, SurfaceLayout.Tucked(dock, Screen, Edge.Bottom, 1).Top);
+        Assert.Equal(1040, SurfaceLayout.Tucked(dock, Screen, Edge.Bottom, 0.5).Top);
+        Assert.Equal(dock with { Top = 1080, Bottom = 1152 }, SurfaceLayout.Tucked(dock, Screen, Edge.Bottom, 7)); // clamped
+    }
+
     [Fact]
     public void A_floating_side_bar_keeps_its_margin_along_its_length()
     {

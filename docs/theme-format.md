@@ -156,12 +156,13 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 |-------|------|-------|
 | `thickness` | integer 8–200 (`28`) | Height for top/bottom bars, width for left/right bars. |
 | `reserveSpace` | boolean (`true`) | Maximized windows stay clear of the bar. |
+| `autoHide` | boolean (`false`) | Hidden until the mouse touches the screen edge, then it slides in; slides out 0.6 s after the mouse leaves it and no bar menu is open. An auto-hidden bar never reserves space. With reduced effects it appears and goes without sliding. |
 | `margin` | number 0–200 (`0`) | Above 0 the bar floats: it keeps this distance from the screen edge and from both ends of its edge. The space it reserves is `thickness` + `margin`. A floating bar is outlined all around and keeps its window shadow. |
 | `cornerRadius` | number 0–100 (`0`) | Up to 8 physical pixels (8 at 100% scaling) uses native Windows rounding, which rounds to 4 or 8 px only. Larger values draw the bar like the dock's plate, blur included (no shadow). |
 | `defaultPinned` | array of strings | The pinned apps of the bar's `apps` modules. Same entries and user changes as a dock's (see below). |
 | `start`, `center`, `end` | array of modules | Each module is `{ "module": "<name>", ...options }`. |
 
-Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`. Unknown
+Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`, `show-desktop`. Unknown
 modules are skipped with a warning. A module's `icon` option is a theme path (`.png`, `.ico`, `.jpg`, `.jpeg`).
 
 Every module accepts a `style` with `foreground`, `font`, `fontSize`, `fontWeight` and `padding` (space on
@@ -173,11 +174,12 @@ tile of that color (`style.cornerRadius`, number 0–100, rounds it); the tile s
 |--------|---------|
 | `logo-menu` | `icon`: theme image. A click opens the system menu: About this PC, Settings, Sleep, Restart, Shut Down (these three ask for confirmation), Lock Screen. |
 | `active-app` | `desktopName` (`"Desktop"`): shown when the desktop or the taskbar is in front. `names`: exe → display name, e.g. `{ "explorer.exe": "Files" }`. A click opens Close Window, Minimize, Quit. The app's own menus are never read. |
-| `clock` | `format`: a .NET date/time format (`"HH:mm"`). Uses the Windows regional language. |
-| `volume` | `showPercent` (`false`). Click mutes, the mouse wheel changes the level. `icons` states: `muted`, `off`, `low`, `medium`, `high`. |
-| `network` | Click opens the network settings. `icons` states: `wifi`, `ethernet`, `offline`. |
-| `battery` | `showPercent` (`true`). Hidden on PCs without a battery. `icons` states: `empty`, `low`, `medium`, `high`, `full`, `charging`. |
+| `clock` | `format`: a .NET date/time format (`"HH:mm"`). Uses the Windows regional language. A click opens Windows' notifications and calendar. |
+| `volume` | `showPercent` (`false`). Click opens Windows' Quick Settings, the mouse wheel changes the level. `icons` states: `muted`, `off`, `low`, `medium`, `high`. |
+| `network` | Click opens Windows' Quick Settings. `icons` states: `wifi`, `ethernet`, `offline`. |
+| `battery` | `showPercent` (`true`). Hidden on PCs without a battery. Click opens Windows' Quick Settings. `icons` states: `empty`, `low`, `medium`, `high`, `full`, `charging`. |
 | `spacer` | `size`: number 0–1000 (`8`), empty space along the bar. |
+| `show-desktop` | A click shows the desktop (what Win+D does); a second click brings the windows back. `icon`: an image, otherwise a monitor glyph in the text color. |
 | `apps` | Pinned apps (the bar's `defaultPinned`) and running apps, like a taskbar. `iconSize`: integer 12–64 (`24`). `itemPadding`: number 0–50 (`6`), space on both sides of each icon. `runningIndicator`: `shape`, `color`, `size` as on a dock (default: a 3 px dot in the text color), on the screen-edge side. `separateRunning` (`false`). A click shows the app's last used window or starts it; a right click opens Pin to Bar / Unpin from Bar / Close. Not reorderable by dragging yet. |
 
 Status modules show a glyph from the Windows icon font in the text color. A theme can replace it with its own
@@ -201,7 +203,7 @@ state names are ignored with a warning; missing states keep the glyph.
 | `runningIndicator.color` | color | |
 | `runningIndicator.size` | number 1–20 (`4`) | |
 | `runningIndicator.mode` | `app` \| `window` (`app`) | `window`: one mark per open window, up to three, a mark's size apart (lines share the length). |
-| `autoHide` | boolean (`false`) | Hidden until the mouse touches the screen edge; hides again 0.6 s after it leaves. An auto-hidden dock never reserves space. |
+| `autoHide` | boolean (`false`) | Hidden until the mouse touches the screen edge, then it slides in; slides out 0.6 s after the mouse leaves it and no dock menu is open. An auto-hidden dock never reserves space. With reduced effects it appears and goes without sliding. |
 | `separateRunning` | boolean (`true`) | A separator between the pinned apps and the other running apps. |
 | `defaultPinned` | array of strings | See below. |
 | `label` | pop-up style | The app name shown above the icon under the mouse. Without it, Windows tooltips. |

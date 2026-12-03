@@ -6,6 +6,40 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-03: Quality-of-life before 0.1.0 (Phase 9d)
+
+- **Minimize animation toward the dock: postponed** (spike `spikes/GetMinRect`). A hidden top-level window with
+  `RegisterShellHookWindow` does get `HSHELL_GETMINRECT`, also for other processes' windows, on minimize and restore,
+  and only while "animate windows when minimizing" is on (`SPI_GETANIMATION`; off on the author's PC, the spike turns
+  it on for the session only, no `SPIF_UPDATEINIFILE`). The `SHELLHOOKINFO` it points to is a copy in our process:
+  the rect we write is not read back. Seen by the author: without an answer the window shrinks toward the taskbar;
+  answering TRUE with our rect makes it vanish in place (Windows uses the uninitialized rect it sent). Docks that
+  redirect the animation load a hook DLL into other processes, which our rules forbid. The other route (own animation
+  with a DWM thumbnail while Windows' animation is off) is real work, so it moved after 0.1.0 (author, 2026-12-03).
+- **Auto-hide for bars, and a slide for every surface.** Bars got the dock's `autoHide` (theme key and a toggle in
+  Settings › Customize, saved as a user override, so it works with any theme). The slide moves the real windows
+  (`SetWindowPos`, 200 ms, smoothstep) from where they sit to just past the outer side of their strip; composition
+  glass moves with its window, so nothing has to be redrawn. Frames are capped at 8 ms like the dock's magnification.
+  With reduced effects the surfaces appear and go at once. A surface stays out while one of its menus is open.
+  Known limit: on a monitor with a neighbour on that side, the sliding surface shows on the neighbour for the 200 ms
+  (single monitor for now, like the rest of the layout). An auto-hidden bar's 2 px edge strip, like the Windows
+  taskbar's, takes the clicks on the outermost pixels of maximized windows under it.
+- **Show desktop**: `IShellDispatch4.ToggleDesktop` (`Shell.Application`), what Win+D does, on its own STA thread.
+  Two ways in: a `show-desktop` bar module (added to Strip) and a 4 px almost invisible square in the bottom-right
+  screen corner, where the end of the Windows taskbar was. The corner is a user setting in Settings › General
+  (`showDesktopCorner` in `settings.json`, on by default; author, 2026-12-01) and goes away while a full-screen app
+  is in front.
+- **Clock and status clicks**: checked on this PC (build 26300) by the author: `ms-actioncenter:` opens notifications
+  and calendar, `ms-controlcenter:` (registered to `ShellHost.exe`) opens Quick Settings. The clock became a clickable
+  module (it gets the bar's hover highlight); volume, network and battery open Quick Settings instead of muting or
+  opening Settings pages (the mouse wheel still changes the volume). On a Windows build without `ms-controlcenter:`
+  the click only writes "could not start" to the log.
+- **Dock and `apps` clicks like the taskbar**: a click on the app whose window is in front minimizes that window
+  (Veneer's surfaces never take the focus, so the foreground window is still the user's); a middle click starts the
+  app again (pinned entry, or the running app's entry), which opens a new window in most apps. A self-test cannot
+  check the minimize: a window started by Veneer does not get the foreground without real input (Windows'
+  foreground lock), so it is in the author's hand tests.
+
 ## 2026-12-01: Release packaging, sandboxed tests, theme format 1 (Phase 9c)
 
 - **Release zip**: `.github/workflows/release.yml` runs on a `v*` tag: build, test, `dotnet publish` win-x64
@@ -27,6 +61,15 @@ C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 202
   every key the binder reads is documented was not added: the binder has no single key list (a script check
   against `ThemeBinder.cs` and the App modules' option reads found no undocumented key).
 - `Veneer.App` has `<Version>0.1.0</Version>`, so Settings › About shows 0.1.0 also in local builds.
+- **Explorer restart while Veneer runs** (author's hand test): Explorer saves the taskbar settings it has, so
+  `StuckRects3` holds auto-hide ON. Veneer's restore on exit sets the live state right (`ABM_GETSTATE` 0), but
+  Explorer writes the registry lazily: it still said ON afterwards. A clean Explorer exit (`0x5B4` to
+  `Shell_TrayWnd`) wrote OFF, and the new Explorer started with auto-hide off. Left as is: the only gap is an Explorer
+  crash or power loss before its next clean save, and the restore path cannot force that save.
+- **Dock plate growing without end**: past either end of the row, the magnifier's "keep the point under the cursor"
+  shift followed the cursor; the plate stretched with the row and kept the mouse over the dock, so moving outward
+  stretched it again. `Magnifier.Layout` now clamps the cursor to the row (test
+  `Cursor_past_the_ends_does_not_drag_the_row_along`).
 
 ## 2026-11-26: Measured performance and the stress test (Phase 9b)
 

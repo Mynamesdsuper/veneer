@@ -57,11 +57,23 @@ sealed class AppList(string surfaceId, IReadOnlyList<string> pinned, AppWindowTr
             .ToList();
     }
 
-    /// <summary>Brings the app's last used window to the front, or starts a pinned app. True when it started one.</summary>
+    /// <summary>
+    /// Brings the app's last used window to the front, or starts a pinned app. True when it started one. Like the
+    /// Windows taskbar, a click on the app already in front minimizes its window.
+    /// </summary>
     public bool Activate(DockItem item)
     {
         if (item.Running is { Windows.Count: > 0 } app)
         {
+            // Our surfaces never take the focus, so the app in front is still the one the user was using.
+            nint front = ForegroundWatcher.Current;
+            if (app.Windows.Contains(front))
+            {
+                Log.Write($"{surfaceId}: minimize {item.Key}");
+                WindowTools.Minimize(front);
+                return false;
+            }
+
             // The window used most recently, looked up now (foreground changes do not trigger a refresh).
             Log.Write($"{surfaceId}: activate {item.Key}");
             WindowTools.Activate(app.Windows.MaxBy(tracker.LastActive));
@@ -71,6 +83,22 @@ sealed class AppList(string surfaceId, IReadOnlyList<string> pinned, AppWindowTr
         if (item.Pinned is not { } entry || item.IsSeparator)
             return false;
         Log.Write($"{surfaceId}: launch {entry}");
+        SystemActions.Launch(entry, DockModel.IsAumid(entry));
+        return true;
+    }
+
+    /// <summary>
+    /// Middle click: starts the app again, as the Windows taskbar does. Most apps open a new window; single-instance
+    /// apps come to the front. True when something was started.
+    /// </summary>
+    public bool LaunchNew(DockItem item)
+    {
+        if (item.IsSeparator || item.Extra is not null)
+            return false;
+        string? entry = item.Pinned ?? (item.Running is { } app ? DockModel.EntryFor(app) : null);
+        if (entry is null)
+            return false;
+        Log.Write($"{surfaceId}: launch new {entry}");
         SystemActions.Launch(entry, DockModel.IsAumid(entry));
         return true;
     }

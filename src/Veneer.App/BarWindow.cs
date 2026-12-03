@@ -26,12 +26,39 @@ sealed class BarWindow : Window
     readonly Border root;
     AppBar? appBar;
     GlassPlate? plate;
+    readonly SlideAnimation slide;
+    readonly System.Windows.Threading.DispatcherTimer conceal = new() { Interval = TimeSpan.FromMilliseconds(600) };
+    EdgeTrigger? trigger;
+    PixelRect placed; // where Place() put the bar, before any auto-hide slide
+    bool revealed = true;
+    bool fullScreen;
 
     public BarWindow(Theme theme, BarSurface bar, PixelRect strip, uint dpi, AppWindowTracker? apps, string? overridesPath)
     {
         this.bar = bar;
         this.strip = strip;
         this.dpi = dpi;
+        slide = new SlideAnimation(ApplySlide, _ => ApplyVisibility());
+        conceal.Tick += (_, _) =>
+        {
+            // Still on the bar, or one of its menus is open: ask again at the next tick.
+            if (IsMouseOver || modules?.IsMouseOver == true || Modules.MenuOpen)
+                return;
+            conceal.Stop();
+            SetRevealed(false);
+        };
+        if (bar.AutoHide)
+        {
+            MouseEnter += (_, _) => conceal.Stop();
+            MouseLeave += (_, _) => conceal.Start();
+        }
+
+        Closed += (_, _) =>
+        {
+            slide.Stop();
+            conceal.Stop();
+            trigger?.Close();
+        };
         margin = SurfaceLayout.ToPhysical(bar.Margin, dpi);
         radius = SurfaceLayout.ToPhysical(bar.CornerRadius, dpi);
         Title = $"Veneer {bar.Id}";
@@ -90,6 +117,12 @@ sealed class BarWindow : Window
             // dock's icons do); this window keeps only an almost invisible shape and reserves the screen strip.
             Content = new Border { Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), CornerRadius = new CornerRadius(bar.CornerRadius) };
             modules = new BarModulesWindow(root);
+            if (bar.AutoHide)
+            {
+                modules.MouseEnter += (_, _) => conceal.Stop();
+                modules.MouseLeave += (_, _) => conceal.Start();
+            }
+
             // An owned window does not hide with its owner (full-screen apps hide the bar).
             IsVisibleChanged += (_, _) =>
             {
@@ -213,7 +246,67 @@ sealed class BarWindow : Window
     {
         if (appBar is null)
             return;
-        appBar.Place(bar.Edge, strip, bar.ReserveSpace, margin > 0 ? granted => SurfaceLayout.Float(granted, bar.Edge, margin) : null);
+        // An auto-hidden bar never reserves space: it covers windows only while shown.
+        appBar.Place(bar.Edge, strip, bar.ReserveSpace && !bar.AutoHide, margin > 0 ? granted => SurfaceLayout.Float(granted, bar.Edge, margin) : null);
+        placed = appBar.Bounds;
+        if (bar.AutoHide)
+        {
+            trigger ??= new EdgeTrigger(() => SetRevealed(true));
+            trigger.Place(placed, strip, bar.Edge);
+        }
+
+        if (slide.Progress > 0)
+            ApplySlide(slide.Progress);
+        Follow();
+        ApplyVisibility();
+    }
+
+    /// <summary>Called once after the first Place(): an auto-hidden bar starts tucked away.</summary>
+    public void Start()
+    {
+        if (!bar.AutoHide)
+            return;
+        revealed = false;
+        slide.Run(hide: true, instant: true);
+    }
+
+    /// <summary>A full-screen app (game, video) is in front: hide the bar and its edge strip.</summary>
+    public void SetFullScreen(bool value)
+    {
+        fullScreen = value;
+        ApplyVisibility();
+    }
+
+    /// <summary>Auto-hide: slides the bar in or out.</summary>
+    public void SetRevealed(bool show)
+    {
+        if (show == revealed || !bar.AutoHide || !IsLoaded)
+            return;
+        revealed = show;
+        if (show)
+        {
+            Place(); // back on top of the topmost band, where the slide is now
+            conceal.Start(); // hides again if the mouse leaves without ever reaching the bar
+        }
+
+        slide.Run(hide: !show); // before ApplyVisibility: a running slide keeps the bar shown
+        ApplyVisibility();
+    }
+
+    public bool Revealed => revealed;
+
+    void ApplyVisibility()
+    {
+        Visibility = !fullScreen && (revealed || slide.Running || !bar.AutoHide) ? Visibility.Visible : Visibility.Hidden;
+        if (trigger is not null)
+            trigger.Visibility = !fullScreen && bar.AutoHide && !revealed ? Visibility.Visible : Visibility.Hidden;
+    }
+
+    void ApplySlide(double progress)
+    {
+        if (appBar is null || placed.Width == 0)
+            return;
+        appBar.MoveWindow(SurfaceLayout.Tucked(placed, strip, bar.Edge, progress));
         Follow();
     }
 

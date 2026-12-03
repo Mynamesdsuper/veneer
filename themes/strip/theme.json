@@ -55,7 +55,8 @@
         { "module": "network", "style": { "padding": 7 } },
         { "module": "volume", "style": { "padding": 7 } },
         { "module": "battery", "showPercent": false, "style": { "padding": 7 } },
-        { "module": "clock", "format": "ddd d MMM  HH:mm", "style": { "padding": 12, "fontWeight": "semibold", "background": "$tile", "cornerRadius": 8 } }
+        { "module": "clock", "format": "ddd d MMM  HH:mm", "style": { "padding": 12, "fontWeight": "semibold", "background": "$tile", "cornerRadius": 8 } },
+        { "module": "show-desktop", "style": { "padding": 7 } }
       ],
       "defaultPinned": [ "explorer.exe", "msedge.exe", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", "ms-settings:" ]
     }

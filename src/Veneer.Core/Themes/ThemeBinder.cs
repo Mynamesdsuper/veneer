@@ -10,7 +10,7 @@ namespace Veneer.Core.Themes;
 internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnostics)
 {
     public static readonly IReadOnlySet<string> KnownModules =
-        new HashSet<string> { "logo-menu", "active-app", "clock", "volume", "network", "battery", "spacer", "apps" };
+        new HashSet<string> { "logo-menu", "active-app", "clock", "volume", "network", "battery", "spacer", "apps", "show-desktop" };
 
     static readonly HashSet<string> ReservedNames =
         ["con", "prn", "aux", "nul", .. Enumerable.Range(1, 9).SelectMany(i => new[] { $"com{i}", $"lpt{i}" })];
@@ -140,7 +140,8 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
         Modules(s, "end", p),
         Num(s, "margin", p, 0, 200) ?? 0,
         Num(s, "cornerRadius", p, 0, 100) ?? 0,
-        StringList(s, "defaultPinned", p));
+        StringList(s, "defaultPinned", p),
+        Bool(s, "autoHide", p) ?? false);
 
     DockSurface Dock(JsonObject s, string p, string id, Edge edge, string monitor, SurfaceStyle style)
     {

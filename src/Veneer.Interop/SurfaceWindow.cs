@@ -102,6 +102,10 @@ public static class SurfaceWindow
             PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE) | (nint)(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW | WINDOW_EX_STYLE.WS_EX_NOACTIVATE));
     }
 
+    /// <summary>Where a window is, in physical pixels (self-tests).</summary>
+    public static PixelRect BoundsOf(nint hwnd) =>
+        PInvoke.GetWindowRect((HWND)hwnd, out RECT r) ? new PixelRect(r.left, r.top, r.right, r.bottom) : default;
+
     /// <summary>Moves a window and puts it at the top of the topmost band, without activating it.</summary>
     public static void PlaceTopmost(nint hwnd, PixelRect bounds) =>
         PInvoke.SetWindowPos((HWND)hwnd, (HWND)(nint)(-1) /* HWND_TOPMOST */, bounds.Left, bounds.Top, bounds.Width, bounds.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);

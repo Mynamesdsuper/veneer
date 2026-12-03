@@ -78,7 +78,7 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | Your overrides on top of a theme, with value origins and orphans | ✅ Done, unit-tested |
 | Safe theme files and `.zip` install (path, link, type and size checks) | ✅ Done, unit-tested |
 | Hot reload, fallback to the previous theme on errors | ✅ Done, unit-tested |
-| Bar modules: logo menu, active app, clock, volume, network, battery, spacer | ✅ Done. Status icons use Windows glyphs unless the theme gives its own images |
+| Bar modules: logo menu, active app, clock, volume, network, battery, spacer, show desktop | ✅ Done. Status icons use Windows glyphs unless the theme gives its own images |
 | Dock: pinned and running apps, live updates, system or theme icons, click to open or switch | ✅ Done |
 | Dock: hover magnification, context menu, drag to reorder, separators, auto-hide, saved pinned apps | ✅ Done (drag still to be tried by hand) |
 | Wallpaper, accent color, light/dark from the theme, with restore | ✅ Done: each one from the theme or the system, snapshot before the first change, byte-for-byte restore tested |
@@ -93,6 +93,7 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | More dock items: Downloads, Recycle Bin (empty/full, drop files on it), one dot per window and a window list | ✅ Done (Phase 8c) |
 | Reduced effects (no blur while Windows transparency effects are off or energy saver is on) and a stall watch in the log | ✅ Done (Phase 9a; energy saver still to be tried by hand) |
 | Stress test, measured performance (see [Performance](#performance)) | ✅ Done (Phase 9b) |
+| Taskbar habits: auto-hide with a slide for bars and dock, show desktop (screen corner and a bar module), clock → notifications and calendar, status icons → Quick Settings, click the app in front to minimize it, middle click for a new window | ✅ Done (Phase 9d; still to be tried by hand) |
 | First release: a self-contained zip built by GitHub Actions from a version tag | ⏳ Packaging done (Phase 9c); published after the last hand tests |
 | Multi-monitor, display scaling above 100%, ARM64 | ❔ Not verified yet |
 

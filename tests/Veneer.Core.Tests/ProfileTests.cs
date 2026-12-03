@@ -102,6 +102,19 @@ public class ProfileTests : IDisposable
     }
 
     [Fact]
+    public void Show_desktop_corner_is_on_until_the_user_turns_it_off()
+    {
+        Assert.True(Store.ShowDesktopCorner);
+        Store.ShowDesktopCorner = false;
+        Assert.False(Store.ShowDesktopCorner);
+        Store.ShowDesktopCorner = true;
+        Assert.True(Store.ShowDesktopCorner);
+
+        File.WriteAllText(Path.Combine(dir, ProfileStore.SettingsFileName), """{ "showDesktopCorner": "no" }""");
+        Assert.True(Store.ShowDesktopCorner); // a bad value keeps the default
+    }
+
+    [Fact]
     public void Duplicate_copies_theme_overrides_and_windows_preferences()
     {
         Store.Save("default", new Profile("other"));

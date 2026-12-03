@@ -43,6 +43,7 @@ static class Modules
         ["volume"] = (spec, _) => new VolumeModule(spec),
         ["network"] = (spec, _) => new NetworkModule(spec),
         ["battery"] = (spec, _) => new BatteryModule(spec),
+        ["show-desktop"] = (spec, _) => new ShowDesktopModule(spec),
     };
 
     // Shared by every module instance; created on first use, disposed at exit.
@@ -92,6 +93,9 @@ static class Modules
         return horizontal ? new Border { Width = size } : new Border { Height = size };
     }
 
+    /// <summary>Windows 11's Quick Settings flyout (Wi-Fi, volume, brightness), what Win+A opens. Checked on build 26300.</summary>
+    public const string QuickSettings = "ms-controlcenter:";
+
     public static bool Flag(ModuleSpec spec, string name, bool fallback) => spec.Options[name]?.GetValue<bool>() ?? fallback;
 
     /// <summary>Opens a menu next to <paramref name="target"/>, on the side away from the bar's edge.</summary>
@@ -123,6 +127,9 @@ static class Modules
 
     /// <summary>The menu opened most recently (used by the debug self-test to close it).</summary>
     public static ContextMenu? LastMenu { get; private set; }
+
+    /// <summary>A bar or dock menu is open: auto-hidden surfaces stay out while it is.</summary>
+    public static bool MenuOpen => LastMenu is { IsOpen: true };
 
     /// <summary>Closes the open menu, if any (see <c>App.Quit</c>).</summary>
     public static void CloseMenu()
@@ -242,15 +249,20 @@ sealed class StateIcon : ContentControl
     }
 }
 
-/// <summary>Current date/time in the theme's <c>format</c>. Wakes once per minute (per second if the format shows seconds).</summary>
-sealed class ClockModule : TextBlock
+/// <summary>
+/// Current date/time in the theme's <c>format</c>. Wakes once per minute (per second if the format shows seconds).
+/// A click opens Windows' notifications and calendar.
+/// </summary>
+sealed class ClockModule : ClickableModule
 {
     readonly string format;
     readonly DispatcherTimer timer = new();
+    readonly TextBlock text = new() { VerticalAlignment = VerticalAlignment.Center };
 
     public ClockModule(ModuleSpec spec)
     {
         format = spec.Options["format"]?.GetValue<string>() ?? "HH:mm";
+        Child = text;
         timer.Tick += (_, _) => Update();
         Loaded += (_, _) =>
         {
@@ -269,12 +281,14 @@ sealed class ClockModule : TextBlock
 
     void OnSystemChange(object? sender, EventArgs e) => Dispatcher.BeginInvoke(Update);
 
+    protected override void OnClick() => SystemActions.Open("ms-actioncenter:");
+
     void Update()
     {
         if (!IsLoaded)
             return; // an update queued before Unloaded must not restart the timer of a removed clock
         var now = DateTime.Now;
-        Text = now.ToString(format, CultureInfo.CurrentCulture);
+        text.Text = now.ToString(format, CultureInfo.CurrentCulture);
         timer.Interval = ModuleStates.UntilNextTick(now, ModuleStates.ShowsSeconds(format));
         timer.Start();
     }
@@ -315,6 +329,20 @@ sealed class LogoMenuModule : ClickableModule
 
         Modules.Open(menu, this, ctx.Edge);
     }
+}
+
+/// <summary>Shows the desktop (what Win+D does); a second click brings the windows back. The theme's <c>icon</c>, or a glyph.</summary>
+sealed class ShowDesktopModule : ClickableModule
+{
+    public ShowDesktopModule(ModuleSpec spec)
+    {
+        var icon = new StateIcon(spec.Icon is { } path ? new Dictionary<string, string> { ["desktop"] = path } : []);
+        Child = icon;
+        ToolTip = Strings.ShowDesktop;
+        Loaded += (_, _) => icon.Show("desktop", ""); // after the bar applied the text size the glyph follows
+    }
+
+    protected override void OnClick() => SystemActions.ToggleDesktop();
 }
 
 /// <summary>Name of the foreground app; a click opens a fixed menu. The app's own menus are never read.</summary>
@@ -391,7 +419,7 @@ sealed class ActiveAppModule : ClickableModule
     }
 }
 
-/// <summary>Master volume: icon (and percent if <c>showPercent</c>). Click mutes, mouse wheel changes the level.</summary>
+/// <summary>Master volume: icon (and percent if <c>showPercent</c>). Click opens Quick Settings, mouse wheel changes the level.</summary>
 sealed class VolumeModule : ClickableModule
 {
     static readonly Dictionary<string, string> Glyphs = new()
@@ -428,7 +456,7 @@ sealed class VolumeModule : ClickableModule
         };
     }
 
-    protected override void OnClick() => Modules.Audio?.ToggleMute();
+    protected override void OnClick() => SystemActions.Open(Modules.QuickSettings);
 
     void OnChanged() => Dispatcher.BeginInvoke(Update);
 
@@ -443,7 +471,7 @@ sealed class VolumeModule : ClickableModule
     }
 }
 
-/// <summary>Connection state from .NET network events (no polling). Click opens the network settings.</summary>
+/// <summary>Connection state from .NET network events (no polling). Click opens Quick Settings.</summary>
 sealed class NetworkModule : ClickableModule
 {
     static readonly Dictionary<string, string> Glyphs = new() { ["wifi"] = "", ["ethernet"] = "", ["offline"] = "" };
@@ -467,7 +495,7 @@ sealed class NetworkModule : ClickableModule
         };
     }
 
-    protected override void OnClick() => SystemActions.Open("ms-settings:network-status");
+    protected override void OnClick() => SystemActions.Open(Modules.QuickSettings);
 
     void OnChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(Update);
 
@@ -521,7 +549,7 @@ sealed class BatteryModule : ClickableModule
         Unloaded += (_, _) => SystemEvents.PowerModeChanged -= OnChanged;
     }
 
-    protected override void OnClick() => SystemActions.Open("ms-settings:batterysaver");
+    protected override void OnClick() => SystemActions.Open(Modules.QuickSettings);
 
     void OnChanged(object? sender, PowerModeChangedEventArgs e) => Dispatcher.BeginInvoke(Update);
 

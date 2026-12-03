@@ -49,6 +49,8 @@
   <data name="PageWindows" xml:space="preserve"><value>Windows</value></data>
   <data name="PageDiagnostics" xml:space="preserve"><value>Diagnostica</value></data>
   <data name="StartWithWindows" xml:space="preserve"><value>Avvia Veneer quando accedi a Windows</value></data>
+  <data name="ShowDesktopCorner" xml:space="preserve"><value>Clic nell'angolo in basso a destra dello schermo: mostra il desktop</value></data>
+  <data name="ShowDesktop" xml:space="preserve"><value>Mostra desktop</value></data>
   <data name="TaskbarSection" xml:space="preserve"><value>Barra delle applicazioni di Windows</value></data>
   <data name="TaskbarNote" xml:space="preserve"><value>Veneer la nasconde mentre è in esecuzione e la rimette sempre quando si chiude.</value></data>
   <data name="TaskbarShow" xml:space="preserve"><value>Mostra subito la barra di Windows</value></data>
