@@ -19,7 +19,9 @@ namespace Veneer.App;
 /// <c>settings-maximize</c> (maximize or restore), <c>frame-hittest</c> (the title bar's hit-test answers to the log),
 /// <c>pin-offer[:first]</c> (the taskbar import offer; <c>first</c> saves the first-run flag on close), <c>pin-offer-shot</c>,
 /// <c>pin-offer-import</c>, <c>pin-offer-close</c>, <c>update-check</c> (one real request to GitHub),
-/// <c>update-pretend:&lt;version&gt;</c> (as if that release were out: notice, menu item, Settings line; no network), <c>culture:&lt;name&gt;</c> (e.g. <c>en-US</c>: UI texts and clock), <c>quit</c>.
+/// <c>update-pretend:&lt;version&gt;</c> (as if that release were out: notice, menu item, Settings line; no network),
+/// <c>update-local:&lt;version&gt;:&lt;folder&gt;</c> (downloads that release from a folder holding its zip and a .sig made with
+/// <c>VENEER_UPDATE_TEST_KEY</c>; write a drive colon as <c>|</c>), <c>update-apply</c> (restarts into it; run from a copy, not the build output), <c>culture:&lt;name&gt;</c> (e.g. <c>en-US</c>: UI texts and clock), <c>quit</c>.
 /// Example: <c>--self-test "wait:2,menu,wait:1,screenshot,close-menu,wait:1,quit"</c>.
 /// </summary>
 static class SelfTest
@@ -145,6 +147,12 @@ static class SelfTest
                     break;
                 case ["update-check"]:
                     _ = app.Updates.Check(); // one real request to GitHub
+                    break;
+                case ["update-local", var version, var folder]:
+                    _ = app.Updates.PrepareLocal(Version.Parse(version), folder.Replace('|', ':')); // release files signed with VENEER_UPDATE_TEST_KEY
+                    break;
+                case ["update-apply"]:
+                    app.ApplyUpdate(); // installs what update-local prepared: Veneer quits, the helper swaps the folders
                     break;
                 case ["update-pretend", var version]:
                     app.Updates.Pretend(Version.Parse(version)); // the notice, menu item and Settings line, no network

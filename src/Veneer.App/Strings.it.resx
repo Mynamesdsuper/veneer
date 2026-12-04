@@ -153,7 +153,7 @@
   <data name="CaptionClose" xml:space="preserve"><value>Chiudi</value></data>
   <data name="UpdatesSection" xml:space="preserve"><value>Aggiornamenti</value></data>
   <data name="UpdatesCheck" xml:space="preserve"><value>Controlla gli aggiornamenti una volta al giorno</value></data>
-  <data name="UpdatesCheckNote" xml:space="preserve"><value>Veneer chiede a GitHub qual è l'ultima versione. Non invia altro e non scarica niente.</value></data>
+  <data name="UpdatesCheckNote" xml:space="preserve"><value>Veneer chiede a GitHub qual è l&apos;ultima versione e non invia altro. Una versione nuova viene scaricata solo se ha la firma dell&apos;autore, e installata solo quando scegli di riavviare Veneer.</value></data>
   <data name="UpdatesCheckNow" xml:space="preserve"><value>Controlla ora</value></data>
   <data name="UpdatesChecking" xml:space="preserve"><value>Controllo in corso…</value></data>
   <data name="UpdatesVersion" xml:space="preserve"><value>Veneer {0}</value></data>
@@ -163,5 +163,11 @@
   <data name="UpdatesOpenPage" xml:space="preserve"><value>Apri la pagina della versione</value></data>
   <data name="UpdateMenu" xml:space="preserve"><value>È disponibile Veneer {0}…</value></data>
   <data name="UpdateNoticeTitle" xml:space="preserve"><value>È disponibile Veneer {0}</value></data>
-  <data name="UpdateNoticeText" xml:space="preserve"><value>Clicca per aprire la pagina della versione. Non viene scaricato niente finché non lo scegli tu.</value></data>
+  <data name="UpdateNoticeText" xml:space="preserve"><value>Clicca per aprire la pagina della versione.</value></data>
+  <data name="UpdatesPreparing" xml:space="preserve"><value>Scarico Veneer {0}…</value></data>
+  <data name="UpdatesReady" xml:space="preserve"><value>Veneer {0} è scaricata e la firma è verificata. Riavvia Veneer per installarla.</value></data>
+  <data name="UpdatesRestart" xml:space="preserve"><value>Riavvia e aggiorna</value></data>
+  <data name="UpdatesManual" xml:space="preserve"><value>Non si può installare da sola ({0}): scaricala dalla pagina della versione.</value></data>
+  <data name="UpdateReadyMenu" xml:space="preserve"><value>Riavvia e aggiorna a Veneer {0}</value></data>
+  <data name="UpdateReadyNoticeText" xml:space="preserve"><value>È già scaricata e la firma è verificata. Scegli «Riavvia e aggiorna» dal menu di Veneer per installarla.</value></data>
 </root>

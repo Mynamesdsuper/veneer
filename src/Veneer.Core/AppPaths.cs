@@ -15,4 +15,7 @@ public static class AppPaths
     public static string State => Path.Combine(Root, "state");
 
     public static string Logs => Path.Combine(Root, "logs");
+
+    /// <summary>Downloaded releases waiting to be installed.</summary>
+    public static string Updates => Path.Combine(Root, "updates");
 }

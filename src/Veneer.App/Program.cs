@@ -10,6 +10,7 @@ namespace Veneer.App;
 ///   Veneer.App --restore-taskbar     give the taskbar back by hand and exit
 ///   Veneer.App --restore-windows-settings   put back the wallpaper, accent and light/dark Veneer changed
 ///   Veneer.App --watchdog &lt;pid&gt;     internal: started by Veneer itself
+///   Veneer.App --finish-update &lt;pid&gt; &lt;folder&gt; [args]   internal: installs a downloaded update, see UpdateHelper
 ///   --self-test "&lt;steps&gt;"          debug builds only, see SelfTest
 /// </code>
 /// Without <c>--theme</c> the active profile decides the theme (the bundled <c>aqua</c> by default, or the built-in
@@ -20,7 +21,9 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        // The watchdog and its launcher must not create any window: handle them before WPF starts.
+        // The watchdog, its launcher and the update helper must not create any window: handle them before WPF starts.
+        if (args.Length >= 3 && args[0] == UpdateHelper.Argument && int.TryParse(args[1], out int oldPid))
+            return UpdateHelper.Run(oldPid, args[2], args[3..]);
         if (args.Length == 2 && int.TryParse(args[1], out int pid))
         {
             if (args[0] == Watchdog.LaunchArgument)

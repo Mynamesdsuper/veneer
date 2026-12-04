@@ -153,7 +153,7 @@
   <data name="CaptionClose" xml:space="preserve"><value>Close</value></data>
   <data name="UpdatesSection" xml:space="preserve"><value>Updates</value></data>
   <data name="UpdatesCheck" xml:space="preserve"><value>Check for updates once a day</value></data>
-  <data name="UpdatesCheckNote" xml:space="preserve"><value>Veneer asks GitHub for the newest release. Nothing else is sent, and nothing is downloaded.</value></data>
+  <data name="UpdatesCheckNote" xml:space="preserve"><value>Veneer asks GitHub for the newest release and sends nothing else. A newer release is downloaded only if it carries the author&apos;s signature, and installed only when you choose to restart Veneer.</value></data>
   <data name="UpdatesCheckNow" xml:space="preserve"><value>Check now</value></data>
   <data name="UpdatesChecking" xml:space="preserve"><value>Checking…</value></data>
   <data name="UpdatesVersion" xml:space="preserve"><value>Veneer {0}</value></data>
@@ -163,5 +163,11 @@
   <data name="UpdatesOpenPage" xml:space="preserve"><value>Open the release page</value></data>
   <data name="UpdateMenu" xml:space="preserve"><value>Veneer {0} is available…</value></data>
   <data name="UpdateNoticeTitle" xml:space="preserve"><value>Veneer {0} is available</value></data>
-  <data name="UpdateNoticeText" xml:space="preserve"><value>Click to open the release page. Nothing is downloaded until you choose to.</value></data>
+  <data name="UpdateNoticeText" xml:space="preserve"><value>Click to open the release page.</value></data>
+  <data name="UpdatesPreparing" xml:space="preserve"><value>Downloading Veneer {0}…</value></data>
+  <data name="UpdatesReady" xml:space="preserve"><value>Veneer {0} is downloaded and its signature checked. Restart Veneer to install it.</value></data>
+  <data name="UpdatesRestart" xml:space="preserve"><value>Restart to update</value></data>
+  <data name="UpdatesManual" xml:space="preserve"><value>It cannot install by itself ({0}): download it from the release page.</value></data>
+  <data name="UpdateReadyMenu" xml:space="preserve"><value>Restart to update to Veneer {0}</value></data>
+  <data name="UpdateReadyNoticeText" xml:space="preserve"><value>It is downloaded and its signature checked. Choose &quot;Restart to update&quot; in the Veneer menu to install it.</value></data>
 </root>

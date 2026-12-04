@@ -201,20 +201,30 @@ sealed class SettingsWindow : VeneerWindow
         var u = app.Updates;
         string version = UpdateChecker.Current.ToString();
         string text = u.Checking ? Strings.UpdatesChecking
+            : u.Ready is { } r ? Strings.UpdatesReady(r.Version.ToString())
+            : u.Preparing && u.Available is { } p ? Strings.UpdatesPreparing(p.Version.ToString())
             : u.Available is { } a ? Strings.UpdatesAvailable(a.Version.ToString())
             : u.Error is { } e ? Strings.UpdatesFailed(e)
             : u.LastCheck is not null ? Strings.UpdatesLatest(version)
             : Strings.UpdatesVersion(version);
+        string? note = u.Available is not null && u.Ready is null && !u.Preparing && u.ManualReason is { } why ? Strings.UpdatesManual(why) : null;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        if (u.Available is not null)
+        if (u.Ready is not null)
+        {
+            var restart = Button(Strings.UpdatesRestart, app.ApplyUpdate);
+            restart.SetResourceReference(StyleProperty, "AccentButtonStyle");
+            buttons.Children.Add(restart);
+            buttons.Children.Add(Button(Strings.UpdatesOpenPage, app.OpenUpdatePage));
+        }
+        else if (u.Available is not null)
         {
             var open = Button(Strings.UpdatesOpenPage, app.OpenUpdatePage);
             open.SetResourceReference(StyleProperty, "AccentButtonStyle");
             buttons.Children.Add(open);
         }
 
-        buttons.Children.Add(Button(Strings.UpdatesCheckNow, () => _ = u.Check(), !u.Checking));
-        return Card(Labeled(text), null, buttons);
+        buttons.Children.Add(Button(Strings.UpdatesCheckNow, () => _ = u.Check(), !u.Checking && !u.Preparing));
+        return Card(Labeled(text, note), null, buttons);
     }
 
     // "Keys: what they do" lines as a two-column card: the keys line up on the left.

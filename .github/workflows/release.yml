@@ -1,7 +1,8 @@
 name: Release
 
 # Pushing a tag like v0.1.0 builds, tests and packs Veneer, then opens a DRAFT pre-release with the zip and its
-# SHA-256. Nothing is public until someone presses "Publish release" on GitHub.
+# SHA-256. Nothing is public until someone presses "Publish release" on GitHub. Before that, the author signs the zip
+# on their own PC (tools/release-signing/sign-release.ps1): without the .sig, Veneer only shows a notice.
 on:
   push:
     tags: ['v*']

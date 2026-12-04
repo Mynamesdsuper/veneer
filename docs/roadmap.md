@@ -426,10 +426,10 @@ Not built yet. The theme format already leaves room for these.
 **Updates**
 - [x] Update check (0.2), off by default: at most once a day, GitHub's releases API, no data sent; a newer version
       only shows a notice with a link to the release page. Not in 0.1.0 (author, 2026-12-01). Done 2026-12-03.
-- [ ] Next block (author, 2026-12-03: "first the notice, then install"), automatic download: only with a signature check (our own key, public half in the exe, or code
-      signing; the release's SHA-256 alone proves nothing), Veneer quits and gives the taskbar back before the
-      files are swapped, and the old version comes back if the new one fails to start.
-      (FluidWin)
+- [x] Automatic install, signed (author, 2026-12-03: "first the notice, then install"; key on the author's PC, 2026-12-04):
+      a newer release is downloaded only with a valid signature from our own key (public half in the exe), installed only
+      when the user picks "Restart to update": Veneer quits and gives the taskbar back, a helper swaps the folder, and the
+      old version comes back if the new one does not start. Done 2026-12-04. (FluidWin)
 
 **Themes**
 - [ ] Theme editor with live preview: change colors, sizes, fonts and images, and save the result as a new theme

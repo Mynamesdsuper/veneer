@@ -77,7 +77,7 @@ sealed class App : Application
         CreateMessageWindow();
         updates = new UpdateChecker(profiles, AnnounceUpdate);
         tray!.NoticeClicked += OpenUpdatePage;
-        updates.Changed += () => Modules.SetNotice(updates.Available is { } update ? (Strings.UpdateMenu(update.Version.ToString()), OpenUpdatePage) : null);
+        updates.Changed += () => Modules.SetNotice(UpdateItem());
         _ = updates.Start();
 
         themes.Loaded += r => Dispatcher.BeginInvoke(() => OnThemeLoaded(r));
@@ -190,9 +190,9 @@ sealed class App : Application
     System.Windows.Controls.ContextMenu VeneerMenu()
     {
         var menu = new System.Windows.Controls.ContextMenu();
-        if (updates.Available is { } update)
+        if (UpdateItem() is var (text, open))
         {
-            menu.Items.Add(Modules.Item(Strings.UpdateMenu(update.Version.ToString()), OpenUpdatePage));
+            menu.Items.Add(Modules.Item(text, open));
             menu.Items.Add(new System.Windows.Controls.Separator());
         }
 
@@ -531,6 +531,7 @@ sealed class App : Application
             Log.Write($"re-maximized {refitted} window(s) to the new work area");
 
         Log.Write($"theme \"{theme.Id}\": {bars.Count} bar(s), {docks.Count} dock(s) on a {monitor.Bounds.Width}x{monitor.Bounds.Height} monitor at {monitor.Dpi} dpi, built in {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms");
+        UpdateHelper.SignalStarted(); // after an update: this version works, the old one can go
     }
 
     // A hidden top-level window: it receives the shell's TaskbarCreated broadcast (message-only windows do not) and hotkeys.
@@ -685,7 +686,16 @@ sealed class App : Application
     internal UpdateChecker Updates => updates;
 
     // Once per new release: a notice from the notification-area icon; the Veneer menu and Settings keep showing it.
-    void AnnounceUpdate(UpdateInfo update) => tray?.Notify(Strings.UpdateNoticeTitle(update.Version.ToString()), Strings.UpdateNoticeText);
+    void AnnounceUpdate(UpdateInfo update) =>
+        tray?.Notify(Strings.UpdateNoticeTitle(update.Version.ToString()), updates.Ready is not null ? Strings.UpdateReadyNoticeText : Strings.UpdateNoticeText);
+
+    // The Veneer menu's first item and the bar logo's notice: restart into a downloaded release, or open its page.
+    (string Text, Action Open)? UpdateItem() =>
+        updates.Ready is { } ready ? (Strings.UpdateReadyMenu(ready.Version.ToString()), ApplyUpdate)
+        : updates.Available is { } update ? (Strings.UpdateMenu(update.Version.ToString()), OpenUpdatePage)
+        : null;
+
+    internal void ApplyUpdate() => _ = updates.Apply(Quit);
 
     internal void OpenUpdatePage()
     {

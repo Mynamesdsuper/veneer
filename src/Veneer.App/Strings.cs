@@ -330,6 +330,12 @@ static class Strings
     public static string UpdateNoticeTitle(string version) => Format(version);
 
     public static string UpdateNoticeText => Get();
+    public static string UpdatesPreparing(string version) => Format(version);
+    public static string UpdatesReady(string version) => Format(version);
+    public static string UpdatesRestart => Get();
+    public static string UpdatesManual(string reason) => Format(reason);
+    public static string UpdateReadyMenu(string version) => Format(version);
+    public static string UpdateReadyNoticeText => Get();
 
     // A missing key shows its name instead of crashing; the resource tests catch it first.
     static string Get([CallerMemberName] string key = "") => Resources.GetString(key, CultureInfo.CurrentUICulture) ?? key;

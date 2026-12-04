@@ -6,6 +6,41 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-04: Signed automatic install (0.2, second update block)
+
+- **Our own key, kept on the author's PC** (author's choice, 2026-12-04, over a GitHub secret that lets CI sign):
+  whoever takes over the GitHub account or the CI still cannot sign a release. ECDSA P-256 with SHA-256 (in .NET, no
+  new dependency), signature in IEEE P1363 form, base64 in `<zip>.sig`. The private key is a PKCS#8 file encrypted
+  with the author's password (AES-256, 600,000 PBKDF2 rounds), made by `tools/release-signing keygen`, which refuses
+  to write inside a git repository or over an existing key. The public half is `UpdateSignature.PublicKey`. Losing
+  the key or the password means installed copies stop installing by themselves (they still show the notice).
+- **What is signed**: `veneer-update-v1`, the version, the zip's file name and its SHA-256. Veneer rebuilds that text
+  from the version it expects and the bytes it downloaded, so a signature for another release (an older one passed off
+  as new, or another file) never matches. Nothing is read from the `.sig` but the signature.
+- **Release steps**: the workflow still makes a draft; `tools/release-signing/sign-release.ps1 vX.Y.Z` downloads its
+  zip, checks it against the workflow's `.sha256`, signs it (the tool also checks the signature against the key built
+  into Veneer, so a wrong key is caught before publishing) and uploads the `.sig`. Then the author publishes.
+- **Download**: release builds only, after a check finds a newer release. Addresses built from the tag
+  (`github.com/.../releases/download/vX.Y.Z/<file>`, which redirects to `release-assets.githubusercontent.com`, checked
+  with curl), never taken from the answer. The `.sig` first (a 404 means "not signed": notice only), then the zip,
+  hashed while it is written, cut off past 300 MB or 15 minutes. Signature checked before anything is unpacked; the
+  unpack uses the theme zip checks (paths, links, sizes) without the file-type list: 500 MB, 100 MB a file, 3,000
+  files (a release is 159 MB in 278 files, the largest 25 MB, measured). Staging in `%APPDATA%\Veneer\updates`.
+  Not when Veneer's folder or its parent cannot be written to (Program Files): notice only, with the reason.
+- **Install only on the user's click** ("Restart to update" in Settings, the Veneer menu and the logo notice), never
+  by itself. The running Veneer starts the new version's exe from staging as the helper (`--finish-update <pid>
+  <folder> [args]`), waits up to 20 s for it to answer, and quits through the normal exit path (taskbar back). The
+  helper waits for it, renames the folder to `<folder>.old` (Windows refuses as a whole while a file is open, so it is
+  retried for 30 s while the watchdog ends), copies the new files in, and starts the new Veneer with the same
+  arguments. Once that Veneer has built its surfaces it signals `Local\Veneer.UpdateStarted`; then `.old` is deleted.
+  No signal in 90 s, or the new Veneer ends: it is ended, the new files removed, `.old` put back and started again.
+  A release whose exe cannot even run the helper leaves the old Veneer running.
+- **Checked in a sandbox** (copy of a debug build in a scratch folder, `VENEER_HOME`, `--keep-taskbar`, a throwaway key
+  through `VENEER_UPDATE_TEST_KEY`, debug builds only): 0.1.0 → a signed 9.9.9 installed and started in 5 s, `.old`
+  gone; a signed release with a broken `Veneer.App.dll` left 0.1.0 running ("the update helper did not start"); a signed 9.9.7 that ends before it reports a good start (`VENEER_TEST_FAIL_START`, debug only) was removed and 0.1.0 put back and started again in 3 s, `.old` gone.
+  Debug builds never download by themselves and refuse `update-local` from their build output.
+- 0.1.0 has none of this: 0.2 is installed by hand once, and the first real automatic update is 0.2 → 0.3.
+
 ## 2026-12-03: Update check (0.2, first of two blocks)
 
 - **Two blocks** (author, 2026-12-03): first a check that only tells, then automatic install with a signature check.

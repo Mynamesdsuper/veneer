@@ -2,7 +2,8 @@ using System.IO.Compression;
 
 namespace Veneer.Core.Themes;
 
-public sealed record ArchiveLimits(long MaxTotalBytes = 100L * 1024 * 1024, long MaxFileBytes = 30L * 1024 * 1024, int MaxFiles = 2000)
+/// <param name="AnyFileType">Skip the theme file-type list (a signed Veneer release, which holds .exe and .dll files).</param>
+public sealed record ArchiveLimits(long MaxTotalBytes = 100L * 1024 * 1024, long MaxFileBytes = 30L * 1024 * 1024, int MaxFiles = 2000, bool AnyFileType = false)
 {
     public static ArchiveLimits Default { get; } = new();
 }
@@ -123,7 +124,7 @@ public static class ThemeArchive
 
         string file = parts[^1];
         string ext = Path.GetExtension(file).ToLowerInvariant();
-        if (!AllowedExtensions.Contains(ext) && !(ext.Length == 0 && AllowedBareNames.Contains(file)))
+        if (!limits.AnyFileType && !AllowedExtensions.Contains(ext) && !(ext.Length == 0 && AllowedBareNames.Contains(file)))
             return $"file type not allowed (allowed: {string.Join(", ", AllowedExtensions)}, LICENSE, CREDITS)";
         if (entry.Length > limits.MaxFileBytes)
             return $"is {entry.Length / (1024 * 1024)} MB, the limit per file is {limits.MaxFileBytes / (1024 * 1024)} MB";
