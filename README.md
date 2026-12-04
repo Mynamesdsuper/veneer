@@ -62,7 +62,7 @@ whether it comes from the theme or from you, with "reset to theme value".
 
 ## Project status
 
-**Early preview: [0.1.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.1.0) is the first release, tested on one PC.** The theme engine works and is tested. The app draws blurred bars
+**Early preview: [0.2.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.2.0) is the newest release, tested on one PC.** The theme engine works and is tested. The app draws blurred bars
 from a theme with all their modules and a dock with magnification, hides the taskbar and always gives it back.
 Themes also set the wallpaper, accent color and light/dark mode, with a full restore. Profiles switch theme,
 overrides and Windows settings together, and a settings window changes the main values, installs themes and copies
@@ -95,8 +95,8 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | Reduced effects (no blur while Windows transparency effects are off or energy saver is on) and a stall watch in the log | ✅ Done (Phase 9a) |
 | Stress test, measured performance (see [Performance](#performance)) | ✅ Done (Phase 9b) |
 | Taskbar habits: auto-hide with a slide for bars and dock, show desktop (screen corner and a bar module), clock → notifications and calendar, status icons → Quick Settings, click the app in front to minimize it, middle click for a new window | ✅ Done (Phase 9d) |
-| First release: a self-contained zip built by GitHub Actions from a version tag | ✅ [v0.1.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.1.0), 2026-12-03 |
-| Update check (off by default, once a day) and signed automatic install (only on "Restart to update", the old version comes back if the new one fails) | ✅ Done, in the next release (0.2); checked in a sandbox with a test key |
+| First release: a self-contained zip built by GitHub Actions from a version tag | ✅ [v0.1.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.1.0), 2026-12-03; [v0.2.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.2.0), 2026-12-04 |
+| Update check (off by default, once a day) and signed automatic install (only on "Restart to update", the old version comes back if the new one fails) | ✅ In 0.2.0 (signed with the author's key); install checked in a sandbox with a test key. 0.1.0 has no updater: install 0.2.0 by hand once |
 | Multi-monitor, ARM64 | ❔ Not verified yet (display scaling checked at 125%) |
 
 ✅ done · ⚠️ partly done · 🧪 proven in a spike, not in the app yet · ⏳ planned · ❔ not verified

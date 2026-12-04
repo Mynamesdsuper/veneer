@@ -430,6 +430,8 @@ Not built yet. The theme format already leaves room for these.
       a newer release is downloaded only with a valid signature from our own key (public half in the exe), installed only
       when the user picks "Restart to update": Veneer quits and gives the taskbar back, a helper swaps the folder, and the
       old version comes back if the new one does not start. Done 2026-12-04. (FluidWin)
+- [x] Release 0.2: [v0.2.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.2.0), published 2026-12-04, the first
+      release signed with the author's key (`tools/release-signing/sign-release.ps1`). 0.1.0 users install it by hand once.
 
 **Themes**
 - [ ] Theme editor with live preview: change colors, sizes, fonts and images, and save the result as a new theme
