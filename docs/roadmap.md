@@ -361,7 +361,7 @@ Split in three blocks: 8a (`strip` and the engine parts it needs), 8b (icon tool
       handles and GDI/USER objects. They must stay flat. (WacOS)
 - [x] Complete [theme-format.md](theme-format.md) (schema version 1).
 - [x] Self-contained release build: a win-x64 zip and its SHA-256, built by GitHub Actions on a `v*` tag as a draft
-      pre-release.
+      release (a pre-release until 0.2.0).
 - [x] Tests run in a temp `VENEER_HOME`: they never write the real log or settings.
 - [x] Auto-hide for every surface (bars too), a per-surface user toggle, a slide animation (instant with reduced
       effects). A hidden bar reserves no space.
@@ -432,6 +432,8 @@ Not built yet. The theme format already leaves room for these.
       old version comes back if the new one does not start. Done 2026-12-04. (FluidWin)
 - [x] Release 0.2: [v0.2.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.2.0), published 2026-12-04, the first
       release signed with the author's key (`tools/release-signing/sign-release.ps1`). 0.1.0 users install it by hand once.
+- [ ] Release 0.2.1: the first real automatic update (0.2.0 → 0.2.1) on the author's PC. The workflow now makes plain
+      drafts, not pre-releases, so the update check (`releases/latest`) sees them once published.
 
 **Themes**
 - [ ] Theme editor with live preview: change colors, sizes, fonts and images, and save the result as a new theme

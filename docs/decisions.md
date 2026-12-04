@@ -6,6 +6,15 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-04: Releases are drafts, not pre-releases; 0.2.1 tests the real update
+
+- The release workflow now makes a plain **draft** (no `--prerelease`). The update check reads GitHub's
+  `releases/latest`, which skips pre-releases, so a release published with the pre-release box still ticked would
+  never reach installed copies. The draft step stays: nothing is public before the author signs and publishes.
+- **0.2.1** carries only this change. Its purpose is the first real automatic update on the author's PC
+  (0.2.0 → 0.2.1: notice, download, signature, "Restart to update", folder swap, taskbar back); until now the install
+  was only checked in a sandbox with a test key.
+
 ## 2026-12-04: Signed automatic install (0.2, second update block)
 
 - **Our own key, kept on the author's PC** (author's choice, 2026-12-04, over a GitHub secret that lets CI sign):
