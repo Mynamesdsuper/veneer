@@ -8,7 +8,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <!-- The release workflow overrides it with the tag (v0.1.0 → 0.1.0). Settings › About shows it. -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <!-- Veneer speaks English and Italian: leave out the framework's other language folders (smaller release zip). -->
     <SatelliteResourceLanguages>en;it</SatelliteResourceLanguages>
     <!-- Windows 11 22H2 is the minimum (CLAUDE.md). -->
