@@ -6,6 +6,62 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-04: Identity (Veneer's own look)
+
+Designed with the author (spec: `docs/superpowers/specs/2026-12-04-identity-design.md`). The identity is Veneer's
+own UI only (Settings and other Veneer windows, tray icon, exe icon, README); themes still decide the desktop.
+
+- **Author's choices:** clean and calm, "liquid glass, transparency, minimal". The face is style **B, glass and one
+  calm tone, in Sage**. Styles Neutral / Tone / Layers and tones Sage, Mist, Lavender, Slate, Windows accent are user
+  preferences (Settings › General › Appearance, saved in `settings.json` as `identityStyle` / `identityTone`). No free
+  color picker. Logo: mark 1, a white rounded V on a rounded square, no dot. Type: Nunito. Voice: calm and short, no
+  slogans. Menus stay theme-styled.
+- **Colors are design choices, not measurements** (there is no reference to match): Sage `#4F9A92`, Mist `#5B84A8`,
+  Lavender `#8A7FC0`, Slate `#5F6B7A`; the Sage logo gradient `#55A098` to `#3F857E` (the mockup's lighter top end
+  darkened until the white V reaches 3:1).
+- **Contrast is computed, then tested** (`IdentityPalette`, `IdentityTests`): text 4.5:1 (secondary text at opacity
+  0.7 too), accent fills 3:1, text on the accent 4.5:1, logo V 3:1. Each is measured over the tint on pure white and
+  on pure black, on the bare tint and on cards, because the glass can sit over any wallpaper. The tint's alpha is the
+  lowest that passes. Worst cases (minimum over both backdrops, bare tint and cards):
+
+  | Style / tone | Mode | Tint | Text | Accent | Text on accent |
+  |---|---|---|---|---|---|
+  | Tone / Sage | dark | `#E0202B2E` | 7.57 | 3.07 | 6.16 |
+  | Tone / Sage | light | `#D0E6EEEF` | 9.20 | 3.33 | 6.00 |
+  | Tone / Mist | dark | `#DC212930` | 7.37 | 3.06 | 6.29 |
+  | Tone / Mist | light | `#D4E7ECF1` | 9.46 | 3.24 | 5.69 |
+  | Tone / Lavender | dark | `#E0262933` | 7.61 | 3.15 | 6.29 |
+  | Tone / Lavender | light | `#D0EBECF3` | 9.23 | 3.22 | 5.79 |
+  | Tone / Slate | dark | `#DC22272C` | 7.46 | 3.05 | 6.20 |
+  | Tone / Slate | light | `#D4E7EAED` | 9.37 | 3.06 | 5.43 |
+  | Tone / Windows (`#0067C0`) | dark | `#D8182633` | 7.31 | 3.27 | 6.79 |
+  | Tone / Windows (`#0067C0`) | light | `#D4E0EAF3` | 9.28 | 3.17 | 5.67 |
+  | Neutral | dark | `#D41B1F23` | 7.45 | 4.93 | 10.04 |
+  | Neutral | light | `#CCF3F5F7` | 9.49 | 9.49 | 16.60 |
+
+  Layers uses the Tone values. The alpha is conservative: Acrylic already blurs and tints what is behind, and the
+  rule assumes pure white or black. Loosening it needs a measured Acrylic output, not a guess.
+- **Glass on `VeneerWindow`:** `DwmExtendFrameIntoClientArea(-1)`, `DWMWA_SYSTEMBACKDROP_TYPE = DWMSBT_TRANSIENTWINDOW`
+  (Acrylic), `DWMWA_CAPTION_COLOR = DWMWA_COLOR_NONE`, the HwndSource background transparent and the identity tint
+  as the window background. `WindowChrome.GlassFrameThickness` goes from 0 to -1 while the glass is on. With the frame
+  over the client area DWM draws its own caption buttons under Veneer's; removing `WS_SYSMENU` (with
+  `SWP_FRAMECHANGED`) hides them, and Alt+Space opens the system menu from Veneer's own key handler. An inactive window
+  gets Windows' solid backdrop (by design). With reduced effects (transparency off, energy saver) the tint is opaque
+  and the backdrop is off.
+- **Fluent brushes:** the identity colors go on the window's own resources, so theme menus keep their look. Fluent's
+  control brushes (checkbox, radio, slider thumb, accent button, list pills) take the Windows accent by
+  `StaticResource` when the Fluent dictionary loads, so they are overridden by name too (keys from
+  `PresentationFramework.Fluent` 10.0). If a Fluent update renames them, those controls show the Windows accent.
+- **Nunito:** SIL OFL 1.1, from `googlefonts/nunito` at commit `8c6a9bb9732545b9ed53f29ec5e1ab0ff53c4e6f`. Only a
+  variable font is published and WPF reads only its default instance, so `tools/fonts/make-nunito.ps1` cuts static
+  Regular (400) and SemiBold (600) with fontTools 4.55.3 in a throwaway venv, after checking the SHA-256 of the
+  download. The license ships next to the exe (`Fonts/Nunito-OFL.txt`) and in `THIRD-PARTY-NOTICES.md`.
+- **Logo:** drawn in code (`BrandMark`) in the user's tone for the title bar, the window icon and the tray icon (at
+  the tray's size for the DPI, the V never thinner than 1.6 px); `tools/app-icon/make-icon.ps1` draws the same
+  geometry in Sage for `veneer.ico` and `docs/logo.png`.
+- **README picture:** `settings-render` draws the window off-screen, where there is nothing behind the glass, so
+  `docs/screenshots/settings.png` is rendered with Windows transparency effects off (the opaque look, real output).
+
 ## 2026-12-04: Releases are drafts, not pre-releases; 0.2.1 tests the real update
 
 - The release workflow now makes a plain **draft** (no `--prerelease`). The update check reads GitHub's

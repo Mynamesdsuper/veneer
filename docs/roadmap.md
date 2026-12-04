@@ -377,9 +377,10 @@ Split in three blocks: 8a (`strip` and the engine parts it needs), 8b (icon tool
 Not built yet. The theme format already leaves room for these.
 
 **Identity** (author, 2026-12-03)
-- [ ] Give Veneer an identity of its own: logo and app icon, colors, type and voice, used the same way in the
+- [x] Give Veneer an identity of its own: logo and app icon, colors, type and voice, used the same way in the
       Settings window, menus, tray, first start, README and the GitHub page. The identity belongs to Veneer's own UI;
-      themes still decide how the desktop looks. To be designed with the author before it is built.
+      themes still decide how the desktop looks. Done 2026-12-04: glass with a calm tone (Sage), five tones and three
+      styles in Settings › General › Appearance, logo, Nunito ([decision](decisions.md#2026-12-04-identity-veneers-own-look)).
 
 **Desktop**
 - [ ] Desktop widgets: calendar, weather, battery, photos. The user places, sizes and removes them on the desktop

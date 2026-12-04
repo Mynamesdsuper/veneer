@@ -13,7 +13,7 @@ namespace Veneer.App;
 /// <c>profile:&lt;name&gt;</c>, <c>theme:&lt;folder name&gt;</c>, <c>autostart:on|off</c> (writes HKCU Run),
 /// <c>settings[:&lt;page id&gt;]</c>, <c>settings-shot</c> (the settings window only), <c>settings-render</c> (the same, drawn by WPF
 /// instead of copied from the screen: no other window can show in it; no frame shadow or rounded corners),
-/// <c>settings-mode:light|dark</c> (that window only, the Windows mode stays), <c>settings-set:&lt;surface&gt;:&lt;key&gt;:&lt;value&gt;</c>,
+/// <c>settings-mode:light|dark</c> (that window only, the Windows mode stays), <c>identity:&lt;style&gt;:&lt;tone&gt;</c> (Appearance preferences, e.g. <c>identity:layers:mist</c>), <c>settings-set:&lt;surface&gt;:&lt;key&gt;:&lt;value&gt;</c>,
 /// <c>settings-reset:&lt;surface&gt;:&lt;key&gt;</c>, <c>settings-install:&lt;zip, with | for the drive colon&gt;</c>,
 /// <c>settings-report</c> (first report lines to the log), <c>settings-rename:&lt;old&gt;:&lt;new&gt;</c>, <c>settings-close</c>,
 /// <c>settings-maximize</c> (maximize or restore), <c>frame-hittest</c> (the title bar's hit-test answers to the log),
@@ -198,13 +198,24 @@ static class SelfTest
                     break;
                 case ["settings-shot"]:
                     if (app.Settings is { } shown)
+                    {
+                        // A screen copy shows another window wherever Windows kept this one from being topmost or active.
+                        Log.Write($"self-test: settings window at {shown.ScreenBounds()}, visible {shown.IsVisible}, active {shown.IsActive}, {shown.WindowState}");
                         app.SaveScreenshot(shown.ScreenBounds());
+                    }
                     break;
                 case ["settings-mode", var mode]:
                     // Light or dark for this window only, to picture both without changing the Windows mode.
 #pragma warning disable WPF0001 // Fluent ThemeMode is marked experimental
                     app.Settings?.ThemeMode = mode == "light" ? System.Windows.ThemeMode.Light : System.Windows.ThemeMode.Dark;
 #pragma warning restore WPF0001
+                    app.RefreshIdentity(); // the identity colors follow the window's mode
+                    break;
+                case ["identity", var style, var tone]
+                    when Enum.TryParse<Veneer.Core.Identity.IdentityStyle>(style, ignoreCase: true, out var s)
+                        && Enum.TryParse<Veneer.Core.Identity.IdentityTone>(tone, ignoreCase: true, out var t):
+                    app.IdentityStyle = s;
+                    app.IdentityTone = t;
                     break;
                 case ["settings-render"]:
                     if (app.Settings is { } drawn)

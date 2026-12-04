@@ -51,13 +51,24 @@
   <data name="StartWithWindows" xml:space="preserve"><value>Start Veneer when you sign in to Windows</value></data>
   <data name="HideTopBar" xml:space="preserve"><value>Hide the top bar automatically</value></data>
   <data name="HideTopBarNone" xml:space="preserve"><value>The theme in use has no top bar.</value></data>
-  <data name="ShowDesktopCorner" xml:space="preserve"><value>Click the bottom-right screen corner to show the desktop</value></data>
+  <data name="ShowDesktopCorner" xml:space="preserve"><value>Click the bottom-right corner to show the desktop</value></data>
   <data name="ShowDesktop" xml:space="preserve"><value>Show desktop</value></data>
+  <data name="AppearanceSection" xml:space="preserve"><value>Appearance</value></data>
+  <data name="AppearanceStyle" xml:space="preserve"><value>Style</value></data>
+  <data name="StyleNeutral" xml:space="preserve"><value>Neutral glass</value></data>
+  <data name="StyleTone" xml:space="preserve"><value>Glass and tone</value></data>
+  <data name="StyleLayers" xml:space="preserve"><value>Layered glass</value></data>
+  <data name="AppearanceTone" xml:space="preserve"><value>Tone</value></data>
+  <data name="ToneSage" xml:space="preserve"><value>Sage</value></data>
+  <data name="ToneMist" xml:space="preserve"><value>Mist</value></data>
+  <data name="ToneLavender" xml:space="preserve"><value>Lavender</value></data>
+  <data name="ToneSlate" xml:space="preserve"><value>Slate</value></data>
+  <data name="ToneWindows" xml:space="preserve"><value>Windows accent</value></data>
   <data name="TaskbarSection" xml:space="preserve"><value>Windows taskbar</value></data>
-  <data name="TaskbarNote" xml:space="preserve"><value>Veneer hides it while it runs and always brings it back when it quits.</value></data>
+  <data name="TaskbarNote" xml:space="preserve"><value>Hidden while Veneer runs. It always comes back when Veneer quits.</value></data>
   <data name="TaskbarShow" xml:space="preserve"><value>Show the Windows taskbar now</value></data>
   <data name="WindowsSettingsSection" xml:space="preserve"><value>Original Windows settings</value></data>
-  <data name="WindowsSettingsNote" xml:space="preserve"><value>Put back the wallpaper, accent color and light or dark mode you had before Veneer changed them.</value></data>
+  <data name="WindowsSettingsNote" xml:space="preserve"><value>Put back the wallpaper, accent color and light or dark mode you had before Veneer.</value></data>
   <data name="WindowsSettingsNothing" xml:space="preserve"><value>Veneer has not changed any Windows setting.</value></data>
   <data name="ShortcutsSection" xml:space="preserve"><value>Keyboard shortcuts</value></data>
   <data name="ShortcutQuit" xml:space="preserve"><value>Ctrl+Alt+Shift+Q: quit Veneer and bring the taskbar back</value></data>
@@ -89,10 +100,10 @@
   <data name="ThemeProblems" xml:space="preserve"><value>Problems in the current theme</value></data>
   <data name="ThemeProblemsNote" xml:space="preserve"><value>Details for theme authors, in English.</value></data>
   <data name="ThemeNoProblems" xml:space="preserve"><value>No problems found.</value></data>
-  <data name="ThemeNotLoaded" xml:space="preserve"><value>The theme could not be loaded, so Veneer keeps the previous one.</value></data>
+  <data name="ThemeNotLoaded" xml:space="preserve"><value>This theme could not be loaded. Veneer keeps the previous one.</value></data>
   <data name="SeverityError" xml:space="preserve"><value>Error</value></data>
   <data name="SeverityWarning" xml:space="preserve"><value>Warning</value></data>
-  <data name="CustomizeNote" xml:space="preserve"><value>Saved in the profile &quot;{0}&quot; and applied at once. The theme itself never changes.</value></data>
+  <data name="CustomizeNote" xml:space="preserve"><value>Saved in the profile &quot;{0}&quot;. Your changes stay even when you switch themes.</value></data>
   <data name="CustomizeBuiltIn" xml:space="preserve"><value>The built-in fallback theme cannot be customized.</value></data>
   <data name="SurfaceBar" xml:space="preserve"><value>Bar &quot;{0}&quot;</value></data>
   <data name="SurfaceDock" xml:space="preserve"><value>Dock &quot;{0}&quot;</value></data>
@@ -115,7 +126,7 @@
   <data name="Reset" xml:space="preserve"><value>Reset</value></data>
   <data name="ResetTip" xml:space="preserve"><value>Go back to the theme&apos;s value</value></data>
   <data name="OrphansSection" xml:space="preserve"><value>Customizations the theme does not use</value></data>
-  <data name="OrphansNote" xml:space="preserve"><value>They are for parts this theme does not have. They are kept in case you go back to a theme that has them.</value></data>
+  <data name="OrphansNote" xml:space="preserve"><value>They belong to parts this theme does not have. Veneer keeps them for a theme that does.</value></data>
   <data name="OrphanRemove" xml:space="preserve"><value>Remove</value></data>
   <data name="NotSaved" xml:space="preserve"><value>Not saved: {0}</value></data>
   <data name="WindowsNote" xml:space="preserve"><value>A theme can change these Windows settings. Choose what Veneer does with each one.</value></data>
@@ -169,5 +180,5 @@
   <data name="UpdatesRestart" xml:space="preserve"><value>Restart to update</value></data>
   <data name="UpdatesManual" xml:space="preserve"><value>It cannot install by itself ({0}): download it from the release page.</value></data>
   <data name="UpdateReadyMenu" xml:space="preserve"><value>Restart to update to Veneer {0}</value></data>
-  <data name="UpdateReadyNoticeText" xml:space="preserve"><value>It is downloaded and its signature checked. Choose &quot;Restart to update&quot; in the Veneer menu to install it.</value></data>
+  <data name="UpdateReadyNoticeText" xml:space="preserve"><value>Downloaded, signature checked. Choose &quot;Restart to update&quot; in the Veneer menu.</value></data>
 </root>

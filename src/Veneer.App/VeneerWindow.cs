@@ -21,8 +21,6 @@ class VeneerWindow : Window
     const int WM_NCHITTEST = 0x0084, WM_NCMOUSEMOVE = 0x00A0, WM_NCLBUTTONDOWN = 0x00A1, WM_NCLBUTTONUP = 0x00A2,
         WM_NCLBUTTONDBLCLK = 0x00A3, WM_NCMOUSELEAVE = 0x02A2, HTMAXBUTTON = 9;
 
-    static readonly ImageSource? AppIcon = LoadIcon();
-
     readonly WindowChrome chrome = new()
     {
         CaptionHeight = TitleBarHeight,
@@ -34,6 +32,7 @@ class VeneerWindow : Window
 
     readonly Grid root = new();
     readonly Border body = new();
+    readonly Image logo = new() { Width = 16, Height = 16, Margin = new Thickness(16, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock title = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly CaptionButton minimize, maximize, close;
     bool maximizeHover, maximizePressed;
@@ -59,8 +58,7 @@ class VeneerWindow : Window
         var bar = new DockPanel { Height = TitleBarHeight };
         DockPanel.SetDock(buttons, Dock.Right);
         bar.Children.Add(buttons);
-        if (AppIcon is not null)
-            bar.Children.Add(new Image { Source = AppIcon, Width = 16, Height = 16, Margin = new Thickness(16, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center });
+        bar.Children.Add(logo); // the mark in the user's tone, set by ApplyIdentity
         bar.Children.Add(title);
 
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -97,6 +95,52 @@ class VeneerWindow : Window
         nint hwnd = new WindowInteropHelper(this).Handle;
         Veneer.Interop.WindowTools.RoundCorners(hwnd);
         HwndSource.FromHwnd(hwnd)?.AddHook(Hook);
+        (Application.Current as App)?.ApplyIdentityTo(this);
+    }
+
+    /// <summary>
+    /// Veneer's look: identity colors on this window's Fluent keys, Nunito, and glass unless effects are reduced
+    /// (transparency effects off, energy saver), when the tint turns opaque and the backdrop goes.
+    /// </summary>
+    public void ApplyIdentity(Veneer.Core.Identity.IdentityColors colors, bool reduced)
+    {
+        IdentityResources.Apply(Resources, colors, opaque: reduced);
+        FontFamily = IdentityResources.Font;
+        logo.Source = BrandMark.Image(colors);
+        Icon = BrandMark.Bitmap(colors, 32); // Alt+Tab and the Windows taskbar
+        SetGlass(!reduced);
+    }
+
+    /// <summary>The light or dark mode this window shows: its own when set (self-test), otherwise the app's.</summary>
+#pragma warning disable WPF0001 // Fluent ThemeMode is marked experimental
+    public bool? OwnDarkMode => ThemeMode == ThemeMode.Dark ? true : ThemeMode == ThemeMode.Light ? false : null;
+#pragma warning restore WPF0001
+
+    // Glass on: Windows' Acrylic backdrop shows through the semi-transparent identity tint. Off: an opaque window.
+    void SetGlass(bool on)
+    {
+        nint hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == 0)
+            return;
+        chrome.GlassFrameThickness = new Thickness(on ? -1 : 0);
+        if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target)
+            target.BackgroundColor = on ? Colors.Transparent : Colors.Black; // off: the opaque tint covers it
+        Veneer.Interop.WindowTools.SetAcrylic(hwnd, on);
+    }
+
+    // Glass windows have no WS_SYSMENU (WindowTools.SetAcrylic), so Windows no longer opens the system menu on
+    // Alt+Space: open it here, under the title bar's left end, like Windows does. (WindowChrome still opens it on a
+    // right click on the title bar.)
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        if (e.Key == Key.System && e.SystemKey == Key.Space && Keyboard.Modifiers == ModifierKeys.Alt)
+        {
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var at = PointToScreen(new Point(0, TitleBarHeight)); // physical pixels; ShowSystemMenu wants DIPs
+            SystemCommands.ShowSystemMenu(this, new Point(at.X / dpi.DpiScaleX, at.Y / dpi.DpiScaleY));
+            e.Handled = true;
+        }
     }
 
     protected override void OnStateChanged(EventArgs e)
@@ -182,21 +226,6 @@ class VeneerWindow : Window
 
     /// <summary>The title bar's center on screen, between the title and the buttons (for the self-test's hit test).</summary>
     public Point TitleBarPointOnScreen() => root.PointToScreen(new Point(root.ActualWidth / 2, TitleBarHeight / 2));
-
-    static ImageSource? LoadIcon()
-    {
-        try
-        {
-            // veneer.ico is the app's icon (ApplicationIcon) and a resource: take its frame nearest to 32 px for 16 px at 200%.
-            var decoder = BitmapDecoder.Create(new Uri("pack://application:,,,/veneer.ico"), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-            return decoder.Frames.OrderBy(f => Math.Abs(f.PixelWidth - 32)).First();
-        }
-        catch (Exception e) when (e is IOException or NotSupportedException or FileFormatException)
-        {
-            Veneer.Core.Log.Write($"title bar icon: {e.Message}");
-            return null;
-        }
-    }
 
     /// <summary>A caption button drawn like the Windows 11 ones: a Segoe Fluent Icons glyph, red when Close is hovered.</summary>
     sealed class CaptionButton : Button

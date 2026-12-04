@@ -29,6 +29,7 @@ jobs:
           dotnet publish src/Veneer.App -c Release -r win-x64 --self-contained -p:Version=$version -o out/Veneer
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item LICENSE out/Veneer -ErrorAction Stop
+          Copy-Item THIRD-PARTY-NOTICES.md out/Veneer -ErrorAction Stop
           $zip = "Veneer-$version-win-x64.zip"
           Compress-Archive -Path out/Veneer -DestinationPath $zip
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()

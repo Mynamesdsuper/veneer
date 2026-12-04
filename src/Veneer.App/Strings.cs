@@ -109,6 +109,17 @@ static class Strings
 
     public static string ShowDesktop => Get();
 
+    public static string AppearanceSection => Get();
+    public static string AppearanceStyle => Get();
+    public static string StyleNeutral => Get();
+    public static string StyleTone => Get();
+    public static string StyleLayers => Get();
+    public static string AppearanceTone => Get();
+    public static string ToneSage => Get();
+    public static string ToneMist => Get();
+    public static string ToneLavender => Get();
+    public static string ToneSlate => Get();
+    public static string ToneWindows => Get();
     public static string TaskbarSection => Get();
 
     public static string TaskbarNote => Get();

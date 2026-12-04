@@ -26,6 +26,9 @@
   <ItemGroup>
     <!-- Also a resource: the title bar of Veneer's windows shows it (VeneerWindow). -->
     <Resource Include="veneer.ico" />
+    <!-- Nunito (SIL OFL 1.1), Veneer's own type: cut by tools/fonts/make-nunito.ps1. The license ships next to the exe. -->
+    <Resource Include="Fonts\*.ttf" />
+    <None Include="Fonts\OFL.txt" Link="Fonts\Nunito-OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

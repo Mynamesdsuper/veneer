@@ -5,11 +5,13 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Veneer.Core;
+using Veneer.Core.Identity;
 using Veneer.Core.Settings;
 using Veneer.Core.Themes;
 using Veneer.Interop;
@@ -179,10 +181,14 @@ sealed class SettingsWindow : VeneerWindow
         AutomationProperties.SetName(updateCheck, Strings.UpdatesCheck);
         updateCheck.Click += (_, _) => _ = app.Updates.SetEnabled(updateCheck.IsChecked == true);
         bool snapshot = app.HasWindowsSnapshot;
+        var (styleRow, toneRow) = IdentityRows();
         return Stack(
             Card(Labeled(Strings.StartWithWindows), autostart, null),
             Card(Labeled(Strings.HideTopBar, topBars.Count == 0 ? Strings.HideTopBarNone : null), hideTop, null),
             Card(Labeled(Strings.ShowDesktopCorner), corner, null),
+            Section(Strings.AppearanceSection),
+            styleRow,
+            toneRow,
             Section(Strings.TaskbarSection),
             Card(Labeled(Strings.TaskbarNote), null, Button(Strings.TaskbarShow, app.RestoreTaskbar)),
             Section(Strings.WindowsSettingsSection),
@@ -194,6 +200,60 @@ sealed class SettingsWindow : VeneerWindow
             Section(Strings.ShortcutsSection),
             Shortcuts(Strings.ShortcutQuit, Strings.ShortcutTaskbar, Strings.ShortcutProfile, Strings.ShortcutEmergency));
     }
+
+    // Style (a list) and tone (five round swatches). Both apply at once; the tone row is off for neutral glass.
+    (Border Style, Border Tone) IdentityRows()
+    {
+        var style = new ComboBox { MinWidth = 220 };
+        foreach (var (value, text) in new[] { (IdentityStyle.Neutral, Strings.StyleNeutral), (IdentityStyle.Tone, Strings.StyleTone), (IdentityStyle.Layers, Strings.StyleLayers) })
+            style.Items.Add(new ComboBoxItem { Content = text, Tag = value, IsSelected = value == app.IdentityStyle });
+        AutomationProperties.SetName(style, Strings.AppearanceStyle);
+
+        bool dark = OwnDarkMode ?? app.AppsDark;
+        var swatches = new StackPanel { Orientation = Orientation.Horizontal };
+        // One Tab stop for the row, arrow keys between the swatches.
+        KeyboardNavigation.SetTabNavigation(swatches, KeyboardNavigationMode.Once);
+        KeyboardNavigation.SetDirectionalNavigation(swatches, KeyboardNavigationMode.Cycle);
+        foreach (var (value, text) in new[] { (IdentityTone.Sage, Strings.ToneSage), (IdentityTone.Mist, Strings.ToneMist), (IdentityTone.Lavender, Strings.ToneLavender), (IdentityTone.Slate, Strings.ToneSlate), (IdentityTone.Windows, Strings.ToneWindows) })
+        {
+            var c = IdentityPalette.Resolve(IdentityStyle.Tone, value, dark, app.WindowsAccent).Accent;
+            var swatch = new RadioButton
+            {
+                GroupName = "tone", IsChecked = value == app.IdentityTone, ToolTip = text, Template = SwatchTemplate, MinWidth = 0, MinHeight = 0, Width = 36, Height = 36,
+                Background = new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B)), Margin = new Thickness(0, 0, 4, 0),
+            };
+            AutomationProperties.SetName(swatch, text);
+            swatch.Checked += (_, _) => Act(() => app.IdentityTone = value);
+            swatches.Children.Add(swatch);
+        }
+
+        swatches.IsEnabled = app.IdentityStyle != IdentityStyle.Neutral;
+        style.SelectionChanged += (_, _) =>
+        {
+            if (style.SelectedItem is ComboBoxItem { Tag: IdentityStyle value } && value != app.IdentityStyle)
+            {
+                Act(() => app.IdentityStyle = value);
+                swatches.IsEnabled = value != IdentityStyle.Neutral;
+            }
+        };
+        return (Card(Labeled(Strings.AppearanceStyle), style, null), Card(Labeled(Strings.AppearanceTone), swatches, null));
+    }
+
+    // A 24 px dot in the swatch's Background; the chosen one gets a ring in the text color, the focused one a dashed ring.
+    static readonly ControlTemplate SwatchTemplate = (ControlTemplate)XamlReader.Parse("""
+        <ControlTemplate TargetType="RadioButton" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+          <Grid Width="36" Height="36" Background="Transparent">
+            <Ellipse x:Name="Ring" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Margin="2" StrokeThickness="2" Stroke="{DynamicResource TextFillColorPrimaryBrush}" Visibility="Hidden"/>
+            <Ellipse x:Name="Focus" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" StrokeThickness="1" StrokeDashArray="2 2" Stroke="{DynamicResource TextFillColorPrimaryBrush}" Visibility="Hidden"/>
+            <Ellipse Width="24" Height="24" Fill="{TemplateBinding Background}"/>
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="Visibility" Value="Visible"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="Visibility" Value="Visible"/></Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+        """);
 
     // What the last check found, with "Check now" (works with the daily check off too: the user asked for it).
     Border UpdateStatus()

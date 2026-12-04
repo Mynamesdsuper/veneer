@@ -29,6 +29,25 @@ public sealed class SystemEffects : IDisposable
 
     public bool EnergySaver => energySaver || batterySaver;
 
+    /// <summary>The Windows accent color (in memory, no registry read). Windows blue if it cannot be read.</summary>
+    public Veneer.Core.Themes.ThemeColor Accent => Color(UIColorType.Accent) is { } c ? new(255, c.R, c.G, c.B) : new(255, 0x00, 0x67, 0xC0);
+
+    /// <summary>Apps use dark mode (Settings › Personalization › Colors). Changes arrive as <c>ImmersiveColorSet</c>.</summary>
+    public bool AppsDark => Color(UIColorType.Background) is not { } c || c.R < 128;
+
+    Windows.UI.Color? Color(UIColorType type)
+    {
+        try
+        {
+            return ui.GetColorValue(type);
+        }
+        catch (Exception e) when (e is COMException or InvalidCastException)
+        {
+            Log.Write($"effects: color {type} not readable: {e.Message}");
+            return null;
+        }
+    }
+
     /// <param name="changed">
     /// Called when <see cref="Transparency"/> or <see cref="EnergySaver"/> changes: on the window's thread for energy
     /// saver, on a thread-pool thread for transparency.

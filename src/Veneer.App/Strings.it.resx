@@ -51,13 +51,24 @@
   <data name="StartWithWindows" xml:space="preserve"><value>Avvia Veneer quando accedi a Windows</value></data>
   <data name="HideTopBar" xml:space="preserve"><value>Nascondi automaticamente la barra in alto</value></data>
   <data name="HideTopBarNone" xml:space="preserve"><value>Il tema in uso non ha una barra in alto.</value></data>
-  <data name="ShowDesktopCorner" xml:space="preserve"><value>Clic nell'angolo in basso a destra dello schermo: mostra il desktop</value></data>
+  <data name="ShowDesktopCorner" xml:space="preserve"><value>Clic nell&apos;angolo in basso a destra per mostrare il desktop</value></data>
   <data name="ShowDesktop" xml:space="preserve"><value>Mostra desktop</value></data>
+  <data name="AppearanceSection" xml:space="preserve"><value>Aspetto</value></data>
+  <data name="AppearanceStyle" xml:space="preserve"><value>Stile</value></data>
+  <data name="StyleNeutral" xml:space="preserve"><value>Vetro neutro</value></data>
+  <data name="StyleTone" xml:space="preserve"><value>Vetro e tono</value></data>
+  <data name="StyleLayers" xml:space="preserve"><value>Strati di vetro</value></data>
+  <data name="AppearanceTone" xml:space="preserve"><value>Tono</value></data>
+  <data name="ToneSage" xml:space="preserve"><value>Salvia</value></data>
+  <data name="ToneMist" xml:space="preserve"><value>Nebbia</value></data>
+  <data name="ToneLavender" xml:space="preserve"><value>Lavanda</value></data>
+  <data name="ToneSlate" xml:space="preserve"><value>Ardesia</value></data>
+  <data name="ToneWindows" xml:space="preserve"><value>Accento di Windows</value></data>
   <data name="TaskbarSection" xml:space="preserve"><value>Barra delle applicazioni di Windows</value></data>
-  <data name="TaskbarNote" xml:space="preserve"><value>Veneer la nasconde mentre è in esecuzione e la rimette sempre quando si chiude.</value></data>
+  <data name="TaskbarNote" xml:space="preserve"><value>Nascosta mentre Veneer è attivo. Torna sempre quando Veneer si chiude.</value></data>
   <data name="TaskbarShow" xml:space="preserve"><value>Mostra subito la barra di Windows</value></data>
   <data name="WindowsSettingsSection" xml:space="preserve"><value>Impostazioni originali di Windows</value></data>
-  <data name="WindowsSettingsNote" xml:space="preserve"><value>Rimette lo sfondo, il colore principale e il modo chiaro o scuro che avevi prima che Veneer li cambiasse.</value></data>
+  <data name="WindowsSettingsNote" xml:space="preserve"><value>Rimette lo sfondo, il colore principale e il modo chiaro o scuro che avevi prima di Veneer.</value></data>
   <data name="WindowsSettingsNothing" xml:space="preserve"><value>Veneer non ha cambiato nessuna impostazione di Windows.</value></data>
   <data name="ShortcutsSection" xml:space="preserve"><value>Scorciatoie da tastiera</value></data>
   <data name="ShortcutQuit" xml:space="preserve"><value>Ctrl+Alt+Shift+Q: esci da Veneer e rimetti la barra di Windows</value></data>
@@ -89,10 +100,10 @@
   <data name="ThemeProblems" xml:space="preserve"><value>Problemi del tema attuale</value></data>
   <data name="ThemeProblemsNote" xml:space="preserve"><value>Dettagli per chi crea temi, in inglese.</value></data>
   <data name="ThemeNoProblems" xml:space="preserve"><value>Nessun problema.</value></data>
-  <data name="ThemeNotLoaded" xml:space="preserve"><value>Il tema non si è potuto caricare, quindi Veneer tiene quello di prima.</value></data>
+  <data name="ThemeNotLoaded" xml:space="preserve"><value>Questo tema non si è potuto caricare. Veneer tiene quello di prima.</value></data>
   <data name="SeverityError" xml:space="preserve"><value>Errore</value></data>
   <data name="SeverityWarning" xml:space="preserve"><value>Avviso</value></data>
-  <data name="CustomizeNote" xml:space="preserve"><value>Salvato nel profilo &quot;{0}&quot; e applicato subito. Il tema in sé non cambia mai.</value></data>
+  <data name="CustomizeNote" xml:space="preserve"><value>Salvato nel profilo &quot;{0}&quot;. Le tue modifiche restano anche quando cambi tema.</value></data>
   <data name="CustomizeBuiltIn" xml:space="preserve"><value>Il tema di riserva incorporato non si può personalizzare.</value></data>
   <data name="SurfaceBar" xml:space="preserve"><value>Barra &quot;{0}&quot;</value></data>
   <data name="SurfaceDock" xml:space="preserve"><value>Dock &quot;{0}&quot;</value></data>
@@ -115,7 +126,7 @@
   <data name="Reset" xml:space="preserve"><value>Ripristina</value></data>
   <data name="ResetTip" xml:space="preserve"><value>Torna al valore del tema</value></data>
   <data name="OrphansSection" xml:space="preserve"><value>Personalizzazioni che il tema non usa</value></data>
-  <data name="OrphansNote" xml:space="preserve"><value>Sono per parti che questo tema non ha. Restano salvate nel caso torni a un tema che le ha.</value></data>
+  <data name="OrphansNote" xml:space="preserve"><value>Sono di parti che questo tema non ha. Veneer le tiene per un tema che le ha.</value></data>
   <data name="OrphanRemove" xml:space="preserve"><value>Rimuovi</value></data>
   <data name="NotSaved" xml:space="preserve"><value>Non salvato: {0}</value></data>
   <data name="WindowsNote" xml:space="preserve"><value>Un tema può cambiare queste impostazioni di Windows. Scegli cosa fa Veneer con ognuna.</value></data>
@@ -169,5 +180,5 @@
   <data name="UpdatesRestart" xml:space="preserve"><value>Riavvia e aggiorna</value></data>
   <data name="UpdatesManual" xml:space="preserve"><value>Non si può installare da sola ({0}): scaricala dalla pagina della versione.</value></data>
   <data name="UpdateReadyMenu" xml:space="preserve"><value>Riavvia e aggiorna a Veneer {0}</value></data>
-  <data name="UpdateReadyNoticeText" xml:space="preserve"><value>È già scaricata e la firma è verificata. Scegli «Riavvia e aggiorna» dal menu di Veneer per installarla.</value></data>
+  <data name="UpdateReadyNoticeText" xml:space="preserve"><value>Scaricata, firma verificata. Scegli «Riavvia e aggiorna» nel menu di Veneer.</value></data>
 </root>

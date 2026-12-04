@@ -65,6 +65,30 @@ public static class WindowTools
     }
 
     /// <summary>
+    /// Windows' Acrylic backdrop behind a normal window that draws its own title bar (Veneer's windows): the frame is
+    /// extended over the client area so the backdrop shows through, and the caption color is "none" so DWM does not
+    /// paint its own caption under ours. Unlike <see cref="SurfaceWindow.Apply"/> the window stays activatable and is
+    /// not forced active: when inactive it gets Windows' own solid fallback, like every Windows app.
+    /// </summary>
+    public static unsafe void SetAcrylic(nint hwnd, bool on)
+    {
+        var h = (HWND)hwnd;
+        int m = on ? -1 : 0;
+        var margins = new Windows.Win32.UI.Controls.MARGINS { cxLeftWidth = m, cxRightWidth = m, cyTopHeight = m, cyBottomHeight = m };
+        PInvoke.DwmExtendFrameIntoClientArea(h, &margins);
+        var backdrop = on ? Windows.Win32.Graphics.Dwm.DWM_SYSTEMBACKDROP_TYPE.DWMSBT_TRANSIENTWINDOW : Windows.Win32.Graphics.Dwm.DWM_SYSTEMBACKDROP_TYPE.DWMSBT_NONE;
+        PInvoke.DwmSetWindowAttribute(h, Windows.Win32.Graphics.Dwm.DWMWINDOWATTRIBUTE.DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(Windows.Win32.Graphics.Dwm.DWM_SYSTEMBACKDROP_TYPE));
+        uint none = 0xFFFFFFFE; // DWMWA_COLOR_NONE
+        PInvoke.DwmSetWindowAttribute(h, Windows.Win32.Graphics.Dwm.DWMWINDOWATTRIBUTE.DWMWA_CAPTION_COLOR, &none, sizeof(uint));
+        // With the frame over the client area DWM draws its own caption buttons there, under our see-through title bar.
+        // Without WS_SYSMENU it draws none; the window's owner shows the system menu itself (Alt+Space).
+        nint style = PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_STYLE);
+        style = on ? style & ~(nint)WINDOW_STYLE.WS_SYSMENU : style | (nint)WINDOW_STYLE.WS_SYSMENU;
+        PInvoke.SetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_STYLE, style);
+        PInvoke.SetWindowPos(h, default, 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED);
+    }
+
+    /// <summary>
     /// What a window says is at a screen point, in physical pixels (an <c>HT*</c> value: 2 caption, 9 maximize button),
     /// as Windows asks it before a hover or a click. Self-tests use it to check a custom title bar without a mouse.
     /// </summary>

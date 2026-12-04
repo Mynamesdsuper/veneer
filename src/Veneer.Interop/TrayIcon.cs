@@ -6,7 +6,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Veneer.Interop;
 
 /// <summary>
-/// Veneer's icon in the notification area, with the executable's own icon. Only visible while the Windows taskbar
+/// Veneer's icon in the notification area: the executable's own icon until <see cref="SetIcon"/> replaces it. Only visible while the Windows taskbar
 /// is (Veneer hides it): the same menu is also in the bar. Feed the owner window's messages to <see cref="WndProc"/>,
 /// and call <see cref="OnShellRestarted"/> on <c>TaskbarCreated</c>: Explorer forgets every icon when it restarts.
 /// </summary>
@@ -17,7 +17,7 @@ public sealed unsafe class TrayIcon : IDisposable
     static readonly Guid Id = new("5C0F6E37-0C0B-4B4C-9E2E-56454E454552"); // stable per app, so Windows keeps the user's "show/hide" choice
 
     readonly HWND owner;
-    readonly HICON icon;
+    HICON icon;
     readonly string tip;
     bool added;
     bool useGuid = true;
@@ -54,6 +54,36 @@ public sealed unsafe class TrayIcon : IDisposable
         data.dwInfoFlags = NOTIFY_ICON_INFOTIP_FLAGS.NIIF_INFO | NOTIFY_ICON_INFOTIP_FLAGS.NIIF_RESPECT_QUIET_TIME;
         if (!PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, &data))
             Veneer.Core.Log.Write("tray: the notice could not be shown");
+    }
+
+    /// <summary>The icon size the notification area wants now, in physical pixels (16 at 100%, 20 at 125%, ...).</summary>
+    public int IconSize => PInvoke.GetSystemMetricsForDpi(SYSTEM_METRICS_INDEX.SM_CXSMICON, PInvoke.GetDpiForWindow(owner));
+
+    /// <summary>Shows <paramref name="png"/> (a PNG of <paramref name="px"/> square pixels) as the icon from now on.</summary>
+    public void SetIcon(byte[] png, int px)
+    {
+        HICON made;
+        fixed (byte* bits = png)
+            made = PInvoke.CreateIconFromResourceEx(bits, (uint)png.Length, true, 0x00030000, px, px, IMAGE_FLAGS.LR_DEFAULTCOLOR);
+        if (made.IsNull)
+        {
+            Veneer.Core.Log.Write("tray: the new icon could not be made");
+            return;
+        }
+
+        var old = icon;
+        icon = made;
+        if (added)
+        {
+            var data = Data();
+            data.uFlags |= NOTIFY_ICON_DATA_FLAGS.NIF_ICON;
+            data.hIcon = icon;
+            Veneer.Core.Log.Write(PInvoke.Shell_NotifyIcon(NOTIFY_ICON_MESSAGE.NIM_MODIFY, &data)
+                ? $"tray: icon updated ({px} px)" : "tray: the icon could not be updated");
+        }
+
+        if (!old.IsNull)
+            PInvoke.DestroyIcon(old);
     }
 
     public void OnShellRestarted()

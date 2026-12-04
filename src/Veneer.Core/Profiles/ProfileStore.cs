@@ -64,6 +64,26 @@ public sealed class ProfileStore(string root)
         set => WriteSetting("showDesktopCorner", value);
     }
 
+    /// <summary>How Veneer's own windows look (Settings › General › Appearance). Default: glass and one tone.</summary>
+    public Veneer.Core.Identity.IdentityStyle IdentityStyle
+    {
+        get => ReadName("identityStyle", Veneer.Core.Identity.IdentityStyle.Tone);
+        set => WriteSetting("identityStyle", value.ToString().ToLowerInvariant());
+    }
+
+    /// <summary>The tone of Veneer's own windows and icons. Default: Sage, Veneer's face.</summary>
+    public Veneer.Core.Identity.IdentityTone IdentityTone
+    {
+        get => ReadName("identityTone", Veneer.Core.Identity.IdentityTone.Sage);
+        set => WriteSetting("identityTone", value.ToString().ToLowerInvariant());
+    }
+
+    // An enum written by name, any case; anything else (a number, a typo, another type) is the default.
+    T ReadName<T>(string key, T fallback) where T : struct, Enum =>
+        ReadSettings()?[key] is JsonValue v && v.TryGetValue(out string? s)
+            && Enum.GetNames<T>().FirstOrDefault(n => n.Equals(s, StringComparison.OrdinalIgnoreCase)) is { } name
+            ? Enum.Parse<T>(name) : fallback;
+
     /// <summary>Once a day, ask GitHub whether a newer release exists (Settings › General). Off by default.</summary>
     public bool CheckForUpdates
     {

@@ -7,6 +7,7 @@ using System.Windows.Media.Imaging;
 using Microsoft.Win32;
 using Veneer.Core;
 using Veneer.Core.Dock;
+using Veneer.Core.Identity;
 using Veneer.Core.Layout;
 using Veneer.Core.Profiles;
 using Veneer.Core.Settings;
@@ -48,6 +49,8 @@ sealed class App : Application
     SystemEffects? effects;
     bool reducedEffects; // glass off: transparency effects off or energy saver on
     bool showDesktopCorner;
+    IdentityStyle identityStyle;
+    IdentityTone identityTone;
     DesktopCorner? corner;
     UpdateChecker updates = null!; // set in OnStartup
     int cleanedUp;
@@ -83,6 +86,8 @@ sealed class App : Application
         themes.Loaded += r => Dispatcher.BeginInvoke(() => OnThemeLoaded(r));
         Modules.VeneerMenu = VeneerMenu;
         showDesktopCorner = profiles.ShowDesktopCorner;
+        identityStyle = profiles.IdentityStyle;
+        identityTone = profiles.IdentityTone;
         LoadSession(rebuildBuiltIn: false); // the surfaces are built below, once the taskbar is hidden
 
         if (!options.KeepTaskbar)
@@ -549,6 +554,7 @@ sealed class App : Application
         effects.Watch(messages.Handle);
         tray = new TrayIcon(messages.Handle, "Veneer");
         tray.Clicked += () => Modules.OpenAtMouse(VeneerMenu());
+        RefreshIdentity(); // the tray icon in the user's tone
 #if DEBUG
         RegisterHotKey(HotKeyScreenshot, 'S');
         RegisterHotKey(HotKeyCrash, 'X'); // tests the crash path: the taskbar must come back
@@ -565,10 +571,13 @@ sealed class App : Application
     nint MessageHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
         const int WM_SETTINGCHANGE = 0x001A;
-        if (msg == WM_SETTINGCHANGE && lParam != 0 && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet" && themes.LastResult?.Theme is { } loaded)
+        if (msg == WM_SETTINGCHANGE && lParam != 0 && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet")
         {
-            // Light/dark changed in Windows (or by us): when following Windows, switch the theme variant.
-            Dispatcher.BeginInvoke(() => ChooseVariant(loaded));
+            // Light/dark or the accent changed in Windows (or by us): when following Windows, switch the theme variant;
+            // Veneer's own windows and tray icon follow both.
+            if (themes.LastResult?.Theme is { } loaded)
+                Dispatcher.BeginInvoke(() => ChooseVariant(loaded));
+            Dispatcher.BeginInvoke(RefreshIdentity);
         }
         else if (msg == Taskbar.TaskbarCreatedMessage)
         {
@@ -663,6 +672,51 @@ sealed class App : Application
 
     internal DesktopCorner? Corner => corner;
 
+    // ----- identity: the look of Veneer's own windows and icons (Settings › General › Appearance) -----
+
+    internal IdentityStyle IdentityStyle
+    {
+        get => identityStyle;
+        set
+        {
+            profiles.IdentityStyle = value;
+            identityStyle = value;
+            RefreshIdentity();
+        }
+    }
+
+    internal IdentityTone IdentityTone
+    {
+        get => identityTone;
+        set
+        {
+            profiles.IdentityTone = value;
+            identityTone = value;
+            RefreshIdentity();
+        }
+    }
+
+    internal IdentityColors Identity(bool dark) => IdentityPalette.Resolve(identityStyle, identityTone, dark, WindowsAccent);
+
+    internal ThemeColor WindowsAccent => effects?.Accent ?? new ThemeColor(255, 0x00, 0x67, 0xC0);
+
+    internal bool AppsDark => effects?.AppsDark ?? true;
+
+    internal void ApplyIdentityTo(VeneerWindow window) => window.ApplyIdentity(Identity(window.OwnDarkMode ?? AppsDark), reducedEffects);
+
+    /// <summary>Re-applies the identity everywhere it shows: after a preference, accent, mode or effects change.</summary>
+    internal void RefreshIdentity()
+    {
+        foreach (var window in Windows.OfType<VeneerWindow>())
+            ApplyIdentityTo(window);
+        if (tray is not null)
+        {
+            // shortcut: the size is read here, so a DPI change alone keeps the old size until the next refresh.
+            int px = tray.IconSize;
+            tray.SetIcon(BrandMark.Png(Identity(AppsDark), px), px);
+        }
+    }
+
     // Created after the surfaces, so it is above them in the topmost band; never while a full-screen app is in front.
     void PlaceCorner()
     {
@@ -678,6 +732,7 @@ sealed class App : Application
             return;
         reducedEffects = reduced;
         SlideAnimation.Instant = reduced;
+        RefreshIdentity();
         Log.Write($"effects: {(reduced ? "reduced" : "full")} (transparency {(effects!.Transparency ? "on" : "off")}, energy saver {(effects.EnergySaver ? "on" : "off")})");
         if (applied is not null)
             Rebuild(); // otherwise the theme load under way builds the surfaces with the new look

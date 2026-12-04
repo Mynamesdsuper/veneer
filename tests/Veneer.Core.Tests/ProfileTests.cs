@@ -1,3 +1,4 @@
+using Veneer.Core.Identity;
 using Veneer.Core.Profiles;
 using Veneer.Core.Themes;
 
@@ -99,6 +100,53 @@ public class ProfileTests : IDisposable
 
         File.WriteAllText(Path.Combine(dir, ProfileStore.SettingsFileName), "{ broken");
         Assert.False(Store.PinImportOffered);
+    }
+
+    [Fact]
+    public void Identity_defaults_to_tone_and_sage()
+    {
+        Assert.Equal(IdentityStyle.Tone, Store.IdentityStyle);
+        Assert.Equal(IdentityTone.Sage, Store.IdentityTone);
+    }
+
+    [Fact]
+    public void Identity_round_trips()
+    {
+        foreach (var style in Enum.GetValues<IdentityStyle>())
+        {
+            Store.IdentityStyle = style;
+            Assert.Equal(style, Store.IdentityStyle);
+        }
+
+        foreach (var tone in Enum.GetValues<IdentityTone>())
+        {
+            Store.IdentityTone = tone;
+            Assert.Equal(tone, Store.IdentityTone);
+        }
+
+        Store.IdentityTone = IdentityTone.Lavender;
+        Assert.Contains("\"identityTone\": \"lavender\"", File.ReadAllText(Path.Combine(dir, "settings.json")));
+    }
+
+    [Theory]
+    [InlineData("""{ "identityStyle": 3, "identityTone": "teal" }""")]
+    [InlineData("""{ "identityStyle": null, "identityTone": ["sage"] }""")]
+    [InlineData("""{ "identityStyle": "", "identityTone": "1" }""")]
+    public void Identity_ignores_unknown_or_wrongly_typed_values(string json)
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "settings.json"), json);
+        Assert.Equal(IdentityStyle.Tone, Store.IdentityStyle);
+        Assert.Equal(IdentityTone.Sage, Store.IdentityTone);
+    }
+
+    [Fact]
+    public void Identity_reads_any_case()
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "settings.json"), """{ "identityStyle": "Layers", "identityTone": "MIST" }""");
+        Assert.Equal(IdentityStyle.Layers, Store.IdentityStyle);
+        Assert.Equal(IdentityTone.Mist, Store.IdentityTone);
     }
 
     [Fact]

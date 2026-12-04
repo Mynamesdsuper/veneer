@@ -94,3 +94,6 @@ IsWindow
 DwmGetCompositionTimingInfo
 AllowSetForegroundWindow
 DwmFlush
+CreateIconFromResourceEx
+GetSystemMetricsForDpi
+GetDpiForWindow

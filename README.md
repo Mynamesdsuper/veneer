@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.png" width="96" alt="Veneer logo">
+
 # Veneer
 
 **A themeable desktop shell for Windows 11: themes decide which bars and docks you get, where they sit and how they
@@ -55,8 +57,10 @@ is not distributed here: its wallpapers and its icons (MacTahoe, GPL-3.0) belong
 
 ### Settings
 
-The settings window in the Windows 11 style, with Veneer's own frame, in English and Italian. Every value shows
-whether it comes from the theme or from you, with "reset to theme value".
+The settings window in Veneer's own look: frosted glass with one calm tone (Sage here; also Mist, Lavender, Slate or
+the Windows accent, or neutral glass), the Nunito typeface, English and Italian. Every value shows whether it comes from
+the theme or from you, with "reset to theme value". The picture is drawn off-screen, so it shows the opaque look Veneer
+uses when Windows transparency effects are off; on screen the wallpaper shows through, blurred.
 
 ![Veneer settings, dark and light](docs/screenshots/settings.png)
 
@@ -97,6 +101,7 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | Taskbar habits: auto-hide with a slide for bars and dock, show desktop (screen corner and a bar module), clock → notifications and calendar, status icons → Quick Settings, click the app in front to minimize it, middle click for a new window | ✅ Done (Phase 9d) |
 | First release: a self-contained zip built by GitHub Actions from a version tag | ✅ [v0.1.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.1.0), 2026-12-03; [v0.2.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.2.0), 2026-12-04; [v0.2.1](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.2.1), 2026-12-04 |
 | Update check (off by default, once a day) and signed automatic install (only on "Restart to update", the old version comes back if the new one fails) | ✅ In 0.2.0 (signed with the author's key). Checked for real: 0.2.0 updated itself to 0.2.1 on the author's PC; the way back (old version restored) only in a sandbox. 0.1.0 has no updater: install 0.2.x by hand once |
+| Identity: Veneer's own look for its windows and icons (glass with a calm tone, logo, Nunito), chosen in Settings › General › Appearance | ✅ Done. Text contrast checked by unit tests for every style, tone and mode |
 | Multi-monitor, ARM64 | ❔ Not verified yet (display scaling checked at 125%) |
 
 ✅ done · ⚠️ partly done · 🧪 proven in a spike, not in the app yet · ⏳ planned · ❔ not verified
