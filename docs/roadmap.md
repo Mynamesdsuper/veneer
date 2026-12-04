@@ -381,6 +381,17 @@ Not built yet. The theme format already leaves room for these.
       Settings window, menus, tray, first start, README and the GitHub page. The identity belongs to Veneer's own UI;
       themes still decide how the desktop looks. Done 2026-12-04: glass with a calm tone (Sage), five tones and three
       styles in Settings › General › Appearance, logo, Nunito ([decision](decisions.md#2026-12-04-identity-veneers-own-look)).
+- [ ] First start: an animated, guided setup in Veneer's own look (author, 2026-12-04). A few short steps: pick a
+      theme with a live preview, light/dark, which Windows settings the theme may change, Veneer's style and tone,
+      taskbar pins import, start with Windows. Every step can be skipped; it can be opened again from Settings.
+      Animations follow the reduced-effects rules.
+
+**Background apps** (author, 2026-12-04)
+- [ ] A way to reach the apps that run in the background, like the Windows notification area overflow: a bar module
+      (chevron) that opens a panel with their icons; click, right click and double click reach the app as on the
+      taskbar. While Veneer hides the taskbar these icons are otherwise out of reach. Needs a spike first: there is no
+      public API to list other apps' notification icons (candidates: UI Automation on the hidden taskbar, or receiving
+      the icons as a shell does). Never load code into other processes.
 
 **Desktop**
 - [ ] Desktop widgets: calendar, weather, battery, photos. The user places, sizes and removes them on the desktop
