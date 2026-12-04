@@ -41,16 +41,35 @@ public static class Log
                 while (Pending.TryDequeue(out string? line))
                     lines.Append(line);
                 Directory.CreateDirectory(AppPaths.Logs);
-                var info = new FileInfo(FilePath);
-                if (info.Exists && info.Length > MaxBytes)
-                    File.Move(FilePath, FilePath + ".old", overwrite: true);
-                File.AppendAllText(FilePath, lines.ToString());
+                // Another Veneer process (update helper, watchdog) may be appending this very moment: try again briefly.
+                for (int attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        AppendNow(lines.ToString());
+                        return;
+                    }
+                    catch (IOException) when (attempt < Attempts)
+                    {
+                        Thread.Sleep(AttemptDelayMs);
+                    }
+                }
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Logging must never take Veneer down; the lines are lost.
         }
+    }
+
+    const int Attempts = 10, AttemptDelayMs = 50;
+
+    static void AppendNow(string text)
+    {
+        var info = new FileInfo(FilePath);
+        if (info.Exists && info.Length > MaxBytes)
+            File.Move(FilePath, FilePath + ".old", overwrite: true);
+        File.AppendAllText(FilePath, text);
     }
 
     static void WriteLoop()

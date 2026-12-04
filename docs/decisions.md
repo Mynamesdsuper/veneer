@@ -14,6 +14,14 @@ C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 202
 - **0.2.1** carries only this change. Its purpose is the first real automatic update on the author's PC
   (0.2.0 → 0.2.1: notice, download, signature, "Restart to update", folder swap, taskbar back); until now the install
   was only checked in a sandbox with a test key.
+- **Result** (same day): published, signed, then 0.2.0 in the author's `Documents\Veneer` found it ("Check now"),
+  downloaded and verified it in about 4 s, and on "Restart to update" gave the taskbar back, swapped the folder and
+  started 0.2.1 two seconds later; `Veneer.old` deleted, no dirty state. The staging folder stays until a Veneer runs
+  for 2 minutes (by design).
+- **Log lines lost between processes**: the helper's last lines ("started") were missing although its work was done.
+  Two Veneer processes appending to `veneer.log` at the same moment: `File.AppendAllText` fails on the sharing
+  violation and the lines were dropped. `Log.Flush` now tries up to 10 times, 50 ms apart (at most 0.45 s, only when
+  the file is busy), then drops them as before. Reproduced by a test that holds the file open.
 
 ## 2026-12-04: Signed automatic install (0.2, second update block)
 

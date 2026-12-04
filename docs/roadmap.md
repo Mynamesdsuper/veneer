@@ -432,8 +432,9 @@ Not built yet. The theme format already leaves room for these.
       old version comes back if the new one does not start. Done 2026-12-04. (FluidWin)
 - [x] Release 0.2: [v0.2.0](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.2.0), published 2026-12-04, the first
       release signed with the author's key (`tools/release-signing/sign-release.ps1`). 0.1.0 users install it by hand once.
-- [ ] Release 0.2.1: the first real automatic update (0.2.0 → 0.2.1) on the author's PC. The workflow now makes plain
-      drafts, not pre-releases, so the update check (`releases/latest`) sees them once published.
+- [x] Release 0.2.1: [v0.2.1](https://github.com/Mynamesdsuper/veneer/releases/tag/v0.2.1), published 2026-12-04. The first
+      real automatic update: 0.2.0 updated itself to 0.2.1 on the author's PC. The workflow now makes plain drafts, not
+      pre-releases, so the update check (`releases/latest`) sees them once published.
 
 **Themes**
 - [ ] Theme editor with live preview: change colors, sizes, fonts and images, and save the result as a new theme
