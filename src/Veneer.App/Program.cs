@@ -24,6 +24,8 @@ static class Program
         // The watchdog, its launcher and the update helper must not create any window: handle them before WPF starts.
         if (args.Length >= 3 && args[0] == UpdateHelper.Argument && int.TryParse(args[1], out int oldPid))
             return UpdateHelper.Run(oldPid, args[2], args[3..]);
+        if (args.Length == 3 && args[0] == TrayHostProcess.Argument && int.TryParse(args[1], out int veneerPid) && long.TryParse(args[2], out long veneerWindow))
+            return TrayHostProcess.Run(veneerPid, (nint)veneerWindow);
         if (args.Length == 2 && int.TryParse(args[1], out int pid))
         {
             if (args[0] == Watchdog.LaunchArgument)

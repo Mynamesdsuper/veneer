@@ -55,6 +55,7 @@ public static class SurfaceSettings
 {
     static readonly string[] BarEdges = ["top", "bottom", "left", "right"];
     static readonly string[] DockEdges = ["bottom", "left", "right"];
+    static readonly string[] TrayLayouts = ["tiles", "list", "grid"];
 
     public static IReadOnlyList<SurfaceSetting> For(Theme theme, Surface surface)
     {
@@ -73,6 +74,8 @@ public static class SurfaceSettings
                 Number("thickness", bar.Thickness, 8, 200),
                 Toggle("reserveSpace", bar.ReserveSpace),
                 Toggle("autoHide", bar.AutoHide),
+                // Only where it shows: a bar without the background apps panel has nothing to lay out.
+                .. bar.Modules.Any(m => m.Module == "tray") ? [Choice("trayLayout", bar.TrayLayout.ToString().ToLowerInvariant(), TrayLayouts)] : Array.Empty<SurfaceSetting>(),
             ],
             DockSurface dock => DockSettings(dock, Choice, Number, Toggle, edge, Origin),
             _ => [],

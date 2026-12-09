@@ -48,7 +48,9 @@
         { "module": "logo-menu", "icon": "$logo", "style": { "padding": 10 } },
         { "module": "active-app", "desktopName": "Desktop", "style": { "fontWeight": "semibold", "padding": 8 } }
       ],
+      "trayLayout": "tiles",
       "end": [
+        { "module": "tray", "style": { "padding": 7 } },
         { "module": "network", "style": { "padding": 7 } },
         { "module": "volume", "style": { "padding": 7 } },
         { "module": "battery", "showPercent": false, "style": { "padding": 7 } },

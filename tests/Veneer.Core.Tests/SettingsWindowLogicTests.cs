@@ -28,6 +28,29 @@ public class SettingsWindowLogicTests : IDisposable
         SurfaceSettings.For(t, t.Surfaces.Single(s => s.Id == surface)).Single(s => s.Key == key);
 
     [Fact]
+    public void Tray_layout_setting_only_for_bars_with_a_tray_module()
+    {
+        var t = Load();
+        Assert.DoesNotContain(SurfaceSettings.For(t, t.Surfaces.Single(s => s.Id == "menubar")), s => s.Key == "trayLayout");
+        theme.Write("theme.json", TempTheme.Sample.Replace("\"end\": [ { \"module\": \"volume\" },", "\"end\": [ { \"module\": \"tray\" }, { \"module\": \"volume\" },"));
+        var setting = Setting(Load(), "menubar", "trayLayout");
+        Assert.Equal("tiles", setting.Value);
+        Assert.Equal(["tiles", "list", "grid"], setting.Choices);
+        Assert.Null(setting.Origin);
+    }
+
+    [Fact]
+    public void Tray_layout_setting_writes_a_choice()
+    {
+        theme.Write("theme.json", TempTheme.Sample.Replace("\"end\": [ { \"module\": \"volume\" },", "\"end\": [ { \"module\": \"tray\" }, { \"module\": \"volume\" },"));
+        var setting = Setting(Load(), "menubar", "trayLayout");
+        Assert.True(OverridesFile.TrySetSurfaceValue(Overrides, "menubar", setting.Key, setting.ToJson("grid"), out _));
+        var after = Setting(Load(), "menubar", "trayLayout");
+        Assert.Equal("grid", after.Value);
+        Assert.True(after.IsYours);
+    }
+
+    [Fact]
     public void Values_come_from_the_theme_until_the_user_changes_them()
     {
         var before = Setting(Load(), "dock", "magnification.maxScale");

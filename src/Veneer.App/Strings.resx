@@ -116,6 +116,13 @@
   <data name="SettingAutoHide" xml:space="preserve"><value>Hide automatically</value></data>
   <data name="SettingDownloads" xml:space="preserve"><value>Downloads in the dock</value></data>
   <data name="SettingTrash" xml:space="preserve"><value>Recycle Bin in the dock</value></data>
+  <data name="SettingTrayLayout" xml:space="preserve"><value>Background apps panel</value></data>
+  <data name="TrayLayoutTiles" xml:space="preserve"><value>Tiles</value></data>
+  <data name="TrayLayoutList" xml:space="preserve"><value>List</value></data>
+  <data name="TrayLayoutGrid" xml:space="preserve"><value>Grid</value></data>
+  <data name="TrayEmpty" xml:space="preserve"><value>No apps in the background</value></data>
+  <data name="TrayUnavailable" xml:space="preserve"><value>Background apps are not available right now</value></data>
+  <data name="TrayButton" xml:space="preserve"><value>Background apps</value></data>
   <data name="EdgeTop" xml:space="preserve"><value>Top</value></data>
   <data name="EdgeBottom" xml:space="preserve"><value>Bottom</value></data>
   <data name="EdgeLeft" xml:space="preserve"><value>Left</value></data>

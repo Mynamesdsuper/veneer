@@ -223,6 +223,13 @@ static class Strings
     public static string SettingDownloads => Get();
 
     public static string SettingTrash => Get();
+    public static string SettingTrayLayout => Get();
+    public static string TrayLayoutTiles => Get();
+    public static string TrayLayoutList => Get();
+    public static string TrayLayoutGrid => Get();
+    public static string TrayEmpty => Get();
+    public static string TrayUnavailable => Get();
+    public static string TrayButton => Get();
 
     public static string EdgeTop => Get();
 

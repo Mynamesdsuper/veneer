@@ -387,11 +387,14 @@ Not built yet. The theme format already leaves room for these.
       Animations follow the reduced-effects rules.
 
 **Background apps** (author, 2026-12-04)
-- [ ] A way to reach the apps that run in the background, like the Windows notification area overflow: a bar module
+- [x] A way to reach the apps that run in the background, like the Windows notification area overflow: a bar module
       (chevron) that opens a panel with their icons; click, right click and double click reach the app as on the
       taskbar. While Veneer hides the taskbar these icons are otherwise out of reach. Needs a spike first: there is no
       public API to list other apps' notification icons (candidates: UI Automation on the hidden taskbar, or receiving
       the icons as a shell does). Never load code into other processes.
+      Done (2026-12-09): spike 10a, then the `tray` module with tiles, list and grid
+      ([details](decisions.md#2026-12-09-background-apps-panel-10b)). Checked by the author by hand. Open: the panel
+      sometimes closes by itself (cause unknown, logged); the Snipping Tool's overlay counts as a full-screen app.
 
 **Desktop**
 - [ ] Desktop widgets: calendar, weather, battery, photos. The user places, sizes and removes them on the desktop

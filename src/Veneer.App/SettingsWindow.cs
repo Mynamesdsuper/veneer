@@ -795,15 +795,20 @@ sealed class SettingsWindow : VeneerWindow
         "autoHide" => Strings.SettingAutoHide,
         "downloads" => Strings.SettingDownloads,
         "trash" => Strings.SettingTrash,
+        "trayLayout" => Strings.SettingTrayLayout,
         _ => key,
     };
 
+    // The label of a choice value: edges, and the background apps panel's layouts.
     static string EdgeLabel(string edge) => edge switch
     {
         "top" => Strings.EdgeTop,
         "bottom" => Strings.EdgeBottom,
         "left" => Strings.EdgeLeft,
         "right" => Strings.EdgeRight,
+        "tiles" => Strings.TrayLayoutTiles,
+        "list" => Strings.TrayLayoutList,
+        "grid" => Strings.TrayLayoutGrid,
         _ => edge,
     };
 

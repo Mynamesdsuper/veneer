@@ -6,6 +6,55 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-09: Background apps panel (10b)
+
+The `tray` bar module, built on spike 10a's tray host. Measured on build 26300 with the author's apps (14-21 icons).
+
+- **The host loses first place while Veneer hides the taskbar.** The spike never saw it (taskbar visible): about
+  150 ms after Explorer's taskbar is hidden, Explorer puts its `Shell_TrayWnd` back in front, and no WinEvent marks it.
+  The host now looks again 0.5 s and 2 s after each Explorer event (a one-shot timer that only events start, so it
+  never runs on its own). Measured: first place held for the whole run. An icon added inside that half second goes
+  only to Explorer until the app's next update.
+- **Asking apps again.** When first place was lost, the host asks the apps once more for their icons after things
+  settle. Not with a broadcast: Explorer answers `TaskbarCreated` by showing its taskbar, Veneer hides it, Explorer
+  takes first place again, and the loop ran every 3 s (measured). So the host posts it to every top-level window except
+  Explorer's, and ignores losses in the 10 s after its own request (the apps' re-adds move Explorer's taskbar too).
+- **Explorer's own icons** (volume, "microphone in use") come from `explorer.exe`: they show their own icon and text,
+  not File Explorer's name and folder icon. App names come from the program (as in the dock), never from the
+  title of the tray icon's hidden window.
+- **One setting for theme and user:** the bar field `trayLayout` (`tiles`, `list`, `grid`). The theme sets the
+  default, the user's override wins, and "reset to theme value" works as for every other setting. Settings shows it
+  only for bars with a `tray` module.
+- **The panel is a menu** (`ContextMenu` with one item that is only its content): the theme's `menu` style, blur,
+  placement, auto-hide while open and the Windows 11 look without a theme style come for free.
+- **Clicks:** left and right as measured in 10a; a double click is a second click within 500 ms (the Windows
+  default), so after a left click the panel stays open that long. Keyboard: arrows, Enter, Shift+F10 or the menu key.
+- **Taskbar safety:** every lookup of the taskbar uses Explorer's `Shell_TrayWnd` (the shell window's process), never
+  the host's. A `TaskbarCreated` that leaves Explorer's window unchanged is the host's, not an Explorer restart.
+  Checked on the real system with the host running: normal exit, Veneer killed (the host leaves within 0.1 s, the
+  watchdog restores), host killed (restarted at once), Explorer restarted.
+- **Known limit:** apps draw their tray icons for the Windows taskbar's mode. A light theme on dark Windows shows
+  white icons on a light panel.
+- **Explorer restart.** With the host's `Shell_TrayWnd` present, a new Explorer builds its taskbar but sends no
+  `TaskbarCreated` (measured): Veneer never hid the new taskbar and apps never sent their icons again. The host now
+  also waits on Explorer's process and leaves with it (exit code 2); Veneer starts no host while Explorer's taskbar is
+  missing and starts a new one on `TaskbarCreated`. Measured: one "Explorer restarted", taskbar hidden again, icons
+  back. Icons added in the 2 s gap go only to Explorer until the app's next update.
+- **At exit the host is not stopped:** the taskbar restore and the app bar removals reach Explorer through it
+  (`SHAppBarMessage` goes to the first `Shell_TrayWnd`); it leaves by itself once Veneer's process ends. Measured:
+  restore, then the host gone 0.1 s later.
+- **The author's hand test** (real profile, Aqua): the three layouts from Settings, left/right/double click on
+  WhatsApp, Discord and Steam, an app run as administrator, an app's notification, Start, Quick Settings,
+  notifications and the clock: all fine. The keyboard focus on the first cell no longer lights it when the panel is
+  opened with the mouse; it shows from the first key.
+- **Open: the panel sometimes closes by itself.** Not found yet. Ruled out by measurement: the panel rebuilding on an
+  icon update (8 runs opening it while icons arrived, 7 stayed open, with or without moving the focus first). Each
+  close now logs whether it followed a click, whether the bar module was still shown and whether a Veneer window was
+  active; with the foreground changes already logged, that separates another app taking the foreground from a bar
+  rebuild.
+- **Seen during the test:** the Snipping Tool's capture overlay counts as a full-screen app, so the bar switches to
+  its plain look while a screenshot is taken (and the screenshot shows it).
+
 ## 2026-12-09: Background apps, spike 10a (`spikes/TrayHost`)
 
 Question: can Veneer show the notification-area icons of other apps, and pass clicks to them, while the Windows

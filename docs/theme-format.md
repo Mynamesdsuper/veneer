@@ -160,9 +160,10 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 | `margin` | number 0–200 (`0`) | Above 0 the bar floats: it keeps this distance from the screen edge and from both ends of its edge. The space it reserves is `thickness` + `margin`. A floating bar is outlined all around and keeps its window shadow. |
 | `cornerRadius` | number 0–100 (`0`) | Up to 8 physical pixels (8 at 100% scaling) uses native Windows rounding, which rounds to 4 or 8 px only. Larger values draw the bar like the dock's plate, blur included (no shadow). |
 | `defaultPinned` | array of strings | The pinned apps of the bar's `apps` modules. Same entries and user changes as a dock's (see below). |
+| `trayLayout` | `"tiles"`, `"list"` or `"grid"` (`"tiles"`) | How the `tray` module's panel shows background apps. Also a user setting (Settings › Customize), shown only for bars with a `tray` module. |
 | `start`, `center`, `end` | array of modules | Each module is `{ "module": "<name>", ...options }`. |
 
-Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`, `show-desktop`. Unknown
+Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`, `show-desktop`, `tray`. Unknown
 modules are skipped with a warning. A module's `icon` option is a theme path (`.png`, `.ico`, `.jpg`, `.jpeg`).
 
 `logo-menu` shows a badge (a dot on the logo's top-right corner) while Veneer has something to tell, such as a newer
@@ -184,6 +185,7 @@ tile of that color (`style.cornerRadius`, number 0–100, rounds it); the tile s
 | `battery` | `showPercent` (`true`). Hidden on PCs without a battery. Click opens Windows' Quick Settings. `icons` states: `empty`, `low`, `medium`, `high`, `full`, `charging`. |
 | `spacer` | `size`: number 0–1000 (`8`), empty space along the bar. |
 | `show-desktop` | A click minimizes the app windows to show the desktop; a second click brings the same windows back, unless one of them was opened again in between. `icon`: an image, otherwise a monitor glyph in the text color. |
+| `tray` | Background apps: the icons other apps put in the Windows notification area. A click opens a panel in the theme's `menu` style (Windows 11 menu colors without one), laid out by the bar's `trayLayout`: `tiles` (the program's icon, with the app's live icon in the corner when the app changed it, and the name and the app's text of the tile under the mouse), `list` (icon, name and the app's text) or `grid` (the apps' own icons, name as a tooltip). `columns`: integer 1–12 (tiles `4`, grid `6`). `iconSize`: integer 12–64 (tiles `32`, list `20`, grid `16`). `icon`: an image for the button, otherwise a chevron in the text color pointing away from the bar's edge. Left click, double click and right click go to the app as on the Windows taskbar; arrow keys, Enter and Shift+F10 work too. Icons the app hides are left out. Themes recolor or replace the program icons with `iconOverrides` and `iconFolder`, as for the dock. |
 | `apps` | Pinned apps (the bar's `defaultPinned`) and running apps, like a taskbar. `iconSize`: integer 12–64 (`24`). `itemPadding`: number 0–50 (`6`), space on both sides of each icon. `runningIndicator`: `shape`, `color`, `size` as on a dock (default: a 3 px dot in the text color), on the screen-edge side. `separateRunning` (`false`). A click shows the app's last used window or starts it; a right click opens Pin to Bar / Unpin from Bar / Close. Not reorderable by dragging yet. |
 
 Status modules show a glyph from the Windows icon font in the text color. A theme can replace it with its own

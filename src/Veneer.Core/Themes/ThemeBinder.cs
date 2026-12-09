@@ -10,7 +10,7 @@ namespace Veneer.Core.Themes;
 internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnostics)
 {
     public static readonly IReadOnlySet<string> KnownModules =
-        new HashSet<string> { "logo-menu", "active-app", "clock", "volume", "network", "battery", "spacer", "apps", "show-desktop" };
+        new HashSet<string> { "logo-menu", "active-app", "clock", "volume", "network", "battery", "spacer", "apps", "show-desktop", "tray" };
 
     static readonly HashSet<string> ReservedNames =
         ["con", "prn", "aux", "nul", .. Enumerable.Range(1, 9).SelectMany(i => new[] { $"com{i}", $"lpt{i}" })];
@@ -141,7 +141,8 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
         Num(s, "margin", p, 0, 200) ?? 0,
         Num(s, "cornerRadius", p, 0, 100) ?? 0,
         StringList(s, "defaultPinned", p),
-        Bool(s, "autoHide", p) ?? false);
+        Bool(s, "autoHide", p) ?? false,
+        Enum<TrayLayout>(s, "trayLayout", p) ?? TrayLayout.Tiles);
 
     DockSurface Dock(JsonObject s, string p, string id, Edge edge, string monitor, SurfaceStyle style)
     {
@@ -293,6 +294,10 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
             case "volume":
             case "battery":
                 Bool(m, "showPercent", p);
+                break;
+            case "tray":
+                Int(m, "columns", p, 1, 12);
+                Int(m, "iconSize", p, 12, 64);
                 break;
             case "apps":
                 Int(m, "iconSize", p, 12, 64);

@@ -45,6 +45,9 @@ sealed class App : Application
     string? variant; // the variant the theme is loaded with
     readonly WindowsSettingsService windowsSettings = new();
     HwndSource? messages;
+    nint explorerTray; // Explorer's Shell_TrayWnd: a TaskbarCreated that leaves it unchanged came from the tray host
+    /// <summary>Other apps' notification-area icons, for the <c>tray</c> module (null before the message window exists).</summary>
+    internal static TrayService? Tray { get; private set; }
     HotKeys? hotKeys;
     SystemEffects? effects;
     bool reducedEffects; // glass off: transparency effects off or energy saver on
@@ -77,6 +80,7 @@ sealed class App : Application
         StallWatch.Start(Dispatcher);
         if (options.FrameLog)
             FrameLog.Start();
+        explorerTray = ExplorerTray.Find();
         CreateMessageWindow();
         updates = new UpdateChecker(profiles, AnnounceUpdate);
         tray!.NoticeClicked += OpenUpdatePage;
@@ -507,6 +511,7 @@ sealed class App : Application
             appWindows = null;
         }
 
+        Tray?.SetWanted(barSurfaces.Any(b => b.Start.Concat(b.Center).Concat(b.End).Any(m => m.Module == "tray")));
         string? overrides = session.ThemeFolder is null ? null : session.OverridesPath;
         foreach (var surface in barSurfaces)
         {
@@ -552,6 +557,7 @@ sealed class App : Application
         RegisterHotKey(HotKeyNextProfile, 'P');
         effects = new SystemEffects(() => Dispatcher.BeginInvoke(OnEffectsChanged));
         effects.Watch(messages.Handle);
+        Tray = new TrayService(messages.Handle, Dispatcher);
         tray = new TrayIcon(messages.Handle, "Veneer");
         tray.Clicked += () => Modules.OpenAtMouse(VeneerMenu());
         RefreshIdentity(); // the tray icon in the user's tone
@@ -581,9 +587,19 @@ sealed class App : Application
         }
         else if (msg == Taskbar.TaskbarCreatedMessage)
         {
+            // The tray host broadcasts TaskbarCreated so apps re-send their icons; that is not an Explorer restart.
+            nint current = ExplorerTray.Find();
+            if (current == explorerTray)
+            {
+                Log.Write("TaskbarCreated without an Explorer restart (tray host)");
+                return 0;
+            }
+
+            explorerTray = current;
             Log.Write("Explorer restarted");
             taskbar.OnShellRestarted();
             tray?.OnShellRestarted();
+            Tray?.OnShellRestarted();
             foreach (var bar in bars)
                 bar.OnShellRestarted();
             foreach (var dock in docks)
@@ -593,7 +609,7 @@ sealed class App : Application
         {
             // energy saver changed; OnEffectsChanged follows
         }
-        else if (hotKeys!.WndProc(msg, wParam) || tray?.WndProc(msg, lParam) == true)
+        else if (hotKeys!.WndProc(msg, wParam) || tray?.WndProc(msg, lParam) == true || Tray?.WndProc(msg, wParam, lParam) == true)
         {
             handled = true;
         }
@@ -832,6 +848,9 @@ sealed class App : Application
             Step(() => hotKeys?.Dispose());
             Step(() => effects?.Dispose());
             Step(() => tray?.Dispose());
+            // The tray host is not stopped here: the restore below and the bars' app bar removal reach Explorer
+            // through it (SHAppBarMessage goes to the first Shell_TrayWnd). It leaves by itself when Veneer ends.
+            Step(() => Tray?.Detach());
             Step(themes.Dispose);
         }
         finally

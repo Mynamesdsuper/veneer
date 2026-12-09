@@ -91,7 +91,7 @@ public sealed class Taskbar : ITaskbar
         try
         {
             // Without Explorer the request would go nowhere (logoff, Explorer restarting): keep the file for later.
-            if (PInvoke.FindWindow("Shell_TrayWnd", null).IsNull)
+            if (ExplorerTray.Find() == 0)
             {
                 Log.Write($"taskbar restore ({reason}) postponed: Explorer's taskbar is not there");
                 return false;
@@ -189,7 +189,7 @@ public sealed class Taskbar : ITaskbar
     {
         showHook?.Dispose();
         uint pid;
-        PInvoke.GetWindowThreadProcessId(PInvoke.FindWindow("Shell_TrayWnd", null), &pid);
+        PInvoke.GetWindowThreadProcessId((HWND)ExplorerTray.Find(), &pid);
         showHook = PInvoke.SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_SHOW, default, onShow, pid, 0, 0 /* WINEVENT_OUTOFCONTEXT */);
     }
 
@@ -201,7 +201,7 @@ public sealed class Taskbar : ITaskbar
 
     static IEnumerable<HWND> Windows()
     {
-        var tray = PInvoke.FindWindow("Shell_TrayWnd", null);
+        var tray = (HWND)ExplorerTray.Find();
         if (!tray.IsNull)
             yield return tray;
         HWND prev = default;
@@ -217,7 +217,7 @@ public sealed class Taskbar : ITaskbar
 
     static void SetState(uint state)
     {
-        var d = new APPBARDATA { cbSize = (uint)Marshal.SizeOf<APPBARDATA>(), hWnd = PInvoke.FindWindow("Shell_TrayWnd", null), lParam = (nint)state };
+        var d = new APPBARDATA { cbSize = (uint)Marshal.SizeOf<APPBARDATA>(), hWnd = (HWND)ExplorerTray.Find(), lParam = (nint)state };
         PInvoke.SHAppBarMessage(ABM_SETSTATE, ref d);
     }
 }

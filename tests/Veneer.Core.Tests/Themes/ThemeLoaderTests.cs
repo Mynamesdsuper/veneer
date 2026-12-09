@@ -210,6 +210,39 @@ public class ThemeLoaderTests
     }
 
     [Fact]
+    public void Tray_module_and_layout_load()
+    {
+        var r = LoadSample(json: Replace("\"end\": [ { \"module\": \"volume\" },", "\"trayLayout\": \"list\", \"end\": [ { \"module\": \"tray\", \"columns\": 5, \"iconSize\": 24 }, { \"module\": \"volume\" },"));
+
+        Assert.True(r.Success, string.Join("\n", r.Diagnostics));
+        Assert.Empty(r.Diagnostics);
+        var bar = Assert.IsType<BarSurface>(r.Theme!.Surfaces[0]);
+        Assert.Equal(TrayLayout.List, bar.TrayLayout);
+        Assert.Equal("tray", bar.End[0].Module);
+    }
+
+    [Fact]
+    public void Tray_layout_defaults_to_tiles() =>
+        Assert.Equal(TrayLayout.Tiles, Assert.IsType<BarSurface>(LoadSample().Theme!.Surfaces[0]).TrayLayout);
+
+    [Fact]
+    public void Bad_tray_layout_is_an_error()
+    {
+        var r = LoadSample(json: Replace("\"end\": [ { \"module\": \"volume\" },", "\"trayLayout\": \"cards\", \"end\": [ { \"module\": \"volume\" },"));
+        Assert.Contains(r.Errors, e => e.Path == "surfaces[id=menubar].trayLayout" && e.Message.Contains("tiles, list, grid"));
+    }
+
+    [Theory]
+    [InlineData("\"columns\": 13", "surfaces[id=menubar].end[0].columns")]
+    [InlineData("\"columns\": 0", "surfaces[id=menubar].end[0].columns")]
+    [InlineData("\"iconSize\": 65", "surfaces[id=menubar].end[0].iconSize")]
+    public void Tray_options_out_of_range_are_errors(string option, string path)
+    {
+        var r = LoadSample(json: Replace("\"end\": [ { \"module\": \"volume\" },", $"\"end\": [ {{ \"module\": \"tray\", {option} }}, {{ \"module\": \"volume\" }},"));
+        Assert.Contains(r.Errors, e => e.Path == path);
+    }
+
+    [Fact]
     public void Token_cannot_reference_a_token()
     {
         var r = LoadSample(json: Replace("\"text\": \"#FF1D1D1F\"", "\"text\": \"$glass\""));

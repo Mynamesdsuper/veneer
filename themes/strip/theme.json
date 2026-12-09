@@ -51,7 +51,9 @@
       "center": [
         { "module": "apps", "iconSize": 24, "itemPadding": 8, "runningIndicator": { "shape": "line", "color": "$running", "size": 3 } }
       ],
+      "trayLayout": "grid",
       "end": [
+        { "module": "tray", "style": { "padding": 7 } },
         { "module": "network", "style": { "padding": 7 } },
         { "module": "volume", "style": { "padding": 7 } },
         { "module": "battery", "showPercent": false, "style": { "padding": 7 } },

@@ -123,6 +123,14 @@ public abstract record Surface(string Id, Edge Edge, string Monitor, SurfaceStyl
 /// <c>apps</c> modules (kept on the surface, like a dock's, so the user's changes are one override key).
 /// An <see cref="AutoHide"/> bar reserves no space and slides in when the mouse touches its screen edge.
 /// </summary>
+/// <summary>How the <c>tray</c> module's panel shows background apps (bar field <c>trayLayout</c>, also a user setting).</summary>
+public enum TrayLayout
+{
+    Tiles,
+    List,
+    Grid,
+}
+
 public sealed record BarSurface(
     string Id,
     Edge Edge,
@@ -136,7 +144,8 @@ public sealed record BarSurface(
     double Margin = 0,
     double CornerRadius = 0,
     IReadOnlyList<string>? DefaultPinned = null,
-    bool AutoHide = false) : Surface(Id, Edge, Monitor, Style)
+    bool AutoHide = false,
+    TrayLayout TrayLayout = TrayLayout.Tiles) : Surface(Id, Edge, Monitor, Style)
 {
     public IEnumerable<ModuleSpec> Modules => Start.Concat(Center).Concat(End);
 

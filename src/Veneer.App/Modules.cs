@@ -44,6 +44,7 @@ static class Modules
         ["network"] = (spec, _) => new NetworkModule(spec),
         ["battery"] = (spec, _) => new BatteryModule(spec),
         ["show-desktop"] = (spec, _) => new ShowDesktopModule(spec),
+        ["tray"] = (spec, ctx) => new TrayModule(spec, ctx),
     };
 
     // Shared by every module instance; created on first use, disposed at exit.
