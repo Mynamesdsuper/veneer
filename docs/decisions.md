@@ -6,6 +6,50 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-09: Background apps, spike 10a (`spikes/TrayHost`)
+
+Question: can Veneer show the notification-area icons of other apps, and pass clicks to them, while the Windows
+taskbar is hidden, with no hooks and no code in other processes? Measured on build 26300, Explorer running.
+
+- **How icons travel.** `Shell_NotifyIcon` sends `WM_COPYDATA` (`dwData` 1) to the first top-level `Shell_TrayWnd`
+  in z-order (hidden windows count). A second `Shell_TrayWnd`, `WS_EX_TOPMOST`, never shown, gets them first. Payload:
+  signature `0x34753423`, the `NIM_` message, then `NOTIFYICONDATAW` with 32-bit handles. It is 1484 bytes here (more
+  than the documented struct), but the fields we use sit where expected: flags @12, callback @16, `hIcon` @20, tip @24,
+  state/mask @280, version @800, info title @804, GUID @936 (offsets from the start of `NOTIFYICONDATAW`, which is
+  8 bytes into the payload).
+- **Explorer keeps working.** Every message is passed on unchanged with `SendMessageTimeout` to Explorer's own
+  `Shell_TrayWnd`, and its answer goes back to the app. Author's hand test: the taskbar icons, Start, Quick Settings,
+  notifications and the calendar all behave as before. If our window goes away, apps simply reach Explorer again.
+- **App bar messages travel the same way** (`dwData` 0: `APPBARDATA` with a 32-bit `hWnd`, 40 bytes, then the `ABM_`
+  message @40, a 64-bit value @48 and a process id @56). Called from another process, the value is a shared-memory
+  handle made for the process that owns the tray window, and forwarding works (`ABM_GETTASKBARPOS` returns the right
+  rect). **Called from the process that owns our tray window, the answer comes back empty.** Veneer's bars use
+  `SHAppBarMessage`, so the tray window must live in a **separate process**, not in Veneer.
+- **Icons that already exist.** A `TaskbarCreated` broadcast makes running apps add their icons again (about 20 here).
+  Explorer refuses an add for an icon it already has, and Everything then retried every second, even after the spike
+  quit. Answer "yes" to an add that Explorer refused: the icon is on the taskbar already, and the retries stop.
+- **First place.** Explorer's taskbar moves above ours when the user uses it (Start, flyouts). WinEvent hooks
+  (`EVENT_SYSTEM_FOREGROUND`, plus `EVENT_OBJECT_SHOW`..`EVENT_OBJECT_REORDER` for Explorer's process only) take first
+  place back without polling. A 2 s diagnostic check still saw one loss before the event fixed it (gap under 0.5 s):
+  icon changes sent in such a gap reach only Explorer. Accepted; while Veneer hides the taskbar this is rarer.
+- **Clicks.** Measured with a test app clicked on the real taskbar: version 0 left click = `WM_LBUTTONDOWN`,
+  `WM_LBUTTONUP` (`wParam` = id, `lParam` = event); version 4 = the same plus `NIN_SELECT`, with `wParam` = anchor
+  x | y << 16 and `lParam` = event | id << 16; double click = `WM_LBUTTONDBLCLK`, `WM_LBUTTONUP`; right click on
+  version 4 adds `WM_CONTEXTMENU`; hover on version 4 sends `NIN_POPUPOPEN`/`NIN_POPUPCLOSE`. The panel posts the same
+  sequences after `AllowSetForegroundWindow(app pid)` (the panel is in front after the click). Author: left, right and
+  double click work (WhatsApp, Discord, test apps).
+- **Traps found.** Icons identified by GUID (WhatsApp, Discord) send `hWnd` 0 in later calls: keep the window known
+  from the add. Apps send icons of 16, 32 or 51 px: copy the handle at once (`CopyIcon`, the app may destroy it) and
+  draw every icon at `SM_CXSMICON`, like the taskbar. Some apps change their icon every second (Logitech G HUB).
+- **Not tested yet:** Explorer restart while the tray window runs, elevated apps, balloons through the host (the
+  spike's own balloon was not reported by the author).
+
+**Outcome for 10b:** a tray host process (`Veneer.App.exe --tray-host <veneer pid>`, quits with Veneer) owns the
+`Shell_TrayWnd`, forwards everything to Explorer and sends Veneer the icon list over `WM_COPYDATA` (keys, window, id,
+callback message, version, tip, hidden, icon pixels). Veneer posts the clicks itself. A crash of either side loses
+nothing: Explorer always has every icon. Veneer's own code that looks for `Shell_TrayWnd` (hiding the taskbar,
+`TaskbarCreated`) must skip the host's window and must not treat the host's broadcast as an Explorer restart.
+
 ## 2026-12-04: Identity (Veneer's own look)
 
 Designed with the author (spec: `docs/superpowers/specs/2026-12-04-identity-design.md`). The identity is Veneer's
