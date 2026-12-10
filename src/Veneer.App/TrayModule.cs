@@ -103,6 +103,7 @@ sealed class TrayPanel
         Menu.PreviewKeyDown += OnKey;
         Menu.Opened += (_, _) =>
         {
+            Veneer.Core.Log.Write("background apps panel opened"); // with the close line: how long it stayed open
             service.Changed += Refresh;
             Animate();
             FocusCell(0);
@@ -178,30 +179,31 @@ sealed class TrayPanel
     FrameworkElement TilesView(List<TrayEntry> entries)
     {
         var grid = new UniformGrid { Columns = Math.Min(columns, entries.Count) };
+        const double cellPadding = 12, cellMargin = 1, captionMargin = 6;
         caption = new TextBlock
         {
-            Margin = new Thickness(6, 6, 6, 2),
+            Margin = new Thickness(captionMargin, 6, captionMargin, 2),
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextAlignment = TextAlignment.Center,
-            MaxWidth = Math.Min(columns, entries.Count) * (iconSize + 28),
+            // As wide as the tiles row, so the panel keeps its size while the name under the mouse changes.
+            Width = Math.Min(columns, entries.Count) * (iconSize + 2 * (cellPadding + cellMargin)) - 2 * captionMargin,
         };
         foreach (var entry in entries)
         {
             var face = new Grid { Width = iconSize, Height = iconSize };
-            face.Children.Add(new Image { Source = ProgramIcon(entry) ?? LiveIcon(entry), Width = iconSize, Height = iconSize });
+            face.Children.Add(Picture(ProgramIcon(entry) ?? LiveIcon(entry), iconSize));
             if (entry.IconChanged && HasProgram(entry) && LiveIcon(entry) is { } live)
             {
                 double badge = Math.Max(12, Math.Round(iconSize / 2));
-                face.Children.Add(new Image
-                {
-                    Source = live, Width = badge, Height = badge,
-                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom,
-                    Margin = new Thickness(0, 0, -badge / 4, -badge / 4),
-                });
+                var corner = Picture(live, badge);
+                corner.HorizontalAlignment = HorizontalAlignment.Right;
+                corner.VerticalAlignment = VerticalAlignment.Bottom;
+                corner.Margin = new Thickness(0, 0, -badge / 4, -badge / 4);
+                face.Children.Add(corner);
             }
 
-            var cell = Cell(entry, face, new Thickness(12));
-            cell.Margin = new Thickness(1);
+            var cell = Cell(entry, face, new Thickness(cellPadding));
+            cell.Margin = new Thickness(cellMargin);
             string text = Describe(entry);
             cell.MouseEnter += (_, _) => caption.Text = text;
             cell.GotKeyboardFocus += (_, _) => caption.Text = text;
@@ -222,11 +224,9 @@ sealed class TrayPanel
         foreach (var entry in entries)
         {
             var row = new DockPanel();
-            var icon = new Image
-            {
-                Source = LiveIcon(entry) ?? ProgramIcon(entry), Width = iconSize, Height = iconSize,
-                Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center,
-            };
+            var icon = Picture(LiveIcon(entry) ?? ProgramIcon(entry), iconSize);
+            icon.Margin = new Thickness(0, 0, 10, 0);
+            icon.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(icon, Dock.Left);
             row.Children.Add(icon);
             var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 320 };
@@ -247,7 +247,7 @@ sealed class TrayPanel
         var grid = new UniformGrid { Columns = Math.Min(columns, entries.Count) };
         foreach (var entry in entries)
         {
-            var cell = Cell(entry, new Image { Source = LiveIcon(entry) ?? ProgramIcon(entry), Width = iconSize, Height = iconSize }, new Thickness(8));
+            var cell = Cell(entry, Picture(LiveIcon(entry) ?? ProgramIcon(entry), iconSize), new Thickness(8));
             cell.ToolTip = Describe(entry);
             grid.Children.Add(cell);
         }
@@ -397,12 +397,18 @@ sealed class TrayPanel
         host.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, OpenDuration) { EasingFunction = ease });
     }
 
-    // The icon the app shows in the notification area now.
-    static ImageSource? LiveIcon(TrayEntry entry)
+    // In a box of the given size, never drawn larger than the picture is: a 16 px tray icon stretched to a 32 px tile
+    // looks pixelated, so it stays sharp at its own size, centered.
+    static Image Picture(ImageSource? source, double size) =>
+        new() { Source = source, Width = size, Height = size, StretchDirection = StretchDirection.DownOnly };
+
+    // The icon the app shows in the notification area now; its pixels are physical ones, at the bar's DPI.
+    ImageSource? LiveIcon(TrayEntry entry)
     {
         if (entry.IconPixels is not { } pixels || entry.IconSize == 0)
             return null;
-        var bitmap = BitmapSource.Create(entry.IconSize, entry.IconSize, 96, 96, PixelFormats.Pbgra32, null, pixels, entry.IconSize * 4);
+        double dpi = Math.Max(ctx.Dpi, 96u);
+        var bitmap = BitmapSource.Create(entry.IconSize, entry.IconSize, dpi, dpi, PixelFormats.Pbgra32, null, pixels, entry.IconSize * 4);
         bitmap.Freeze();
         return bitmap;
     }

@@ -15,6 +15,7 @@ namespace Veneer.Interop;
 public static class SurfaceWindow
 {
     const int WM_NCACTIVATE = 0x0086;
+    const int WM_SHOWWINDOW = 0x0018;
     const uint DWMWA_COLOR_NONE = 0xFFFFFFFE;
 
     /// <summary>
@@ -134,6 +135,14 @@ public static class SurfaceWindow
     public static bool WndProc(nint hwnd, int msg, nint wParam, nint lParam, out nint result)
     {
         result = 0;
+        if (msg == WM_SHOWWINDOW && wParam != 0)
+        {
+            // A hidden window comes back drawn inactive (solid, no blur) until told otherwise; the auto-hide and
+            // full-screen hides do this. Posted: it must arrive after the window is shown, not before.
+            PInvoke.PostMessage((HWND)hwnd, WM_NCACTIVATE, 1, 0);
+            return false;
+        }
+
         if (msg != WM_NCACTIVATE || wParam != 0)
             return false;
         result = PInvoke.DefWindowProc((HWND)hwnd, WM_NCACTIVATE, 1, lParam);

@@ -151,6 +151,14 @@ public static class WindowTools
     /// <summary>A window's class name (no disk access, safe on the UI thread).</summary>
     public static string ClassOf(nint hwnd) => ClassName((HWND)hwnd);
 
+    /// <summary>Full exe path of the process that owns the window, or null.</summary>
+    public static unsafe string? ExePathOf(nint hwnd)
+    {
+        uint pid;
+        PInvoke.GetWindowThreadProcessId((HWND)hwnd, &pid);
+        return pid == 0 ? null : ExePath(pid);
+    }
+
     static unsafe string ClassName(HWND h)
     {
         Span<char> buffer = stackalloc char[256];

@@ -112,6 +112,7 @@ static class Modules
             {
                 if (LastMenu is not { IsOpen: true } next || next == menu || next.PlacementTarget != module)
                     module.SetActive(false);
+                module.MenuClosedByPress();
             };
         }
 
@@ -204,10 +205,33 @@ abstract class ClickableModule : Border
         MouseLeftButtonUp += (_, e) =>
         {
             e.Handled = true;
+            if (pressClosedMenu)
+            {
+                pressClosedMenu = false;
+                return; // this click closed the module's menu: opening it again would make the button never close it
+            }
+
             OnClick();
         };
         MouseEnter += (_, _) => Refresh();
-        MouseLeave += (_, _) => Refresh();
+        MouseLeave += (_, _) =>
+        {
+            pressClosedMenu = false; // the button was released elsewhere
+            Refresh();
+        };
+    }
+
+    bool pressClosedMenu;
+
+    /// <summary>
+    /// The module's menu closed. A press on the module itself closes an open menu (a click outside it); the release that
+    /// follows must not open it again.
+    /// </summary>
+    public void MenuClosedByPress()
+    {
+        var at = Mouse.GetPosition(this);
+        pressClosedMenu = Mouse.LeftButton == MouseButtonState.Pressed
+            && at.X >= 0 && at.Y >= 0 && at.X < ActualWidth && at.Y < ActualHeight;
     }
 
     protected abstract void OnClick();

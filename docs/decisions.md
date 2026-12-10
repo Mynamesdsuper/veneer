@@ -6,6 +6,31 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-10: Fixes after 10b (10c)
+
+Found with the author on build 26300, from the log and live checks while the problem was on screen.
+
+- **The bar turned solid and stayed so.** Cause measured live: a DWM-blurred surface that is hidden and shown again
+  comes back drawn inactive (solid backdrop), and stays so until it gets `WM_NCACTIVATE(TRUE)` again. Reproduced by
+  hiding and showing the running bar from outside (solid), then sending the message (blurred again). Any full-screen
+  signal hides the bars, even one of 0.1 s (an Explorer flyout gave one). A first fix sent the message from WPF's
+  `IsVisibleChanged` and did not work (too early); the fix posts it on `WM_SHOWWINDOW`, so it arrives after the
+  window is shown. Checked with the same experiment: the bar stays blurred.
+- **Snipping Tool is not a full-screen app.** Windows reports its capture overlay (`SnippingTool.exe`, window class
+  `XamlWindow`) as one for about 2 s. Full-screen signals are ignored while the foreground exe is a known capture
+  overlay (`FullScreen.IsOverlay`: `SnippingTool.exe`, `ScreenClippingHost.exe`). Other capture tools (ShareX and
+  the like) are not on the list.
+- **"The panel closes by itself"** was the button: a press on a module closes its open menu (a click outside the
+  menu) and the release then opened it again, about 100 ms later in the log. A release that follows a press which
+  closed the module's own menu no longer opens it. Applies to every bar module with a menu. The log now has
+  "background apps panel opened" next to the close line.
+- **Panel width:** in tiles the name line is as wide as the tiles row, so a long name is cut instead of widening
+  the panel.
+- **Pixelated icons:** icons Windows shows without a program behind (volume, microphone) exist only at the tray
+  size (16 px at 100%). Stretched to a 32 px tile they looked pixelated; pictures in the panel are never drawn larger
+  than they are (`StretchDirection.DownOnly`), and the tray icon's pixels are read at the bar's DPI. Not checked
+  above 100% scaling.
+
 ## 2026-12-09: Background apps panel (10b)
 
 The `tray` bar module, built on spike 10a's tray host. Measured on build 26300 with the author's apps (14-21 icons).
