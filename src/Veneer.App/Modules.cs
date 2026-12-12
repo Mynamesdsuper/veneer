@@ -22,7 +22,8 @@ namespace Veneer.App;
 /// Where a module lives: the theme (fonts) and the edge of its bar (menus open away from the edge). The <c>apps</c>
 /// module also needs its bar, the window tracker, where the user's overrides go and the monitor DPI.
 /// </summary>
-sealed record ModuleContext(Theme Theme, Edge Edge, BarSurface? Bar = null, AppWindowTracker? Apps = null, string? OverridesPath = null, uint Dpi = 96)
+sealed record ModuleContext(Theme Theme, Edge Edge, BarSurface? Bar = null, AppWindowTracker? Apps = null, string? OverridesPath = null, uint Dpi = 96,
+    Veneer.Core.Widgets.WidgetState? State = null)
 {
     public bool Horizontal => Edge is Edge.Top or Edge.Bottom;
 }
@@ -36,13 +37,18 @@ static class Modules
     static readonly Dictionary<string, Func<ModuleSpec, ModuleContext, FrameworkElement?>> Factories = new()
     {
         ["apps"] = (spec, ctx) => ctx is { Bar: { } bar, Apps: { } tracker } ? new AppsModule(spec, ctx, bar, tracker) : null,
-        ["clock"] = (spec, _) => new ClockModule(spec),
+        ["clock"] = (spec, ctx) => new ClockModule(spec, ctx),
         ["spacer"] = (spec, ctx) => Spacer(spec, ctx.Horizontal),
         ["logo-menu"] = (spec, ctx) => new LogoMenuModule(spec, ctx),
         ["active-app"] = (spec, ctx) => new ActiveAppModule(spec, ctx),
         ["volume"] = (spec, _) => new VolumeModule(spec),
         ["network"] = (spec, _) => new NetworkModule(spec),
-        ["battery"] = (spec, _) => new BatteryModule(spec),
+        ["battery"] = (spec, ctx) => new BatteryModule(spec, ctx),
+        ["date-time"] = (spec, ctx) => new DateTimeWidget(spec, ctx),
+        ["focus"] = (spec, ctx) => new FocusWidget(spec, ctx),
+        ["note"] = (spec, ctx) => new NoteWidget(spec, ctx),
+        ["photo"] = (spec, ctx) => new PhotoWidget(spec, ctx),
+        ["quick-toggles"] = (spec, ctx) => new QuickTogglesWidget(spec, ctx),
         ["show-desktop"] = (spec, _) => new ShowDesktopModule(spec),
         ["tray"] = (spec, ctx) => new TrayModule(spec, ctx),
     };
@@ -63,6 +69,28 @@ static class Modules
     });
 
     public static ForegroundWatcher Foreground => foreground.Value;
+
+    /// <summary>Shows a Veneer notification (title, text); set by the app once its notification-area icon exists.</summary>
+    public static Action<string, string>? Notify { get; set; }
+
+    /// <summary>Opens the widget catalog for a bar (its surface id); set by the app.</summary>
+    public static Action<string>? EditWidgets { get; set; }
+
+    /// <summary>Whether the widget catalog can open now (a theme from a folder, loaded without errors).</summary>
+    public static Func<bool>? CanEditWidgets { get; set; }
+
+    /// <summary>Adds "Edit widgets…" at the end of a bar menu (horizontal bars only: widgets go in top and bottom bars).</summary>
+    public static void AddEditWidgets(ContextMenu menu, ModuleContext ctx)
+    {
+        if (EditWidgets is not { } edit || CanEditWidgets?.Invoke() != true || ctx.Bar is not { } bar || !ctx.Horizontal)
+            return;
+        if (menu.Items.Count > 0)
+            menu.Items.Add(new Separator());
+        menu.Items.Add(Item(Strings.EditWidgets, () => edit(bar.Id)));
+    }
+
+    /// <summary>Wi-Fi and Bluetooth for the quick toggles; set by the app at start.</summary>
+    public static IRadios? Radios { get; set; }
 
     public static AudioEndpoint? Audio => audio.Value;
 
@@ -300,9 +328,18 @@ sealed class ClockModule : ClickableModule
     readonly DispatcherTimer timer = new();
     readonly TextBlock text = new() { VerticalAlignment = VerticalAlignment.Center };
 
-    public ClockModule(ModuleSpec spec)
+    public ClockModule(ModuleSpec spec, ModuleContext ctx)
     {
         format = spec.Options["format"]?.GetValue<string>() ?? "HH:mm";
+        if (WidgetLook.LayoutOf(spec, ctx) == Veneer.Core.Widgets.WidgetLayout.Tile)
+        {
+            // The tile: the time large and centered, like the battery's percent.
+            double size = WidgetLook.FontSize(spec, ctx);
+            text.FontSize = Math.Max(size, Math.Min(size * 1.8, (ctx.Bar!.Thickness - 2 * ctx.Bar.Style.HighlightInset) * 0.5));
+            text.FontWeight = FontWeights.SemiBold;
+            text.HorizontalAlignment = HorizontalAlignment.Center;
+        }
+
         Child = text;
         timer.Tick += (_, _) => Update();
         Loaded += (_, _) =>
@@ -616,12 +653,23 @@ sealed class BatteryModule : ClickableModule
     readonly StateIcon icon;
     readonly TextBlock percent = new() { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) };
 
-    public BatteryModule(ModuleSpec spec)
+    public BatteryModule(ModuleSpec spec, ModuleContext ctx)
     {
         icon = new StateIcon(spec.StateIcons);
         var panel = new StackPanel { Orientation = Orientation.Horizontal };
         panel.Children.Add(icon);
-        if (Modules.Flag(spec, "showPercent", true))
+        bool tile = WidgetLook.LayoutOf(spec, ctx) == Veneer.Core.Widgets.WidgetLayout.Tile;
+        if (tile)
+        {
+            // The tile: a large percent next to the battery glyph, centered.
+            double size = WidgetLook.FontSize(spec, ctx);
+            percent.FontSize = Math.Max(size, Math.Min(size * 1.8, (ctx.Bar!.Thickness - 2 * ctx.Bar.Style.HighlightInset) * 0.5));
+            percent.FontWeight = FontWeights.SemiBold;
+            percent.Margin = new Thickness(6, 0, 0, 0);
+            panel.HorizontalAlignment = HorizontalAlignment.Center;
+        }
+
+        if (tile || Modules.Flag(spec, "showPercent", true))
             panel.Children.Add(percent);
         Child = panel;
         Loaded += (_, _) =>

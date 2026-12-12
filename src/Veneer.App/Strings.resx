@@ -188,4 +188,61 @@
   <data name="UpdatesManual" xml:space="preserve"><value>It cannot install by itself ({0}): download it from the release page.</value></data>
   <data name="UpdateReadyMenu" xml:space="preserve"><value>Restart to update to Veneer {0}</value></data>
   <data name="UpdateReadyNoticeText" xml:space="preserve"><value>Downloaded, signature checked. Choose &quot;Restart to update&quot; in the Veneer menu.</value></data>
+  <data name="FocusLabel" xml:space="preserve"><value>Focus {0}/{1}</value></data>
+  <data name="FocusBreakLabel" xml:space="preserve"><value>Break</value></data>
+  <data name="FocusPreset" xml:space="preserve"><value>{0} min focus, {1} min break</value></data>
+  <data name="FocusReset" xml:space="preserve"><value>Start over</value></data>
+  <data name="FocusBreakTitle" xml:space="preserve"><value>Time for a break</value></data>
+  <data name="FocusBreakText" xml:space="preserve"><value>Round {0} of {1} is done.</value></data>
+  <data name="FocusBreakOverTitle" xml:space="preserve"><value>The break is over</value></data>
+  <data name="FocusBreakOverText" xml:space="preserve"><value>Press play to start the next round.</value></data>
+  <data name="FocusAllDoneTitle" xml:space="preserve"><value>All rounds done</value></data>
+  <data name="FocusAllDoneText" xml:space="preserve"><value>{0} rounds of focus.</value></data>
+  <data name="NoteEmpty" xml:space="preserve"><value>Empty note</value></data>
+  <data name="NoteEditorTitle" xml:space="preserve"><value>Note</value></data>
+  <data name="PhotoChooseFolder" xml:space="preserve"><value>Choose folder…</value></data>
+  <data name="PhotoNext" xml:space="preserve"><value>Next picture</value></data>
+  <data name="ToggleWifi" xml:space="preserve"><value>Wi-Fi</value></data>
+  <data name="ToggleBluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="ToggleAirplane" xml:space="preserve"><value>Airplane mode</value></data>
+  <data name="EditWidgets" xml:space="preserve"><value>Edit widgets…</value></data>
+  <data name="EditWidgetsNote" xml:space="preserve"><value>Add, move and remove the widgets of this bar.</value></data>
+  <data name="CatalogTitle" xml:space="preserve"><value>Widgets</value></data>
+  <data name="CatalogDone" xml:space="preserve"><value>Done</value></data>
+  <data name="CatalogReset" xml:space="preserve"><value>Reset to the theme’s bar</value></data>
+  <data name="CatalogNote" xml:space="preserve"><value>Drag a widget into the bar. While this window is open you can drag the bar’s items to move them, drag them out to remove them, and right-click them for sizes.</value></data>
+  <data name="CatalogInBar" xml:space="preserve"><value>In the bar (arrows move, Delete removes)</value></data>
+  <data name="CatalogFull" xml:space="preserve"><value>There is no room left in the bar. Remove something or choose a smaller size.</value></data>
+  <data name="CatalogPlaced" xml:space="preserve"><value>Already in the bar</value></data>
+  <data name="CatalogDragHint" xml:space="preserve"><value>Drag into the bar, or press Enter to add it at the end</value></data>
+  <data name="CatalogChipHint" xml:space="preserve"><value>Left and Right move it, Delete removes it, right click for sizes</value></data>
+  <data name="RemoveYes" xml:space="preserve"><value>Remove</value></data>
+  <data name="RemoveNo" xml:space="preserve"><value>Keep</value></data>
+  <data name="ResetYes" xml:space="preserve"><value>Reset</value></data>
+  <data name="Remove" xml:space="preserve"><value>Remove</value></data>
+  <data name="SizeSmall" xml:space="preserve"><value>Small</value></data>
+  <data name="SizeMedium" xml:space="preserve"><value>Medium</value></data>
+  <data name="SizeLarge" xml:space="preserve"><value>Large</value></data>
+  <data name="GroupStart" xml:space="preserve"><value>Left:</value></data>
+  <data name="GroupCenter" xml:space="preserve"><value>Center:</value></data>
+  <data name="GroupEnd" xml:space="preserve"><value>Right:</value></data>
+  <data name="CatalogAlreadyThere" xml:space="preserve"><value>{0} is already in this bar.</value></data>
+  <data name="ConfirmRemoveNote" xml:space="preserve"><value>Remove the note “{0}”? Its text is deleted.</value></data>
+  <data name="ConfirmResetNotes" xml:space="preserve"><value>Resetting removes these notes and their text: {0}.</value></data>
+  <data name="CatalogSaveFailed" xml:space="preserve"><value>The change could not be saved: {0}</value></data>
+  <data name="Widget_logo_menu" xml:space="preserve"><value>Veneer menu</value></data>
+  <data name="Widget_active_app" xml:space="preserve"><value>Active app</value></data>
+  <data name="Widget_apps" xml:space="preserve"><value>Apps</value></data>
+  <data name="Widget_tray" xml:space="preserve"><value>Tray icons</value></data>
+  <data name="Widget_clock" xml:space="preserve"><value>Clock</value></data>
+  <data name="Widget_battery" xml:space="preserve"><value>Battery</value></data>
+  <data name="Widget_network" xml:space="preserve"><value>Network</value></data>
+  <data name="Widget_volume" xml:space="preserve"><value>Volume</value></data>
+  <data name="Widget_date_time" xml:space="preserve"><value>Date and time</value></data>
+  <data name="Widget_focus" xml:space="preserve"><value>Focus</value></data>
+  <data name="Widget_note" xml:space="preserve"><value>Note</value></data>
+  <data name="Widget_quick_toggles" xml:space="preserve"><value>Quick toggles</value></data>
+  <data name="Widget_photo" xml:space="preserve"><value>Photo</value></data>
+  <data name="Widget_show_desktop" xml:space="preserve"><value>Show desktop</value></data>
+  <data name="CatalogStale" xml:space="preserve"><value>That item changed in the meantime. Try again.</value></data>
 </root>

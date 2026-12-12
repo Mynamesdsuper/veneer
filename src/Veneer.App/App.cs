@@ -13,6 +13,7 @@ using Veneer.Core.Profiles;
 using Veneer.Core.Settings;
 using Veneer.Core.Themes;
 using Veneer.Core.Updates;
+using Veneer.Core.Widgets;
 using Veneer.Interop;
 
 namespace Veneer.App;
@@ -37,6 +38,13 @@ sealed class App : Application
     TrayIcon? tray;
     readonly ITaskbar taskbar;
     readonly ThemeManager themes = new();
+    WidgetState? widgetState;
+    string? widgetStatePath;
+
+    /// <summary>The active profile's widget data (notes, photo folders, Focus timers).</summary>
+    internal WidgetState? Widgets => widgetState;
+
+    internal IRadios Radios { get; } = new Radios(); // the widgets' Wi-Fi and Bluetooth toggles, and the radio self-test steps
     readonly List<BarWindow> bars = [];
     readonly List<DockWindow> docks = [];
     AppWindowTracker? appWindows;
@@ -89,6 +97,9 @@ sealed class App : Application
 
         themes.Loaded += r => Dispatcher.BeginInvoke(() => OnThemeLoaded(r));
         Modules.VeneerMenu = VeneerMenu;
+        Modules.Radios = Radios;
+        Modules.EditWidgets = OpenWidgetCatalog;
+        Modules.CanEditWidgets = () => CanEditWidgets;
         showDesktopCorner = profiles.ShowDesktopCorner;
         identityStyle = profiles.IdentityStyle;
         identityTone = profiles.IdentityTone;
@@ -138,6 +149,26 @@ sealed class App : Application
     void LoadSession(bool rebuildBuiltIn = true)
     {
         session = NewSession();
+        // Widget data belongs to the profile (also under --theme: the active profile's file). The old profile's
+        // pending writes finish in the background.
+        string widgetsPath = profiles.WidgetsPath(profiles.Active);
+        if (widgetState is null || widgetStatePath != widgetsPath)
+        {
+            _ = widgetState?.FlushAsync();
+            widgetState = new WidgetState(widgetsPath);
+            widgetStatePath = widgetsPath;
+            var state = widgetState;
+            // Bars built before the file was read show empty widgets: redraw them with their data.
+            state.Loaded += () => Dispatcher.BeginInvoke(() =>
+            {
+                if (state != widgetState)
+                    return;
+                foreach (var bar in bars)
+                    bar.UpdateModules(applied ?? themes.Current, bar.Bar);
+            });
+            LoadWidgets(state);
+        }
+
         Log.Write($"profile: {session.Profile ?? "(none: --theme)"}, theme: {session.ThemeFolder ?? "(built-in)"}");
         variant = options.Variant;
         applied = null; // rebuild everything and apply the profile's Windows settings, even if only the pins differ
@@ -233,6 +264,33 @@ sealed class App : Application
     public SettingsWindow? Settings => settings;
 
     /// <summary>Opens the settings window on <paramref name="page"/>, or brings it to the front when it is already open.</summary>
+    // Reads widgets.json in the background; a file held by another program (antivirus, sync at login) is tried again
+    // every 5 s for a minute, and nothing is saved over it meanwhile.
+    async void LoadWidgets(WidgetState state)
+    {
+        for (int attempt = 0; attempt < 12 && state == widgetState; attempt++)
+        {
+            await state.LoadAsync();
+            if (state.IsLoaded)
+                return;
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    /// <summary>
+    /// The catalog copies the theme's bar lists before the first edit: it needs a theme from a folder whose last load
+    /// worked (the built-in fallback theme never reads the overrides, and a failed load has no lists to copy).
+    /// </summary>
+    internal bool CanEditWidgets => ThemeFolder is not null && LastLoad is { Success: true, Unresolved: not null };
+
+    /// <summary>Opens the widget catalog above (or below) the bar with that surface id.</summary>
+    internal void OpenWidgetCatalog(string barId)
+    {
+        if (!CanEditWidgets || bars.FirstOrDefault(b => b.Bar.Id == barId) is not { } bar)
+            return;
+        WidgetCatalog.Open(this, bar);
+    }
+
     public void OpenSettings(string? page = null)
     {
         using var mark = StallWatch.Doing("opening the settings window");
@@ -257,6 +315,9 @@ sealed class App : Application
     internal string PreferencesPath => session.PreferencesPath;
 
     internal Theme CurrentTheme => themes.Current;
+
+    /// <summary>Glass and animations are off (transparency effects off, energy saver).</summary>
+    internal bool ReducedEffectsOn => reducedEffects;
 
     internal ThemeLoadResult? LastLoad => themes.LastResult;
 
@@ -328,6 +389,20 @@ sealed class App : Application
                     bar.UpdatePinned(updated.DefaultPinned ?? []);
             }
 
+            Changed?.Invoke();
+            return;
+        }
+        else if (applied is not null && ThemeChanges.OnlyBarModulesChanged(applied, result.Theme!))
+        {
+            // The widget catalog changed some bars' modules: rebuild their content only (no strip, no work area).
+            applied = result.Theme!;
+            foreach (var bar in bars)
+            {
+                if (applied.Surfaces.OfType<BarSurface>().FirstOrDefault(b => b.Id == bar.Bar.Id) is { } updated)
+                    bar.UpdateModules(applied, updated);
+            }
+
+            Log.Write("bars: modules updated in place");
             Changed?.Invoke();
             return;
         }
@@ -515,7 +590,7 @@ sealed class App : Application
         string? overrides = session.ThemeFolder is null ? null : session.OverridesPath;
         foreach (var surface in barSurfaces)
         {
-            var window = new BarWindow(theme, surface, rects[surface.Id], monitor.Dpi, appWindows, overrides);
+            var window = new BarWindow(theme, surface, rects[surface.Id], monitor.Dpi, appWindows, overrides, widgetState);
             window.FullScreenChanged += OnFullScreenChanged;
             window.Show();
             window.Place();
@@ -559,6 +634,7 @@ sealed class App : Application
         effects.Watch(messages.Handle);
         Tray = new TrayService(messages.Handle, Dispatcher);
         tray = new TrayIcon(messages.Handle, "Veneer");
+        Modules.Notify = (title, text) => tray?.Notify(title, text);
         tray.Clicked += () => Modules.OpenAtMouse(VeneerMenu());
         RefreshIdentity(); // the tray icon in the user's tone
 #if DEBUG
@@ -794,11 +870,21 @@ sealed class App : Application
     }
 
     /// <summary>Debug aid: an element drawn by WPF alone, never the screen, so no other window can be in the picture.</summary>
-    public void SaveRendering(FrameworkElement element)
+    public void SaveRendering(FrameworkElement element, System.Windows.Media.Brush? under = null)
     {
         var scale = PresentationSource.FromVisual(element)?.CompositionTarget?.TransformToDevice ?? System.Windows.Media.Matrix.Identity;
         var image = new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth * scale.M11), (int)Math.Ceiling(element.ActualHeight * scale.M22),
             96 * scale.M11, 96 * scale.M22, System.Windows.Media.PixelFormats.Pbgra32);
+        if (under is not null)
+        {
+            // Painted in the picture, not on the element: a hidden window (locked screen) does not redraw a changed background.
+            var bounds = new Rect(0, 0, element.ActualWidth, element.ActualHeight);
+            var plate = new System.Windows.Media.DrawingVisual();
+            using (var dc = plate.RenderOpen())
+                dc.DrawRectangle(under, null, bounds);
+            image.Render(plate);
+        }
+
         image.Render(element);
         SaveImage(image);
     }
@@ -850,6 +936,7 @@ sealed class App : Application
                 Step(bar.RemoveAppBar);
             foreach (var dock in docks.ToArray())
                 Step(dock.RemoveAppBar);
+            Step(() => widgetState?.FlushAsync().Wait(TimeSpan.FromSeconds(2))); // notes typed in the last half second
             Step(() => appWindows?.Dispose());
             Step(Modules.Shutdown);
             Step(() => hotKeys?.Dispose());

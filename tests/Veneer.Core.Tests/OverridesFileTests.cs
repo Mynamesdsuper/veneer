@@ -101,4 +101,15 @@ public class OverridesFileTests : IDisposable
         Assert.Equal(56, surfaces[0]!["iconSize"]!.GetValue<int>());
         Assert.Null(surfaces[1]!["iconSize"]);
     }
+
+    [Fact]
+    public async Task Edits_from_several_threads_are_all_kept()
+    {
+        // The widget catalog and Settings save from background tasks: one must not overwrite the other's key.
+        var tasks = Enumerable.Range(0, 24).Select(i => Task.Run(() =>
+            OverridesFile.TrySetSurfaceValue(FilePath, "bar", "key" + i, i, out _))).ToArray();
+        await Task.WhenAll(tasks);
+        var surface = JsonNode.Parse(File.ReadAllText(FilePath))!["surfaces"]![0]!.AsObject();
+        Assert.All(Enumerable.Range(0, 24), i => Assert.Equal(i, (int)surface["key" + i]!));
+    }
 }

@@ -147,6 +147,9 @@ public sealed record BarSurface(
     bool AutoHide = false,
     TrayLayout TrayLayout = TrayLayout.Tiles) : Surface(Id, Edge, Monitor, Style)
 {
+    /// <summary>The bar's <c>widgets</c> object, or the documented fallback when the theme sets none.</summary>
+    public BarWidgets Widgets { get; init; } = BarWidgets.Default;
+
     public IEnumerable<ModuleSpec> Modules => Start.Concat(Center).Concat(End);
 
     /// <summary>The strip the bar takes from the screen edge: its thickness plus its margin from that edge.</summary>
@@ -192,4 +195,34 @@ public sealed record ModuleSpec(
     string? Icon,
     IReadOnlyDictionary<string, string> StateIcons,
     ModuleStyle Style,
-    JsonObject Options);
+    JsonObject Options,
+    WidgetSize? Size = null,
+    string? WidgetId = null);
+
+/// <summary>A widget's size in a bar: its width in the tile form (the bar's <see cref="BarWidgets.Sizes"/>).</summary>
+public enum WidgetSize
+{
+    Small,
+    Medium,
+    Large,
+}
+
+/// <summary>Tile widths per size, in device-independent pixels.</summary>
+public sealed record WidgetSizes(double Small, double Medium, double Large)
+{
+    public double Of(WidgetSize size) => size switch
+    {
+        WidgetSize.Small => Small,
+        WidgetSize.Medium => Medium,
+        _ => Large,
+    };
+}
+
+/// <summary>
+/// A bar's <c>widgets</c> object: the style of sized entries that have none of their own, the tile widths, and the
+/// color of an "on" state (a running Focus timer). <see cref="Default"/> is the fallback for themes without one.
+/// </summary>
+public sealed record BarWidgets(ModuleStyle? Style, WidgetSizes Sizes, ThemeColor? Active)
+{
+    public static readonly BarWidgets Default = new(null, new WidgetSizes(48, 160, 240), null);
+}

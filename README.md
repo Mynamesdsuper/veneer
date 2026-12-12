@@ -103,6 +103,7 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | Update check (off by default, once a day) and signed automatic install (only on "Restart to update", the old version comes back if the new one fails) | ✅ In 0.2.0 (signed with the author's key). Checked for real: 0.2.0 updated itself to 0.2.1 on the author's PC; the way back (old version restored) only in a sandbox. 0.1.0 has no updater: install 0.2.x by hand once |
 | Background apps: a bar module that opens the apps' notification-area icons as tiles, a list or a grid, and passes clicks to them | ✅ Done (block 10b): a separate tray host process, no code in other apps. Taskbar restore checked with the host running (exit, kill, host killed, Explorer restart) |
 | Identity: Veneer's own look for its windows and icons (glass with a calm tone, logo, Nunito), chosen in Settings › General › Appearance | ✅ Done. Text contrast checked by unit tests for every style, tone and mode |
+| Bar widgets: date and time, Focus timer, note, quick toggles, photo, and battery or clock as tiles; a widget catalog to drag them into a bar, move, resize and remove them, saved per profile | ✅ In the app (block 11). The catalog's edits, the saved layout and the in-place bar update are checked by self-tests; dragging with the mouse still to be tried by hand |
 | Multi-monitor, ARM64 | ❔ Not verified yet (display scaling checked at 125%) |
 
 ✅ done · ⚠️ partly done · 🧪 proven in a spike, not in the app yet · ⏳ planned · ❔ not verified

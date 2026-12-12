@@ -463,6 +463,8 @@ sealed class SettingsWindow : VeneerWindow
             page.Children.Add(Section(surface is DockSurface ? Strings.SurfaceDock(surface.Id) : Strings.SurfaceBar(surface.Id)));
             foreach (var setting in SurfaceSettings.For(theme, surface))
                 page.Children.Add(SettingRow(setting));
+            if (surface is BarSurface { Edge: Edge.Top or Edge.Bottom } bar && app.CanEditWidgets)
+                page.Children.Add(Card(Labeled(Strings.EditWidgetsNote), null, Button(Strings.EditWidgets, () => app.OpenWidgetCatalog(bar.Id))));
         }
 
         if (App.PinnedSurfaces(theme).Any())

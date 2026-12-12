@@ -115,8 +115,10 @@ internal static class ThemeLayers
     /// <summary>
     /// Replaces every string value <c>"$name"</c> with <c>tokens.name</c>. <c>"$$text"</c> is the literal <c>"$text"</c>.
     /// Unknown tokens are errors. Tokens cannot reference other tokens.
+    /// An unknown token at a path where <paramref name="lenient"/> is true is a warning instead, and the value
+    /// holding it is removed (the user's module lists: a copied entry must not lose every customization).
     /// </summary>
-    public static void ResolveTokens(JsonObject root, List<Diagnostic> diagnostics)
+    public static void ResolveTokens(JsonObject root, List<Diagnostic> diagnostics, Func<string, bool>? lenient = null)
     {
         JsonObject tokens = [];
         switch (root["tokens"])
@@ -138,10 +140,13 @@ internal static class ThemeLayers
                 return;
         }
 
-        Walk(root, "", tokens, diagnostics);
+        Walk(root, "", tokens, diagnostics, lenient ?? (_ => false));
     }
 
-    static void Walk(JsonNode? node, string path, JsonObject tokens, List<Diagnostic> diagnostics)
+    // Returned by Resolve for a value to remove (an unknown token at a lenient path).
+    static readonly JsonValue Dropped = JsonValue.Create("$dropped")!;
+
+    static void Walk(JsonNode? node, string path, JsonObject tokens, List<Diagnostic> diagnostics, Func<string, bool> lenient)
     {
         if (node is JsonObject o)
         {
@@ -150,28 +155,36 @@ internal static class ThemeLayers
                 if (path.Length == 0 && key == "tokens")
                     continue;
                 var child = o[key];
-                var resolved = Resolve(child, Join(path, key), tokens, diagnostics);
-                if (!ReferenceEquals(resolved, child))
+                var resolved = Resolve(child, Join(path, key), tokens, diagnostics, lenient);
+                if (ReferenceEquals(resolved, Dropped))
+                    o.Remove(key);
+                else if (!ReferenceEquals(resolved, child))
                     o[key] = resolved; // re-assigning the same node would throw: it already has a parent
             }
         }
         else if (node is JsonArray a)
         {
+            var drop = new List<int>();
             for (int i = 0; i < a.Count; i++)
             {
                 var child = a[i];
-                var resolved = Resolve(child, ItemPath(path, a, i, child), tokens, diagnostics);
-                if (!ReferenceEquals(resolved, child))
+                var resolved = Resolve(child, ItemPath(path, a, i, child), tokens, diagnostics, lenient);
+                if (ReferenceEquals(resolved, Dropped))
+                    drop.Add(i);
+                else if (!ReferenceEquals(resolved, child))
                     a[i] = resolved;
             }
+
+            for (int i = drop.Count - 1; i >= 0; i--)
+                a.RemoveAt(drop[i]);
         }
     }
 
-    static JsonNode? Resolve(JsonNode? node, string path, JsonObject tokens, List<Diagnostic> diagnostics)
+    static JsonNode? Resolve(JsonNode? node, string path, JsonObject tokens, List<Diagnostic> diagnostics, Func<string, bool> lenient)
     {
         if (node is not JsonValue v)
         {
-            Walk(node, path, tokens, diagnostics);
+            Walk(node, path, tokens, diagnostics, lenient);
             return node;
         }
 
@@ -181,6 +194,12 @@ internal static class ThemeLayers
             return node;
         if (tokens[name] is JsonValue token)
             return token.DeepClone();
+
+        if (lenient(path))
+        {
+            diagnostics.Add(Diagnostic.Warning(path, $"unknown token \"${name}\" in your bar layout; this value was left out"));
+            return Dropped;
+        }
 
         diagnostics.Add(Diagnostic.Error(path, $"unknown token \"${name}\""));
         return node;

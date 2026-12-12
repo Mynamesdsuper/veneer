@@ -12,7 +12,16 @@ public static class ThemeChanges
     /// an app, which writes the overrides file and reloads the theme). Then the app updates the surfaces in place
     /// instead of rebuilding every one, which would release and reserve the screen strips and resize maximized windows.
     /// </summary>
-    public static bool OnlyPinnedChanged(Theme before, Theme after)
+    public static bool OnlyPinnedChanged(Theme before, Theme after) => SameExcept(before, after, Unpinned);
+
+    /// <summary>
+    /// True when the only difference is the module lists of some bars (the widget catalog wrote the overrides). The
+    /// bars then rebuild their content only: no screen strip is released, no maximized window moves.
+    /// </summary>
+    public static bool OnlyBarModulesChanged(Theme before, Theme after) =>
+        SameExcept(before, after, s => s is BarSurface b ? b with { Start = [], Center = [], End = [] } : s);
+
+    static bool SameExcept(Theme before, Theme after, Func<Surface, Surface> ignore)
     {
         if (before.Surfaces.Count != after.Surfaces.Count)
             return false;
@@ -20,7 +29,7 @@ public static class ThemeChanges
             return false;
         for (int i = 0; i < before.Surfaces.Count; i++)
         {
-            if (before.Surfaces[i].GetType() != after.Surfaces[i].GetType() || Json(Unpinned(before.Surfaces[i])) != Json(Unpinned(after.Surfaces[i])))
+            if (before.Surfaces[i].GetType() != after.Surfaces[i].GetType() || Json(ignore(before.Surfaces[i])) != Json(ignore(after.Surfaces[i])))
                 return false;
         }
 

@@ -81,4 +81,45 @@ public class ThemeChangesTests
 
         Assert.False(ThemeChanges.OnlyPinnedChanged(before, after));
     }
+
+    static Theme LoadWith(TempTheme t, string overridesJson)
+    {
+        string overrides = t.Write("../" + Path.GetFileName(t.Root) + ".ov.json", overridesJson);
+        try
+        {
+            return ThemeLoader.Load(t.Root, overridesPath: overrides).Theme!;
+        }
+        finally
+        {
+            File.Delete(overrides);
+        }
+    }
+
+    [Fact]
+    public void Module_list_change_only()
+    {
+        using var t = new TempTheme();
+        var before = ThemeLoader.Load(t.Root).Theme!;
+        var after = LoadWith(t, """{ "surfaces": [ { "id": "menubar", "end": [ { "module": "volume" }, { "module": "date-time", "size": "small" } ] } ] }""");
+        Assert.True(ThemeChanges.OnlyBarModulesChanged(before, after));
+        Assert.False(ThemeChanges.OnlyPinnedChanged(before, after));
+    }
+
+    [Fact]
+    public void Thickness_change_is_not_only_modules()
+    {
+        using var t = new TempTheme();
+        var before = ThemeLoader.Load(t.Root).Theme!;
+        var after = LoadWith(t, """{ "surfaces": [ { "id": "menubar", "thickness": 30, "end": [ { "module": "volume" } ] } ] }""");
+        Assert.False(ThemeChanges.OnlyBarModulesChanged(before, after));
+    }
+
+    [Fact]
+    public void Dock_change_is_not_only_modules()
+    {
+        using var t = new TempTheme();
+        var before = ThemeLoader.Load(t.Root).Theme!;
+        var after = LoadWith(t, """{ "surfaces": [ { "id": "dock", "iconSize": 40 } ] }""");
+        Assert.False(ThemeChanges.OnlyBarModulesChanged(before, after));
+    }
 }

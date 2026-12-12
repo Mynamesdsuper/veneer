@@ -1,7 +1,11 @@
 #if DEBUG
+using System.Globalization;
+using System.Windows;
 using System.Diagnostics;
 using System.Windows.Threading;
 using Veneer.Core;
+using Veneer.Core.Themes;
+using Veneer.Core.Widgets;
 
 namespace Veneer.App;
 
@@ -9,7 +13,7 @@ namespace Veneer.App;
 /// Debug builds only: drives the running app from the command line, without simulated input. Steps run in order:
 /// <c>wait:&lt;seconds&gt;</c>, <c>menu</c> (open the logo menu), <c>close-menu</c>, <c>screenshot</c>,
 /// <c>dock-click</c>, <c>dock-close</c>, <c>dock-pin</c>, <c>dock-unpin</c>, <c>dock-menu</c> with <c>:&lt;text&gt;</c>
-/// (the first dock icon whose key contains the text), <c>demo</c> (dock shows pinned apps only), <c>dock-hover:&lt;0..1|off&gt;</c>, <c>dock-reveal:on|off</c>, <c>dock-sweep</c> (magnification frame rate), <c>app</c> (start winver.exe so the foreground app changes; it holds no user data; again for a second window), <c>close-app</c> (closes them all), <c>dock-shot</c> (the dock icons drawn by WPF: no other window), <c>menu-shot</c> (the open menu, drawn by WPF), <c>menu-count</c> (its item count to the log), <c>tray-open</c> (the first background apps panel; <c>menu-shot</c> draws it), <c>trash-drop:&lt;path, with | for the drive colon&gt;</c> (as if dropped on the Recycle Bin item), <c>crash</c> (unhandled exception), <c>stall:&lt;ms&gt;</c> (blocks the UI thread, for the stall watch), <c>gc</c> (full collection, then memory to the log), <c>menu-item:&lt;text&gt;</c> (clicks the open menu's first item containing the text), <c>veneer-menu</c> (Veneer's own menu at the mouse, as from the notification-area icon),
+/// (the first dock icon whose key contains the text), <c>demo</c> (dock shows pinned apps only), <c>dock-hover:&lt;0..1|off&gt;</c>, <c>dock-reveal:on|off</c>, <c>dock-sweep</c> (magnification frame rate), <c>app</c> (start winver.exe so the foreground app changes; it holds no user data; again for a second window), <c>close-app</c> (closes them all), <c>dock-shot</c> (the dock icons drawn by WPF: no other window), <c>bar-render</c> (the first bar's modules drawn by WPF on grey), <c>widget-catalog:&lt;bar id&gt;</c>, <c>widget-add:&lt;start|center|end&gt;:&lt;index&gt;:&lt;module&gt;[:&lt;size&gt;]</c>, <c>widget-move:&lt;group&gt;:&lt;index&gt;:&lt;group&gt;:&lt;index&gt;</c>, <c>widget-remove:&lt;group&gt;:&lt;index&gt;</c>, <c>widget-size:&lt;group&gt;:&lt;index&gt;:&lt;size&gt;</c>, <c>widget-reset</c>, <c>widget-catalog-shot</c>, <c>widget-catalog-close</c> (the widget catalog, Debug), <c>widget-note:&lt;text, | for a new line&gt;</c> (types into the first note widget), <c>menu-shot</c> (the open menu, drawn by WPF), <c>menu-count</c> (its item count to the log), <c>tray-open</c> (the first background apps panel; <c>menu-shot</c> draws it), <c>trash-drop:&lt;path, with | for the drive colon&gt;</c> (as if dropped on the Recycle Bin item), <c>crash</c> (unhandled exception), <c>stall:&lt;ms&gt;</c> (blocks the UI thread, for the stall watch), <c>gc</c> (full collection, then memory to the log), <c>menu-item:&lt;text&gt;</c> (clicks the open menu's first item containing the text), <c>veneer-menu</c> (Veneer's own menu at the mouse, as from the notification-area icon),
 /// <c>profile:&lt;name&gt;</c>, <c>theme:&lt;folder name&gt;</c>, <c>autostart:on|off</c> (writes HKCU Run),
 /// <c>settings[:&lt;page id&gt;]</c>, <c>settings-shot</c> (the settings window only), <c>settings-render</c> (the same, drawn by WPF
 /// instead of copied from the screen: no other window can show in it; no frame shadow or rounded corners),
@@ -19,7 +23,7 @@ namespace Veneer.App;
 /// <c>settings-maximize</c> (maximize or restore), <c>frame-hittest</c> (the title bar's hit-test answers to the log),
 /// <c>pin-offer[:first]</c> (the taskbar import offer; <c>first</c> saves the first-run flag on close), <c>pin-offer-shot</c>,
 /// <c>pin-offer-import</c>, <c>pin-offer-close</c>, <c>update-check</c> (one real request to GitHub),
-/// <c>update-pretend:&lt;version&gt;</c> (as if that release were out: notice, menu item, Settings line; no network),
+/// <c>radio:wifi|bluetooth[:on|off]</c> (log or set a radio; never turn off the network a remote session uses), <c>update-pretend:&lt;version&gt;</c> (as if that release were out: notice, menu item, Settings line; no network),
 /// <c>update-local:&lt;version&gt;:&lt;folder&gt;</c> (downloads that release from a folder holding its zip and a .sig made with
 /// <c>VENEER_UPDATE_TEST_KEY</c>; write a drive colon as <c>|</c>), <c>update-apply</c> (restarts into it; run from a copy, not the build output), <c>culture:&lt;name&gt;</c> (e.g. <c>en-US</c>: UI texts and clock), <c>quit</c>.
 /// Example: <c>--self-test "wait:2,menu,wait:1,screenshot,close-menu,wait:1,quit"</c>.
@@ -66,6 +70,44 @@ static class SelfTest
                             Math.Min(screen.Right, b.Right + 4), Math.Min(screen.Bottom, b.Bottom + 4)));
                     }
 
+                    break;
+                case ["bar-render"]:
+                    // The first bar's modules drawn by WPF over a plain grey (screen copies come out black while the
+                    // screen is off). A hidden bar (full-screen app, locked screen) does not redraw: show it first.
+                    if (app.Bars.FirstOrDefault()?.ModulesView is { } view)
+                        app.SaveRendering(view, new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x50, 0x56, 0x5E)));
+                    break;
+                case ["widget-catalog", var id]:
+                    app.OpenWidgetCatalog(id);
+                    break;
+                case ["widget-add", var group, var index, var module]:
+                    WidgetCatalog.Current?.AddWidget(GroupOf(group), int.Parse(index, CultureInfo.InvariantCulture), module, null);
+                    break;
+                case ["widget-add", var group, var index, var module, var size]:
+                    WidgetCatalog.Current?.AddWidget(GroupOf(group), int.Parse(index, CultureInfo.InvariantCulture), module, Enum.Parse<WidgetSize>(size, ignoreCase: true));
+                    break;
+                case ["widget-move", var from, var fromIndex, var to, var toIndex]:
+                    WidgetCatalog.Current?.MoveWidget(GroupOf(from), int.Parse(fromIndex, CultureInfo.InvariantCulture), GroupOf(to), int.Parse(toIndex, CultureInfo.InvariantCulture));
+                    break;
+                case ["widget-remove", var group, var index]:
+                    WidgetCatalog.Current?.RemoveWidget(GroupOf(group), int.Parse(index, CultureInfo.InvariantCulture));
+                    break;
+                case ["widget-size", var group, var index, var size]:
+                    WidgetCatalog.Current?.ResizeWidget(GroupOf(group), int.Parse(index, CultureInfo.InvariantCulture), Enum.Parse<WidgetSize>(size, ignoreCase: true));
+                    break;
+                case ["widget-reset"]:
+                    WidgetCatalog.Current?.ResetBar();
+                    break;
+                case ["widget-catalog-shot"]:
+                    // The window is glass: drawn alone its background is transparent, so a plain grey goes under it.
+                    if (WidgetCatalog.Current?.Content is FrameworkElement catalog)
+                        app.SaveRendering(catalog, new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x50, 0x56, 0x5E)));
+                    break;
+                case ["widget-catalog-close"]:
+                    WidgetCatalog.Current?.Close();
+                    break;
+                case ["widget-note", var text]:
+                    app.Bars.Select(b => b.FindModule<NoteWidget>()).FirstOrDefault(m => m is not null)?.Write(text.Replace('|', '\n'));
                     break;
                 case ["app"]:
                     started.Add(Process.Start("winver.exe"));
@@ -164,6 +206,12 @@ static class SelfTest
                     break;
                 case ["update-pretend", var version]:
                     app.Updates.Pretend(Version.Parse(version)); // the notice, menu item and Settings line, no network
+                    break;
+                case ["radio", var kind]:
+                    _ = Task.Run(async () => Log.Write($"self-test: radio {kind} = {await app.Radios.GetAsync(RadioKindOf(kind))}"));
+                    break;
+                case ["radio", var kind, var on]:
+                    _ = Task.Run(() => app.Radios.SetAsync(RadioKindOf(kind), on == "on"));
                     break;
                 case ["gc"]:
                     // Full blocking collection, then the managed heap and the private memory: tells a managed leak from lazy GC or native growth.
@@ -304,6 +352,10 @@ static class SelfTest
         };
         timer.Start();
     }
+
+    static BarGroup GroupOf(string name) => Enum.Parse<BarGroup>(name, ignoreCase: true);
+
+    static Veneer.Interop.RadioKind RadioKindOf(string name) => name == "wifi" ? Veneer.Interop.RadioKind.WiFi : Veneer.Interop.RadioKind.Bluetooth;
 
     // The same path as the Customize page: the value goes through SurfaceSetting into the profile's overrides.
     static void SetSetting(App app, string surfaceId, string key, string? text)

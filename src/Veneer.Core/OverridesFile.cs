@@ -29,6 +29,36 @@ public static class OverridesFile
     public static bool TrySetSurfaceValue(string path, string surfaceId, string key, JsonNode? value, out string? error) =>
         TryEdit(path, surfaces => value is null ? RemoveValue(surfaces, surfaceId, key) : SetValue(surfaces, surfaceId, key, value), out error);
 
+    /// <summary>Several <see cref="TrySetSurfaceValue"/> edits on one surface in a single write (a null value removes its key).</summary>
+    public static bool TrySetSurfaceValues(string path, string surfaceId, IReadOnlyDictionary<string, JsonNode?> values, out string? error) =>
+        TryEdit(path, surfaces =>
+        {
+            bool changed = false;
+            foreach (var (key, value) in values)
+                changed |= value is null ? RemoveValue(surfaces, surfaceId, key) : SetValue(surfaces, surfaceId, key, value);
+            return changed;
+        }, out error);
+
+    /// <summary>
+    /// The user's entry for surface <paramref name="surfaceId"/> (a copy), or null when the file, the entry or a readable
+    /// file is missing. Reads the disk: call it off the UI thread.
+    /// </summary>
+    public static JsonObject? ReadSurface(string path, string surfaceId)
+    {
+        try
+        {
+            if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path), documentOptions: ReadOptions) is not JsonObject { } root
+                || root["surfaces"] is not JsonArray surfaces)
+                return null;
+            return Surfaces(surfaces, surfaceId).FirstOrDefault()?.DeepClone().AsObject();
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"overrides: cannot read {surfaceId}: {e.Message}");
+            return null;
+        }
+    }
+
     /// <summary>Removes every customization of surface <paramref name="surfaceId"/> (e.g. one the theme no longer has).</summary>
     public static bool TryRemoveSurface(string path, string surfaceId, out string? error) =>
         TryEdit(path, surfaces =>
@@ -40,7 +70,16 @@ public static class OverridesFile
         }, out error);
 
     // edit returns whether it changed anything: a no-op never rewrites the file (and never strips its comments).
+    // One read-modify-write at a time in this process: Settings and the widget catalog save from background tasks.
+    static readonly Lock EditGate = new();
+
     static bool TryEdit(string path, Func<JsonArray, bool> edit, out string? error)
+    {
+        lock (EditGate)
+            return TryEditLocked(path, edit, out error);
+    }
+
+    static bool TryEditLocked(string path, Func<JsonArray, bool> edit, out string? error)
     {
         // The theme loader may be reading the file right now (hot reload): retry a sharing violation a few times.
         for (int attempt = 1; ; attempt++)

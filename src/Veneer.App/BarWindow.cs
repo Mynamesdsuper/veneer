@@ -7,6 +7,7 @@ using System.Windows.Shell;
 using Veneer.Core;
 using Veneer.Core.Layout;
 using Veneer.Core.Themes;
+using Veneer.Core.Widgets;
 using Veneer.Interop;
 
 namespace Veneer.App;
@@ -18,12 +19,16 @@ namespace Veneer.App;
 /// </summary>
 sealed class BarWindow : Window
 {
-    readonly BarSurface bar;
+    BarSurface bar;
+    ModuleContext ctx;
     readonly PixelRect strip;
     readonly int margin;
     readonly int radius;
     readonly uint dpi;
     readonly Border root;
+
+    /// <summary>The bar's modules (debug renderings).</summary>
+    internal Border ModulesView => root;
     AppBar? appBar;
     GlassPlate? plate;
     readonly SlideAnimation slide;
@@ -33,7 +38,8 @@ sealed class BarWindow : Window
     bool revealed = true;
     bool fullScreen;
 
-    public BarWindow(Theme theme, BarSurface bar, PixelRect strip, uint dpi, AppWindowTracker? apps, string? overridesPath)
+    public BarWindow(Theme theme, BarSurface bar, PixelRect strip, uint dpi, AppWindowTracker? apps, string? overridesPath,
+        Veneer.Core.Widgets.WidgetState? widgetState = null)
     {
         this.bar = bar;
         this.strip = strip;
@@ -42,7 +48,7 @@ sealed class BarWindow : Window
         conceal.Tick += (_, _) =>
         {
             // Still on the bar, or one of its menus is open: ask again at the next tick.
-            if (IsMouseOver || modules?.IsMouseOver == true || Modules.MenuOpen)
+            if (IsMouseOver || modules?.IsMouseOver == true || Modules.MenuOpen || WidgetCatalog.IsOpen)
                 return;
             conceal.Stop();
             SetRevealed(false);
@@ -97,8 +103,11 @@ sealed class BarWindow : Window
         // WPF lays out a captioned window at least as large as the system minimum it saw at creation (SM_CYMINTRACK,
         // 34 px here), whatever the real window size: pin the content to the bar's thickness, or a thin bar's modules
         // sit off-center and its edge line falls outside the window. The length still follows the window.
-        var ctx = new ModuleContext(theme, bar.Edge, bar, apps, overridesPath, dpi);
+        ctx = new ModuleContext(theme, bar.Edge, bar, apps, overridesPath, dpi, widgetState);
         root = BuildContent(theme, bar, ctx);
+        // A right click that no module answered (the bar itself, the clock, the volume...) offers the widget catalog.
+        root.MouseRightButtonUp += OnRightClick;
+        MouseRightButtonUp += OnRightClick;
         Paint(glass: Layered && bar.Style.Blur);
         if (bar.Edge is Edge.Top or Edge.Bottom)
         {
@@ -235,10 +244,45 @@ sealed class BarWindow : Window
 
     public BarSurface Bar => bar;
 
+    /// <summary>What the bar's modules are built with (the widget catalog builds its previews the same way).</summary>
+    internal ModuleContext Context => ctx;
+
+    internal uint Dpi => dpi;
+
     /// <summary>Where the bar is, in physical pixels (empty before the first Place()).</summary>
     public PixelRect Bounds => appBar?.Bounds ?? default;
 
     /// <summary>The theme reloaded and only the pinned list changed: the bar's <c>apps</c> modules update in place.</summary>
+    void OnRightClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.Handled)
+            return;
+        var menu = new ContextMenu();
+        Modules.AddEditWidgets(menu, ctx);
+        if (menu.Items.Count == 0)
+            return;
+        e.Handled = true;
+        Modules.OpenAtMouse(menu);
+    }
+
+    /// <summary>
+    /// The bar's module lists changed and nothing else (the widget catalog): rebuild the modules only. The window,
+    /// its screen strip and the app bar stay as they are.
+    /// </summary>
+    public void UpdateModules(Theme theme, BarSurface updated)
+    {
+        bar = updated;
+        ctx = ctx with { Theme = theme, Bar = updated };
+        var fresh = BuildContent(theme, updated, ctx);
+        var zones = fresh.Child;
+        fresh.Child = null;
+        root.Child = zones;
+        ModulesChanged?.Invoke();
+    }
+
+    /// <summary>Raised after <see cref="UpdateModules"/> (the widget catalog redraws its drop marks).</summary>
+    public event Action? ModulesChanged;
+
     public void UpdatePinned(IReadOnlyList<string> pinned)
     {
         foreach (var apps in FindAll<AppsModule>(root))
@@ -402,9 +446,9 @@ sealed class BarWindow : Window
             Margin = horizontal ? new Thickness(style.Padding, 0, style.Padding, 0) : new Thickness(0, style.Padding, 0, style.Padding),
         };
         // Three overlapping panels: the center zone stays centered on the whole bar whatever the sides hold.
-        zones.Children.Add(Zone(theme, bar, ctx, bar.Start, horizontal, HorizontalAlignment.Left, VerticalAlignment.Top));
-        zones.Children.Add(Zone(theme, bar, ctx, bar.Center, horizontal, HorizontalAlignment.Center, VerticalAlignment.Center));
-        zones.Children.Add(Zone(theme, bar, ctx, bar.End, horizontal, HorizontalAlignment.Right, VerticalAlignment.Bottom));
+        zones.Children.Add(Zone(theme, bar, ctx, bar.Start, BarGroup.Start, horizontal, HorizontalAlignment.Left, VerticalAlignment.Top));
+        zones.Children.Add(Zone(theme, bar, ctx, bar.Center, BarGroup.Center, horizontal, HorizontalAlignment.Center, VerticalAlignment.Center));
+        zones.Children.Add(Zone(theme, bar, ctx, bar.End, BarGroup.End, horizontal, HorizontalAlignment.Right, VerticalAlignment.Bottom));
 
         var root = new Border { Child = zones };
         // Windows 11 UI font unless the theme says otherwise. SystemFonts.MessageFontFamily can be an old
@@ -424,7 +468,7 @@ sealed class BarWindow : Window
         _ => new Thickness(1, 0, 0, 0),
     };
 
-    static StackPanel Zone(Theme theme, BarSurface bar, ModuleContext ctx, IReadOnlyList<ModuleSpec> modules, bool horizontal, HorizontalAlignment h, VerticalAlignment v)
+    static StackPanel Zone(Theme theme, BarSurface bar, ModuleContext ctx, IReadOnlyList<ModuleSpec> modules, BarGroup group, bool horizontal, HorizontalAlignment h, VerticalAlignment v)
     {
         var panel = new StackPanel
         {
@@ -432,8 +476,9 @@ sealed class BarWindow : Window
             HorizontalAlignment = horizontal ? h : HorizontalAlignment.Stretch,
             VerticalAlignment = horizontal ? VerticalAlignment.Stretch : v,
         };
-        foreach (var spec in modules)
+        for (int index = 0; index < modules.Count; index++)
         {
+            var spec = WidgetLook.Styled(modules[index], bar);
             if (Modules.Create(spec, ctx) is not { } element)
                 continue;
             double pad = spec.Style.Padding ?? 0;
@@ -457,7 +502,11 @@ sealed class BarWindow : Window
             }
 
             ThemeVisuals.ApplyText(element, theme, spec.Style.Text, spec.Style.Foreground);
-            panel.Children.Add(spec.Style.Background is { } tile ? Tile(element, tile, spec, gap, pad, inset, horizontal) : element);
+            var placed = spec.Style.Background is { } tile ? Tile(element, tile, spec, gap, pad, inset, horizontal) : element;
+            if (WidgetLook.TileWidth(spec, ctx) is { } width)
+                placed.Width = width; // the tile width from the theme; padding stays inside it
+            BarDrop.SetEntry(placed, new BarEntry(group, index, spec.Module, spec.WidgetId));
+            panel.Children.Add(placed);
         }
 
         return panel;

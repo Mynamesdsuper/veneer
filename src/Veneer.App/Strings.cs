@@ -359,4 +359,98 @@ static class Strings
     static string Get([CallerMemberName] string key = "") => Resources.GetString(key, CultureInfo.CurrentUICulture) ?? key;
 
     static string Format(object arg, [CallerMemberName] string key = "") => string.Format(CultureInfo.CurrentCulture, Get(key), arg);
+
+    static string Format(object first, object second, [CallerMemberName] string key = "") => string.Format(CultureInfo.CurrentCulture, Get(key), first, second);
+
+    public static string FocusLabel(int round, int rounds) => Format(round, rounds);
+
+    public static string FocusBreakLabel => Get();
+
+    public static string FocusPreset(int focus, int pause) => Format(focus, pause);
+
+    public static string FocusReset => Get();
+
+    public static string FocusBreakTitle => Get();
+
+    public static string FocusBreakText(int round, int rounds) => Format(round, rounds);
+
+    public static string FocusBreakOverTitle => Get();
+
+    public static string FocusBreakOverText => Get();
+
+    public static string FocusAllDoneTitle => Get();
+
+    public static string FocusAllDoneText(int rounds) => Format(rounds);
+
+    public static string NoteEmpty => Get();
+
+    public static string NoteEditorTitle => Get();
+
+    public static string PhotoChooseFolder => Get();
+
+    public static string PhotoNext => Get();
+
+    public static string ToggleWifi => Get();
+
+    public static string ToggleBluetooth => Get();
+
+    public static string ToggleAirplane => Get();
+
+    public static string EditWidgets => Get();
+
+    public static string EditWidgetsNote => Get();
+
+    public static string CatalogTitle => Get();
+    public static string CatalogDone => Get();
+    public static string CatalogReset => Get();
+    public static string CatalogNote => Get();
+    public static string CatalogInBar => Get();
+    public static string CatalogFull => Get();
+    public static string CatalogPlaced => Get();
+    public static string CatalogDragHint => Get();
+    public static string CatalogChipHint => Get();
+    public static string RemoveYes => Get();
+    public static string RemoveNo => Get();
+    public static string ResetYes => Get();
+    public static string Remove => Get();
+    public static string CatalogAlreadyThere(string name) => Format(name);
+    public static string ConfirmRemoveNote(string title) => Format(title);
+    public static string ConfirmResetNotes(string titles) => Format(titles);
+    public static string CatalogSaveFailed(string error) => Format(error);
+
+    internal static string SizeName(Veneer.Core.Themes.WidgetSize size) => Get("Size" + size);
+
+    internal static string GroupName(Veneer.Core.Widgets.BarGroup group) => Get("Group" + group);
+
+    /// <summary>A module's name for people; a module without one shows its key.</summary>
+    internal static string WidgetName(string module)
+    {
+        string key = "Widget_" + module.Replace('-', '_');
+        string name = Get(key);
+        return name == key ? module : name;
+    }
+
+    // Read by name through SizeName, GroupName and WidgetName.
+    public static string SizeSmall => Get();
+    public static string SizeMedium => Get();
+    public static string SizeLarge => Get();
+    public static string GroupStart => Get();
+    public static string GroupCenter => Get();
+    public static string GroupEnd => Get();
+    public static string Widget_logo_menu => Get();
+    public static string Widget_active_app => Get();
+    public static string Widget_apps => Get();
+    public static string Widget_tray => Get();
+    public static string Widget_clock => Get();
+    public static string Widget_battery => Get();
+    public static string Widget_network => Get();
+    public static string Widget_volume => Get();
+    public static string Widget_date_time => Get();
+    public static string Widget_focus => Get();
+    public static string Widget_note => Get();
+    public static string Widget_quick_toggles => Get();
+    public static string Widget_photo => Get();
+    public static string Widget_show_desktop => Get();
+
+    public static string CatalogStale => Get();
 }

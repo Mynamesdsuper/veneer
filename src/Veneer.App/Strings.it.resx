@@ -188,4 +188,61 @@
   <data name="UpdatesManual" xml:space="preserve"><value>Non si può installare da sola ({0}): scaricala dalla pagina della versione.</value></data>
   <data name="UpdateReadyMenu" xml:space="preserve"><value>Riavvia e aggiorna a Veneer {0}</value></data>
   <data name="UpdateReadyNoticeText" xml:space="preserve"><value>Scaricata, firma verificata. Scegli «Riavvia e aggiorna» nel menu di Veneer.</value></data>
+  <data name="FocusLabel" xml:space="preserve"><value>Focus {0}/{1}</value></data>
+  <data name="FocusBreakLabel" xml:space="preserve"><value>Pausa</value></data>
+  <data name="FocusPreset" xml:space="preserve"><value>{0} min di concentrazione, {1} min di pausa</value></data>
+  <data name="FocusReset" xml:space="preserve"><value>Ricomincia</value></data>
+  <data name="FocusBreakTitle" xml:space="preserve"><value>È ora di una pausa</value></data>
+  <data name="FocusBreakText" xml:space="preserve"><value>Il turno {0} di {1} è finito.</value></data>
+  <data name="FocusBreakOverTitle" xml:space="preserve"><value>La pausa è finita</value></data>
+  <data name="FocusBreakOverText" xml:space="preserve"><value>Premi play per iniziare il turno successivo.</value></data>
+  <data name="FocusAllDoneTitle" xml:space="preserve"><value>Turni finiti</value></data>
+  <data name="FocusAllDoneText" xml:space="preserve"><value>{0} turni di concentrazione.</value></data>
+  <data name="NoteEmpty" xml:space="preserve"><value>Nota vuota</value></data>
+  <data name="NoteEditorTitle" xml:space="preserve"><value>Nota</value></data>
+  <data name="PhotoChooseFolder" xml:space="preserve"><value>Scegli cartella…</value></data>
+  <data name="PhotoNext" xml:space="preserve"><value>Foto successiva</value></data>
+  <data name="ToggleWifi" xml:space="preserve"><value>Wi-Fi</value></data>
+  <data name="ToggleBluetooth" xml:space="preserve"><value>Bluetooth</value></data>
+  <data name="ToggleAirplane" xml:space="preserve"><value>Modalità aereo</value></data>
+  <data name="EditWidgets" xml:space="preserve"><value>Modifica widget…</value></data>
+  <data name="EditWidgetsNote" xml:space="preserve"><value>Aggiungi, sposta e togli i widget di questa barra.</value></data>
+  <data name="CatalogTitle" xml:space="preserve"><value>Widget</value></data>
+  <data name="CatalogDone" xml:space="preserve"><value>Fatto</value></data>
+  <data name="CatalogReset" xml:space="preserve"><value>Ripristina la barra del tema</value></data>
+  <data name="CatalogNote" xml:space="preserve"><value>Trascina un widget nella barra. Finché questa finestra è aperta puoi trascinare gli elementi della barra per spostarli, trascinarli fuori per toglierli e usare il clic destro per le dimensioni.</value></data>
+  <data name="CatalogInBar" xml:space="preserve"><value>Nella barra (le frecce spostano, Canc toglie)</value></data>
+  <data name="CatalogFull" xml:space="preserve"><value>Non c’è più spazio nella barra. Togli qualcosa o scegli una dimensione più piccola.</value></data>
+  <data name="CatalogPlaced" xml:space="preserve"><value>Già nella barra</value></data>
+  <data name="CatalogDragHint" xml:space="preserve"><value>Trascinalo nella barra, o premi Invio per aggiungerlo in fondo</value></data>
+  <data name="CatalogChipHint" xml:space="preserve"><value>Sinistra e Destra lo spostano, Canc lo toglie, clic destro per le dimensioni</value></data>
+  <data name="RemoveYes" xml:space="preserve"><value>Togli</value></data>
+  <data name="RemoveNo" xml:space="preserve"><value>Tieni</value></data>
+  <data name="ResetYes" xml:space="preserve"><value>Ripristina</value></data>
+  <data name="Remove" xml:space="preserve"><value>Togli</value></data>
+  <data name="SizeSmall" xml:space="preserve"><value>Piccolo</value></data>
+  <data name="SizeMedium" xml:space="preserve"><value>Medio</value></data>
+  <data name="SizeLarge" xml:space="preserve"><value>Grande</value></data>
+  <data name="GroupStart" xml:space="preserve"><value>Sinistra:</value></data>
+  <data name="GroupCenter" xml:space="preserve"><value>Centro:</value></data>
+  <data name="GroupEnd" xml:space="preserve"><value>Destra:</value></data>
+  <data name="CatalogAlreadyThere" xml:space="preserve"><value>{0} è già in questa barra.</value></data>
+  <data name="ConfirmRemoveNote" xml:space="preserve"><value>Togliere la nota “{0}”? Il testo viene cancellato.</value></data>
+  <data name="ConfirmResetNotes" xml:space="preserve"><value>Il ripristino toglie queste note e il loro testo: {0}.</value></data>
+  <data name="CatalogSaveFailed" xml:space="preserve"><value>La modifica non è stata salvata: {0}</value></data>
+  <data name="Widget_logo_menu" xml:space="preserve"><value>Menu Veneer</value></data>
+  <data name="Widget_active_app" xml:space="preserve"><value>App attiva</value></data>
+  <data name="Widget_apps" xml:space="preserve"><value>App</value></data>
+  <data name="Widget_tray" xml:space="preserve"><value>Icone di sistema</value></data>
+  <data name="Widget_clock" xml:space="preserve"><value>Orologio</value></data>
+  <data name="Widget_battery" xml:space="preserve"><value>Batteria</value></data>
+  <data name="Widget_network" xml:space="preserve"><value>Rete</value></data>
+  <data name="Widget_volume" xml:space="preserve"><value>Volume</value></data>
+  <data name="Widget_date_time" xml:space="preserve"><value>Data e ora</value></data>
+  <data name="Widget_focus" xml:space="preserve"><value>Focus</value></data>
+  <data name="Widget_note" xml:space="preserve"><value>Nota</value></data>
+  <data name="Widget_quick_toggles" xml:space="preserve"><value>Interruttori rapidi</value></data>
+  <data name="Widget_photo" xml:space="preserve"><value>Foto</value></data>
+  <data name="Widget_show_desktop" xml:space="preserve"><value>Mostra desktop</value></data>
+  <data name="CatalogStale" xml:space="preserve"><value>Quell’elemento è cambiato nel frattempo. Riprova.</value></data>
 </root>

@@ -22,6 +22,8 @@ public sealed class ProfileStore(string root)
 
     public string OverridesPath(string name) => Path.Combine(Folder(name), "overrides.json");
 
+    public string WidgetsPath(string name) => Path.Combine(Folder(name), Widgets.WidgetState.FileName);
+
     public string PreferencesPath(string name) => Path.Combine(Folder(name), WindowsPreferences.FileName);
 
     /// <summary>The profile names, sorted, <c>default</c> included even before its folder exists.</summary>

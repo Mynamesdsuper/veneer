@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Veneer.Core.Dock;
 using Veneer.Core.Modules;
+using Veneer.Core.Widgets;
 
 namespace Veneer.Core.Themes;
 
@@ -10,7 +11,8 @@ namespace Veneer.Core.Themes;
 internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnostics)
 {
     public static readonly IReadOnlySet<string> KnownModules =
-        new HashSet<string> { "logo-menu", "active-app", "clock", "volume", "network", "battery", "spacer", "apps", "show-desktop", "tray" };
+        new HashSet<string> { "logo-menu", "active-app", "clock", "volume", "network", "battery", "spacer", "apps", "show-desktop", "tray",
+            "date-time", "focus", "note", "quick-toggles", "photo" };
 
     static readonly HashSet<string> ReservedNames =
         ["con", "prn", "aux", "nul", .. Enumerable.Range(1, 9).SelectMany(i => new[] { $"com{i}", $"lpt{i}" })];
@@ -135,14 +137,37 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
         id, edge, monitor, style,
         Int(s, "thickness", p, 8, 200) ?? 28,
         Bool(s, "reserveSpace", p) ?? true,
-        Modules(s, "start", p),
-        Modules(s, "center", p),
-        Modules(s, "end", p),
+        Modules(s, "start", p, edge),
+        Modules(s, "center", p, edge),
+        Modules(s, "end", p, edge),
         Num(s, "margin", p, 0, 200) ?? 0,
         Num(s, "cornerRadius", p, 0, 100) ?? 0,
         StringList(s, "defaultPinned", p),
         Bool(s, "autoHide", p) ?? false,
-        Enum<TrayLayout>(s, "trayLayout", p) ?? TrayLayout.Tiles);
+        Enum<TrayLayout>(s, "trayLayout", p) ?? TrayLayout.Tiles)
+    {
+        Widgets = Widgets(s, p),
+    };
+
+    BarWidgets Widgets(JsonObject s, string p)
+    {
+        if (Obj(s, "widgets", p) is not { } w)
+            return BarWidgets.Default;
+        string wp = ThemeLayers.Join(p, "widgets");
+        var fallback = BarWidgets.Default.Sizes;
+        var sizes = Obj(w, "sizes", wp) is { } so
+            ? new WidgetSizes(
+                Num(so, "small", ThemeLayers.Join(wp, "sizes"), 16, 1000) ?? fallback.Small,
+                Num(so, "medium", ThemeLayers.Join(wp, "sizes"), 16, 1000) ?? fallback.Medium,
+                Num(so, "large", ThemeLayers.Join(wp, "sizes"), 16, 1000) ?? fallback.Large)
+            : fallback;
+        var style = Obj(w, "style", wp) is { } so2 ? ModuleStyleOf(so2, ThemeLayers.Join(wp, "style")) : null;
+        return new BarWidgets(style, sizes, Color(w, "active", wp));
+    }
+
+    ModuleStyle ModuleStyleOf(JsonObject styleObj, string sp) =>
+        new(Color(styleObj, "foreground", sp), Text(styleObj, sp), Num(styleObj, "padding", sp, 0, 200),
+            Color(styleObj, "background", sp), Num(styleObj, "cornerRadius", sp, 0, 100) ?? 0);
 
     DockSurface Dock(JsonObject s, string p, string id, Edge edge, string monitor, SurfaceStyle style)
     {
@@ -173,7 +198,7 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
             Bool(s, "trash", p) ?? false);
     }
 
-    List<ModuleSpec> Modules(JsonObject s, string key, string p)
+    List<ModuleSpec> Modules(JsonObject s, string key, string p, Edge edge)
     {
         var list = new List<ModuleSpec>();
         string lp = ThemeLayers.Join(p, key);
@@ -205,13 +230,14 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
                     string sp = ThemeLayers.Join(mp, "style");
                     var style = styleObj is null
                         ? new ModuleStyle(null, new TextStyle(null, null, null), null)
-                        : new ModuleStyle(Color(styleObj, "foreground", sp), Text(styleObj, sp), Num(styleObj, "padding", sp, 0, 200),
-                            Color(styleObj, "background", sp), Num(styleObj, "cornerRadius", sp, 0, 100) ?? 0);
+                        : ModuleStyleOf(styleObj, sp);
                     ModuleOptions(module, m, mp);
+                    if (!WidgetEntry(module, m, mp, edge, out var size, out string? widgetId))
+                        continue;
                     var stateIcons = ModuleStates.IconStates.TryGetValue(module, out var states)
                         ? AssetMap(Obj(m, "icons", mp), ThemeLayers.Join(mp, "icons"), AssetPaths.ImageExtensions, key => states.Contains(key), $"allowed: {string.Join(", ", states)}")
                         : [];
-                    list.Add(new ModuleSpec(module, mp, icon, stateIcons, style, (JsonObject)m.DeepClone()));
+                    list.Add(new ModuleSpec(module, mp, icon, stateIcons, style, (JsonObject)m.DeepClone(), size, widgetId));
                 }
 
                 return list;
@@ -256,26 +282,67 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
         Color(o, "borderHighlight", p));
 
     /// <summary>Checks the options each module understands. A new module adds its case here and its view in the app.</summary>
+    /// <summary>
+    /// The widget keys of a module entry: <c>size</c> (only on <see cref="WidgetModules.Sizable"/> modules; the spacer's
+    /// own <c>size</c> is a number) and <c>id</c> (required on <see cref="WidgetModules.Stateful"/> ones). False skips
+    /// the entry: a stateful widget without a valid id, or a sized entry on a vertical bar.
+    /// </summary>
+    bool WidgetEntry(string module, JsonObject m, string p, Edge edge, out WidgetSize? size, out string? widgetId)
+    {
+        size = null;
+        widgetId = null;
+        if (m["size"] is not null && module != "spacer")
+        {
+            if (!WidgetModules.Sizable.Contains(module))
+                Warning(ThemeLayers.Join(p, "size"), $"\"{module}\" has no sizes; ignored");
+            else if (Enum<WidgetSize>(m, "size", p) is { } s)
+            {
+                if (edge is Edge.Left or Edge.Right)
+                {
+                    Warning(ThemeLayers.Join(p, "size"), "widgets with a size go only in top and bottom bars; skipped");
+                    return false;
+                }
+
+                size = s;
+            }
+        }
+
+        if (WidgetModules.Stateful.Contains(module))
+        {
+            string? id = m["id"] is JsonValue v && v.TryGetValue(out string? text) ? text : null;
+            if (id is null || !WidgetModules.IsValidId(id))
+            {
+                Warning(ThemeLayers.Join(p, "id"), $"\"{module}\" needs an \"id\" of 6 to 16 lowercase letters and digits, to keep its data; skipped");
+                return false;
+            }
+
+            widgetId = id;
+        }
+
+        return true;
+    }
+
     void ModuleOptions(string module, JsonObject m, string p)
     {
         switch (module)
         {
             case "clock":
-                if (Str(m, "format", p) is { } format)
-                {
-                    try
-                    {
-                        _ = DateTime.Now.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
-                    }
-                    catch (FormatException)
-                    {
-                        Error(ThemeLayers.Join(p, "format"), $"\"{format}\" is not a valid date/time format");
-                    }
-                }
-
+                DateFormat(m, "format", p);
                 break;
             case "spacer":
                 Num(m, "size", p, 0, 1000);
+                break;
+            case "date-time":
+                DateFormat(m, "dateFormat", p);
+                DateFormat(m, "timeFormat", p);
+                break;
+            case "focus":
+                Int(m, "focusMinutes", p, 1, 180);
+                Int(m, "breakMinutes", p, 1, 60);
+                Int(m, "rounds", p, 1, 12);
+                break;
+            case "photo":
+                Int(m, "intervalMinutes", p, 1, 1440);
                 break;
             case "logo-menu":
                 if (Obj(m, "badge", p) is { } badge)
@@ -472,6 +539,20 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
             return full;
         Warning(path, $"folder \"{relative}\" not found in the theme, ignored");
         return null;
+    }
+
+    void DateFormat(JsonObject m, string key, string p)
+    {
+        if (Str(m, key, p) is not { } format)
+            return;
+        try
+        {
+            _ = DateTime.Now.ToString(format, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (FormatException)
+        {
+            Error(ThemeLayers.Join(p, key), $"\"{format}\" is not a valid date/time format");
+        }
     }
 
     void Error(string path, string message) => diagnostics.Add(Diagnostic.Error(path, message));

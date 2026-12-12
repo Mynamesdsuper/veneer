@@ -402,10 +402,13 @@ Not built yet. The theme format already leaves room for these.
       and saves the setup per profile; the theme styles them. (Wanted by the author, 2026-12-03.)
 
 **Bar widgets** (a taskbar the user builds from widgets)
-- [ ] Widget modules for bars, shown as tiles: the user picks which widgets, their order and size, and saves
-      setups per profile. Widgets are built-in Veneer modules; a theme only places and styles them.
-- [ ] Local widgets first: clock with weather line, date, next calendar event with countdown, Pomodoro, todos,
-      screen time, a folder tile (2x2 app grid).
+- [x] Widget modules for bars, shown as tiles: the user picks which widgets, their order and size, and saves
+      setups per profile. Widgets are built-in Veneer modules; a theme only places and styles them. (Block 11: sized
+      entries, the bar's `widgets` object, and the widget catalog to drag widgets in, move, resize and remove.)
+- [x] Local widgets, first set (block 11): date and time, Focus (Pomodoro), note, quick toggles (Wi-Fi, Bluetooth,
+      Airplane mode), photo; battery and clock as tiles.
+- [ ] More local widgets: weather line, next calendar event with countdown, todos, screen time, a folder tile
+      (2x2 app grid).
 - [ ] Online widgets later, each opt-in: AI plan usage, GitHub/Linear activity, revenue, follower counts. Keys and
       sign-ins stored with Windows Credential Manager or DPAPI (never plain JSON), network on a timer, no tight
       polling. No third-party logos shipped: system app icon, neutral glyph, or user-supplied.

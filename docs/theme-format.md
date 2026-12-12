@@ -162,8 +162,10 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 | `defaultPinned` | array of strings | The pinned apps of the bar's `apps` modules. Same entries and user changes as a dock's (see below). |
 | `trayLayout` | `"tiles"`, `"list"` or `"grid"` (`"tiles"`) | How the `tray` module's panel shows background apps. Also a user setting (Settings › Customize), shown only for bars with a `tray` module. |
 | `start`, `center`, `end` | array of modules | Each module is `{ "module": "<name>", ...options }`. |
+| `widgets` | object | How the bar's **sized** entries look (see Widgets below): `style` (a module style, used by sized entries that have no `style` of their own), `sizes` (`small`, `medium`, `large`: widths, numbers 16–1000, default `48`, `160`, `240`), `active` (color of a running Focus timer and of switched-on toggles; default: the Windows accent color). |
 
-Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`, `show-desktop`, `tray`. Unknown
+Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`, `show-desktop`, `tray`, and the
+widgets `date-time`, `focus`, `note`, `quick-toggles`, `photo`. Unknown
 modules are skipped with a warning. A module's `icon` option is a theme path (`.png`, `.ico`, `.jpg`, `.jpeg`).
 
 `logo-menu` shows a badge (a dot on the logo's top-right corner) while Veneer has something to tell, such as a newer
@@ -186,7 +188,27 @@ tile of that color (`style.cornerRadius`, number 0–100, rounds it); the tile s
 | `spacer` | `size`: number 0–1000 (`8`), empty space along the bar. |
 | `show-desktop` | A click minimizes the app windows to show the desktop; a second click brings the same windows back, unless one of them was opened again in between. `icon`: an image, otherwise a monitor glyph in the text color. |
 | `tray` | Background apps: the icons other apps put in the Windows notification area. A click opens a panel in the theme's `menu` style (Windows 11 menu colors without one), laid out by the bar's `trayLayout`: `tiles` (the program's icon, with the app's live icon in the corner when the app changed it, and the name and the app's text of the tile under the mouse), `list` (icon, name and the app's text) or `grid` (the apps' own icons, name as a tooltip). `columns`: integer 1–12 (tiles `4`, grid `6`). `iconSize`: integer 12–64 (tiles `32`, list `20`, grid `16`). `icon`: an image for the button, otherwise a chevron in the text color pointing away from the bar's edge. Left click, double click and right click go to the app as on the Windows taskbar; arrow keys, Enter and Shift+F10 work too. Icons the app hides are left out. Themes recolor or replace the program icons with `iconOverrides` and `iconFolder`, as for the dock. |
+| `date-time` | `dateFormat` (`"d MMM"`), `timeFormat` (`"HH:mm"`): .NET date/time formats. The tile shows the weekday in the `active` color, the date, and the time large; one line otherwise. A click opens Windows' notifications and calendar. |
+| `focus` | A Pomodoro-style timer. `focusMinutes` integer 1–180 (`25`), `breakMinutes` 1–60 (`5`), `rounds` 1–12 (`4`). Play and pause, skip; a break starts by itself after a focus round and the next round waits for Play; a Windows notification marks each end. The right-click menu has 25/5, 50/10 and Start over. The timer survives a restart: a running round ends at its stored end time. **Needs an `id`.** |
+| `note` | A short note: the first line is the title. A click opens a small editor next to the bar; typing saves (at most 65,536 characters). **Needs an `id`.** |
+| `quick-toggles` | Wi-Fi, Bluetooth and Airplane mode buttons. Wi-Fi and Bluetooth switch the radio (a missing radio is hidden); Airplane mode opens its Windows Settings page, which does the switching. Right click opens the Wi-Fi or Bluetooth Settings page. |
+| `photo` | Pictures from a folder the user picks (`.jpg`, `.jpeg`, `.png`, `.bmp`; the first 500 by name), a new one every `intervalMinutes` (integer 1–1440, `10`) while the bar is visible, never the same twice in a row. A click opens the picture; the menu has Choose folder… and Next picture. **Needs an `id`.** |
 | `apps` | Pinned apps (the bar's `defaultPinned`) and running apps, like a taskbar. `iconSize`: integer 12–64 (`24`). `itemPadding`: number 0–50 (`6`), space on both sides of each icon. `runningIndicator`: `shape`, `color`, `size` as on a dock (default: a 3 px dot in the text color), on the screen-edge side. `separateRunning` (`false`). A click shows the app's last used window or starts it; a right click opens Pin to Bar / Unpin from Bar / Close. Not reorderable by dragging yet. |
+
+**Widgets.** Any entry of `date-time`, `focus`, `note`, `quick-toggles`, `photo`, `battery` or `clock` may have
+`"size": "small" | "medium" | "large"`. A sized entry is as wide as the bar's `widgets.sizes` says, takes the bar's
+`widgets.style` when it has no `style` of its own, and shows its **tile** form when two text lines fit in the bar's
+thickness minus `highlightInset` (on thinner bars: one line). Entries without `size`, which is every module of older
+themes, look as before. `size` on another module is ignored with a warning (`spacer` keeps its numeric `size`).
+Sized entries go only in top and bottom bars; on left and right bars they are skipped with a warning.
+
+`focus`, `note` and `photo` keep data (the timer, the text, the folder) in `widgets.json` next to the profile's
+overrides, under the entry's `"id"`: 6–16 lowercase letters and digits. Two entries with the same id share their data. An
+entry without a valid id is skipped with a warning. The widget catalog (right click on a bar › Edit widgets…, or Settings › Customize) writes
+ids by itself; a theme that ships one of these widgets writes its own.
+
+The user arranges a bar's modules in the widget catalog: drag widgets in, drag modules to move them or out of the bar
+to remove them, pick sizes, or reset to the theme's bar. The changed lists go to the user's overrides (see below).
 
 Status modules show a glyph from the Windows icon font in the text color. A theme can replace it with its own
 image per state: `"icons": { "muted": "assets/volume-muted.png", "high": "assets/volume-high.png" }`. Unknown
@@ -290,6 +312,9 @@ Merge rules:
 - `surfaces` merge by `id`. A user override for a surface the theme no longer has is kept in the file, is
   not applied, and is reported as orphaned.
 - Every other array (module lists, `defaultPinned`) is replaced as a whole.
+- In a module list that comes from the overrides (the widget catalog copies the theme's entries there), a `$token`
+  the theme no longer has leaves out only that value, with a warning; the rest of the theme loads. Elsewhere an
+  unknown token is an error, as before.
 - `null` removes the value, so the default applies.
 
 Switching or updating a theme never changes the overrides file.

@@ -6,6 +6,50 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-12: Bar widgets (11)
+
+Design: `docs/superpowers/specs/2026-12-12-bar-widgets-design.md`. Plan: `docs/superpowers/plans/2026-12-12-bar-widgets.md`.
+
+- **Radios work from an unpackaged Veneer.** `Windows.Devices.Radios`: `Radio.RequestAccessAsync()` answered
+  `Allowed` on build 26300; Bluetooth off and on through `SetStateAsync` both `Allowed`, and the state read back
+  matched. Wi-Fi was only read, not switched: the author's PC reaches the network over Wi-Fi and the author was
+  connected remotely. Bluetooth was put back off, as it was before the check. A click on a toggle is the user's own
+  choice: no snapshot, no restore (author, 2026-12-12).
+- **Approach A: widgets are bar modules** (author). A widget is a module entry with an optional `size` and, for the
+  ones that keep data, an `id`; its data lives in the profile's `widgets.json`. No second layout system.
+- **Theme values reuse what each theme already has.** Strip's `widgets.style` is its clock's tile style (`padding`
+  12, `background` `$tile`, `cornerRadius` 8); Aqua's is its clock's `padding` 8 and no background, like the rest of
+  its menu bar. Neither sets `sizes` (the defaults 48/160/240 from the design apply) nor `active` (the Windows accent:
+  readable in both variants, where Strip's `$running` would put a white glyph on white in the dark variant). No widget
+  is added to their default layouts: users add them.
+- **Tile or one line is computed**, not a fixed thickness: tile when two text lines plus 4 px fit in the bar's
+  thickness minus `highlightInset` at the widget's font size. Strip (44 px, inset 5) and Aqua (28 px) show one line;
+  a thicker bar shows tiles.
+- **"Does it fit" follows the bar's layout**, not its total width: start grows from the left, end from the right,
+  center stays centered, and none may reach another. A sandbox bar with five medium widgets ran over the centered
+  apps under a total-width check (seen in a WPF rendering); the group-aware rule refuses that drop with a message.
+  Moving across groups and resizing are checked the same way.
+- **Only the module lists changed → the bar keeps its window.** The catalog writes the lists to the overrides; the
+  reload sees that nothing else changed and swaps the bar's content in place: no screen strip released, no maximized
+  window moved (sandbox: four edits, four in-place updates, no work-area change in between).
+- **Lenient tokens only in user module lists.** The catalog copies the theme's entries (with their `$tokens`) into the
+  overrides; if a theme update drops one of those tokens, only that value is left out, with a warning. Everywhere
+  else an unknown token stays an error.
+- **First catalog open costs about 360 ms of UI time**, measured with the stall watch; a first Settings open costs
+  265 ms, and after it the catalog adds nothing above 240 ms. It is WPF loading its control styles for the first
+  Veneer window, not disk or registry work. The catalog itself builds in 63 ms; a bar content swap takes 1 ms.
+- **Widget data is never written over a file that could not be read.** `widgets.json` is read in the background; until
+  it is, widgets show empty and keep nothing, and a locked file (antivirus or sync at login) is tried again every 5 s
+  for a minute. The bars redraw their widgets once it is read. (Final review.)
+- **One overrides edit at a time.** Settings and the catalog save from background tasks; a process-wide lock keeps a
+  read-modify-write from losing another's key (24 parallel writes lost keys before, none after), and the catalog's
+  saves run in the order the edits were made. (Final review.)
+- **A bar module is found in the list by module and id**, not only by its position: the bar skips entries it cannot
+  build and keeps old positions until it is rebuilt. No single match → the edit is refused with a message. (Final
+  review.)
+- **Photo widget**: listing (first 500 by name) and decoding (at tile width) run off the UI thread; a 0-byte file
+  is skipped. Sandbox with 600 pictures and a broken file: 500 listed, slowest UI answer 72 ms.
+
 ## 2026-12-10: Fixes after 10b (10c)
 
 Found with the author on build 26300, from the log and live checks while the problem was on screen.

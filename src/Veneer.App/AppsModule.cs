@@ -128,6 +128,7 @@ sealed class AppsModule : StackPanel
             menu.Items.Add(Modules.Item(item.Running!.Windows.Count > 1 ? Strings.DockCloseAll : Strings.DockClose, () => apps.CloseWindows(item)));
         }
 
+        Modules.AddEditWidgets(menu, ctx);
         Modules.Open(menu, button, ctx.Edge);
     }
 

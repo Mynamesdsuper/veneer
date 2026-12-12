@@ -52,6 +52,7 @@
         { "module": "apps", "iconSize": 24, "itemPadding": 8, "runningIndicator": { "shape": "line", "color": "$running", "size": 3 } }
       ],
       "trayLayout": "grid",
+      "widgets": { "style": { "padding": 12, "background": "$tile", "cornerRadius": 8 } },
       "end": [
         { "module": "tray", "style": { "padding": 7 } },
         { "module": "network", "style": { "padding": 7 } },

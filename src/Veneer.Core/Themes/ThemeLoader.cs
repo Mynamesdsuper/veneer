@@ -7,7 +7,7 @@ namespace Veneer.Core.Themes;
 /// Loads a theme folder: parse → schema check → theme → variant → user overrides → tokens → validate.
 /// Never throws for bad input: every problem becomes a <see cref="Diagnostic"/>.
 /// </summary>
-public static class ThemeLoader
+public static partial class ThemeLoader
 {
     public const int SupportedSchemaVersion = 1;
     public const long MaxJsonBytes = 1024 * 1024;
@@ -95,18 +95,19 @@ public static class ThemeLoader
                     diagnostics.Add(Diagnostic.Error($"variants.{variant}", "must be an object"));
             }
 
+            var unresolved = (JsonObject)root.DeepClone();
             if (overridesJson is not null && Parse(overridesJson, "overrides", Severity.Warning, diagnostics) is { } user)
             {
                 user.Remove("variants");
                 ThemeLayers.Merge(root, user, "", ThemeLayer.User, origins, orphans, diagnostics);
             }
 
-            ThemeLayers.ResolveTokens(root, diagnostics);
+            ThemeLayers.ResolveTokens(root, diagnostics, path => UserModuleList(path, origins));
             if (HasErrors())
                 return Fail();
 
             var theme = new ThemeBinder(Path.GetFullPath(themeDirectory), diagnostics).Bind(root, origins);
-            return new ThemeLoadResult(HasErrors() ? null : theme, diagnostics, orphans);
+            return new ThemeLoadResult(HasErrors() ? null : theme, diagnostics, orphans) { Unresolved = unresolved };
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -119,6 +120,16 @@ public static class ThemeLoader
 
         ThemeLoadResult Fail() => new(null, diagnostics, orphans);
     }
+
+    /// <summary>True inside a bar module list (<c>start</c>, <c>center</c>, <c>end</c>) that the user's overrides set.</summary>
+    static bool UserModuleList(string path, Dictionary<string, ThemeLayer> origins)
+    {
+        var m = ModuleListPath().Match(path);
+        return m.Success && origins.TryGetValue(m.Groups[1].Value, out var layer) && layer == ThemeLayer.User;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(surfaces\[id=[^\]]+\]\.(?:start|center|end))\[")]
+    private static partial System.Text.RegularExpressions.Regex ModuleListPath();
 
     static JsonObject? Parse(string json, string label, Severity severity, List<Diagnostic> diagnostics)
     {
