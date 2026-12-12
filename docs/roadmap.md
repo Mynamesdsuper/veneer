@@ -395,7 +395,7 @@ Not built yet. The theme format already leaves room for these.
       Done (2026-12-09): spike 10a, then the `tray` module with tiles, list and grid
       ([details](decisions.md#2026-12-09-background-apps-panel-10b)). Checked by the author by hand. Fixed in 10c
       (2026-12-10): the panel "closing by itself" (a click on the button reopened it), the Snipping Tool counted as a
-      full-screen app, the bar left solid after being hidden ([details](decisions.md#2026-12-10-fixes-after-10b-10c)).
+      full-screen app, "show desktop" hiding the bars, a Windows title bar painted over the bar ([details](decisions.md#2026-12-10-fixes-after-10b-10c)).
 
 **Desktop**
 - [ ] Desktop widgets: calendar, weather, battery, photos. The user places, sizes and removes them on the desktop

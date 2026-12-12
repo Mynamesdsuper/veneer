@@ -664,10 +664,12 @@ sealed class App : Application
     {
         if (isFullScreen == fullScreen)
             return; // every registered surface reports it: act once
-        if (isFullScreen && FullScreen.IsOverlay(WindowTools.ExePathOf(ForegroundWatcher.Current)))
+        nint front = ForegroundWatcher.Current;
+        if (isFullScreen && FullScreen.Ignored(WindowTools.ExePathOf(front), WindowTools.ClassOf(front), Environment.ProcessPath))
         {
-            Log.Write("full-screen app: ignored (screen capture overlay)");
-            return; // the bars and dock would hide for the two seconds a screenshot takes
+            // a screenshot overlay, "show desktop", a click on our own surfaces: the bars and dock would hide for nothing
+            Log.Write($"full-screen app: ignored (in front: {WindowTools.ClassOf(front)})");
+            return;
         }
         fullScreen = isFullScreen;
         // the class only: a title can hold personal text, and the log goes into the diagnostics report

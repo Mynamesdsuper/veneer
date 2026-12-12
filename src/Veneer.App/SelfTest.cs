@@ -118,6 +118,11 @@ static class SelfTest
                     foreach (var bar in app.Bars)
                         bar.SetRevealed(on == "on");
                     break;
+                case ["full-screen", var on]:
+                    // as Windows' signal does: bars and dock hide, then show again
+                    foreach (var bar in app.Bars)
+                        bar.SetFullScreen(on == "on");
+                    break;
                 case ["surfaces"]:
                     // Where every surface is right now: auto-hide slides show up as bounds between shown and tucked away.
                     foreach (var bar in app.Bars)
