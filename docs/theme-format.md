@@ -162,7 +162,7 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 | `defaultPinned` | array of strings | The pinned apps of the bar's `apps` modules. Same entries and user changes as a dock's (see below). |
 | `trayLayout` | `"tiles"`, `"list"` or `"grid"` (`"tiles"`) | How the `tray` module's panel shows background apps. Also a user setting (Settings › Customize), shown only for bars with a `tray` module. |
 | `start`, `center`, `end` | array of modules | Each module is `{ "module": "<name>", ...options }`. |
-| `widgets` | object | How the bar's **sized** entries look (see Widgets below): `style` (a module style, used by sized entries that have no `style` of their own), `sizes` (`small`, `medium`, `large`: widths, numbers 16–1000, default `48`, `160`, `240`), `active` (color of a running Focus timer and of switched-on toggles; default: the Windows accent color). |
+| `widgets` | object | How the bar's **sized** entries look (see Widgets below): `style` (a module style, used by sized entries that have no `style` of their own), `sizes` (`small`, `medium`, `large`: widths, numbers 16–1000, default `48`, `160`, `240`), `active` (color of a running Focus timer and of switched-on toggles; default: the Windows accent color), `label` (color of a tile's small caption line: the weekday, "Focus 1/4"; default: the `active` color), `figureSize` (font size of a tile's large figure: the time, a percent; number 6–200; default: computed from the bar's thickness). |
 
 Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`, `show-desktop`, `tray`, and the
 widgets `date-time`, `focus`, `note`, `quick-toggles`, `photo`. Unknown
@@ -174,8 +174,9 @@ release; the message is then the first item of the logo menu. `"badge": { "color
 
 Every module accepts a `style` with `foreground`, `font`, `fontSize`, `fontWeight` and `padding` (space on
 both sides of the module). Missing values come from the bar's `style`. A `style.background` puts the module on a
-tile of that color (`style.cornerRadius`, number 0–100, rounds it); the tile spans the bar minus
-`highlightInset`, and a clickable module's hover background fills it.
+tile of that color (`style.cornerRadius`, number 0–100, rounds it), and a `style.border` color outlines the tile with a
+1 px line (a border alone makes a tile too); the tile spans the bar minus `highlightInset`, and a clickable module's
+hover background fills it.
 
 | Module | Options |
 |--------|---------|
@@ -188,10 +189,10 @@ tile of that color (`style.cornerRadius`, number 0–100, rounds it); the tile s
 | `spacer` | `size`: number 0–1000 (`8`), empty space along the bar. |
 | `show-desktop` | A click minimizes the app windows to show the desktop; a second click brings the same windows back, unless one of them was opened again in between. `icon`: an image, otherwise a monitor glyph in the text color. |
 | `tray` | Background apps: the icons other apps put in the Windows notification area. A click opens a panel in the theme's `menu` style (Windows 11 menu colors without one), laid out by the bar's `trayLayout`: `tiles` (the program's icon, with the app's live icon in the corner when the app changed it, and the name and the app's text of the tile under the mouse), `list` (icon, name and the app's text) or `grid` (the apps' own icons, name as a tooltip). `columns`: integer 1–12 (tiles `4`, grid `6`). `iconSize`: integer 12–64 (tiles `32`, list `20`, grid `16`). `icon`: an image for the button, otherwise a chevron in the text color pointing away from the bar's edge. Left click, double click and right click go to the app as on the Windows taskbar; arrow keys, Enter and Shift+F10 work too. Icons the app hides are left out. Themes recolor or replace the program icons with `iconOverrides` and `iconFolder`, as for the dock. |
-| `date-time` | `dateFormat` (`"d MMM"`), `timeFormat` (`"HH:mm"`): .NET date/time formats. The tile shows the weekday in the `active` color, the date, and the time large; one line otherwise. A click opens Windows' notifications and calendar. |
+| `date-time` | `dateFormat` (`"d MMM"`), `timeFormat` (`"HH:mm"`): .NET date/time formats. The tile shows the weekday (in `widgets.label`) over the date, a thin divider, and the time; a small tile shows the short weekday over the day number; one line otherwise. A click opens Windows' notifications and calendar. |
 | `focus` | A Pomodoro-style timer. `focusMinutes` integer 1–180 (`25`), `breakMinutes` 1–60 (`5`), `rounds` 1–12 (`4`). Play and pause, skip; a break starts by itself after a focus round and the next round waits for Play; a Windows notification marks each end. The right-click menu has 25/5, 50/10 and Start over. The timer survives a restart: a running round ends at its stored end time. **Needs an `id`.** |
 | `note` | A short note: the first line is the title. A click opens a small editor next to the bar; typing saves (at most 65,536 characters). **Needs an `id`.** |
-| `quick-toggles` | Wi-Fi, Bluetooth and Airplane mode buttons. Wi-Fi and Bluetooth switch the radio (a missing radio is hidden); Airplane mode opens its Windows Settings page, which does the switching. Right click opens the Wi-Fi or Bluetooth Settings page. |
+| `quick-toggles` | Wi-Fi, Bluetooth and Airplane mode buttons. Wi-Fi and Bluetooth switch the radio (a missing radio is hidden); Airplane mode opens its Windows Settings page, which does the switching. Right click opens the Wi-Fi or Bluetooth Settings page. A small tile has room for one button: Wi-Fi, or Bluetooth without Wi-Fi. |
 | `photo` | Pictures from a folder the user picks (`.jpg`, `.jpeg`, `.png`, `.bmp`; the first 500 by name), a new one every `intervalMinutes` (integer 1–1440, `10`) while the bar is visible, never the same twice in a row. A click opens the picture; the menu has Choose folder… and Next picture. **Needs an `id`.** |
 | `apps` | Pinned apps (the bar's `defaultPinned`) and running apps, like a taskbar. `iconSize`: integer 12–64 (`24`). `itemPadding`: number 0–50 (`6`), space on both sides of each icon. `runningIndicator`: `shape`, `color`, `size` as on a dock (default: a 3 px dot in the text color), on the screen-edge side. `separateRunning` (`false`). A click shows the app's last used window or starts it; a right click opens Pin to Bar / Unpin from Bar / Close. Not reorderable by dragging yet. |
 
@@ -207,8 +208,10 @@ overrides, under the entry's `"id"`: 6–16 lowercase letters and digits. Two en
 entry without a valid id is skipped with a warning. The widget catalog (right click on a bar › Edit widgets…, or Settings › Customize) writes
 ids by itself; a theme that ships one of these widgets writes its own.
 
-The user arranges a bar's modules in the widget catalog: drag widgets in, drag modules to move them or out of the bar
-to remove them, pick sizes, or reset to the theme's bar. The changed lists go to the user's overrides (see below).
+The user arranges a bar's modules in the widget catalog, a panel that comes out of the bar in the bar's own look (its
+`background`, `border`, `borderHighlight`, `blur` and `cornerRadius`; an edge bar without rounding takes the `menu`
+corners, and the panel touches it): drag widgets in, drag modules to move them or out of the bar to remove them, pick
+sizes, or reset to the theme's bar. The changed lists go to the user's overrides (see below).
 
 Status modules show a glyph from the Windows icon font in the text color. A theme can replace it with its own
 image per state: `"icons": { "muted": "assets/volume-muted.png", "high": "assets/volume-high.png" }`. Unknown

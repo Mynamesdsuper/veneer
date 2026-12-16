@@ -10,7 +10,8 @@ namespace Veneer.App;
 /// <summary>
 /// Wi-Fi, Bluetooth and airplane mode buttons. Wi-Fi and Bluetooth switch the radio (a user's choice: no snapshot,
 /// no restore); a radio the PC lacks is hidden. Airplane mode has no public API: its button opens the Windows page.
-/// Right click on a button opens its Windows settings page.
+/// Right click on a button opens its Windows settings page. A small tile has room for one button: Wi-Fi, else
+/// Bluetooth, else Airplane mode.
 /// </summary>
 sealed class QuickTogglesWidget : WidgetHost
 {
@@ -41,9 +42,18 @@ sealed class QuickTogglesWidget : WidgetHost
                 radios.Changed -= OnRadiosChanged;
         };
         Build();
+        if (Single && radios is not null)
+            airplane.Visibility = Visibility.Collapsed; // until the radios answer
     }
 
-    protected override FrameworkElement BuildTile() => Row(Math.Min(TileHeight * 0.7, FontSize * 2.6));
+    protected override FrameworkElement BuildTile()
+    {
+        double circle = Math.Min(TileHeight * 0.7, FontSize * 2.6);
+        // One button fills a small tile's width inside its padding and border.
+        if (Single && WidgetLook.TileWidth(Spec, Ctx) is { } width)
+            circle = Math.Max(12, Math.Min(circle, width - 2 * (Spec.Style.Padding ?? 0) - 2));
+        return Row(circle);
+    }
 
     protected override FrameworkElement BuildCompact() => Row(0);
 
@@ -51,6 +61,8 @@ sealed class QuickTogglesWidget : WidgetHost
     protected override void OnClick()
     {
     }
+
+    bool Single => IsTile && Spec.Size == WidgetSize.Small;
 
     StackPanel Row(double circle)
     {
@@ -61,7 +73,7 @@ sealed class QuickTogglesWidget : WidgetHost
             {
                 button.Width = button.Height = circle;
                 button.CornerRadius = new CornerRadius(circle / 2);
-                button.Margin = new Thickness(3, 0, 3, 0);
+                button.Margin = Single ? new Thickness(0) : new Thickness(3, 0, 3, 0);
             }
             else
             {
@@ -117,7 +129,9 @@ sealed class QuickTogglesWidget : WidgetHost
             _ = Dispatcher.BeginInvoke(() =>
             {
                 Show(wifi, w);
-                Show(bluetooth, b);
+                Show(bluetooth, Single && w is not null ? null : b);
+                if (Single)
+                    airplane.Visibility = w is null && b is null ? Visibility.Visible : Visibility.Collapsed;
             });
         });
     }
@@ -140,7 +154,8 @@ sealed class QuickTogglesWidget : WidgetHost
         }
         else
         {
-            button.Background = Brushes.Transparent;
+            // A tile's round button keeps a faint disc (the bar's hover color) so it reads as a button when off.
+            button.Background = IsTile ? ThemeVisuals.Brush(Ctx.Bar?.Style.Hover) ?? Brushes.Transparent : Brushes.Transparent;
             icon.ClearValue(TextBlock.ForegroundProperty);
             icon.Opacity = on == false ? 0.6 : 1;
         }

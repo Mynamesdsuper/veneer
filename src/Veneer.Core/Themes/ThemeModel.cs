@@ -110,9 +110,14 @@ public sealed record PopupStyle(
 
 /// <summary>
 /// A module's own look. Null values inherit from the surface. <see cref="Background"/> puts the module on a tile of
-/// that color, with <see cref="CornerRadius"/> corners.
+/// that color, with <see cref="CornerRadius"/> corners; <see cref="Border"/> outlines that tile with a 1 px line (a
+/// border alone makes a tile too).
 /// </summary>
-public sealed record ModuleStyle(ThemeColor? Foreground, TextStyle Text, double? Padding, ThemeColor? Background = null, double CornerRadius = 0);
+public sealed record ModuleStyle(ThemeColor? Foreground, TextStyle Text, double? Padding, ThemeColor? Background = null, double CornerRadius = 0, ThemeColor? Border = null)
+{
+    /// <summary>The module sits on a tile of its own.</summary>
+    public bool Tiled => Background is not null || Border is not null;
+}
 
 public abstract record Surface(string Id, Edge Edge, string Monitor, SurfaceStyle Style);
 
@@ -220,9 +225,11 @@ public sealed record WidgetSizes(double Small, double Medium, double Large)
 
 /// <summary>
 /// A bar's <c>widgets</c> object: the style of sized entries that have none of their own, the tile widths, and the
-/// color of an "on" state (a running Focus timer). <see cref="Default"/> is the fallback for themes without one.
+/// color of an "on" state (a running Focus timer), the color of a tile's small caption line (<see cref="Label"/>: the
+/// weekday, "Focus 1/4"; default: the "on" color) and the font size of a tile's large figure (<see cref="FigureSize"/>:
+/// the time, a percent; default: computed from the bar). <see cref="Default"/> is the fallback for themes without one.
 /// </summary>
-public sealed record BarWidgets(ModuleStyle? Style, WidgetSizes Sizes, ThemeColor? Active)
+public sealed record BarWidgets(ModuleStyle? Style, WidgetSizes Sizes, ThemeColor? Active, ThemeColor? Label = null, double? FigureSize = null)
 {
     public static readonly BarWidgets Default = new(null, new WidgetSizes(48, 160, 240), null);
 }

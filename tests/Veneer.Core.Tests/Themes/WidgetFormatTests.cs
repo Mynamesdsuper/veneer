@@ -39,6 +39,27 @@ public class WidgetFormatTests
     }
 
     [Fact]
+    public void Tile_border_label_and_figure_size_bind()
+    {
+        var r = Load(Replace("\"thickness\": 24,",
+            "\"thickness\": 24, \"widgets\": { \"style\": { \"border\": \"#1CFFFFFF\", \"cornerRadius\": 14 }, \"label\": \"#FFFF453A\", \"figureSize\": 16 },"));
+        Assert.Empty(r.Diagnostics);
+        var w = Menubar(r).Widgets;
+        Assert.NotNull(w.Style!.Border);
+        Assert.Null(w.Style.Background);
+        Assert.True(w.Style.Tiled); // a border alone puts the module on a tile
+        Assert.NotNull(w.Label);
+        Assert.Equal(16, w.FigureSize);
+    }
+
+    [Fact]
+    public void Figure_size_out_of_range_is_an_error()
+    {
+        var r = Load(Replace("\"thickness\": 24,", "\"thickness\": 24, \"widgets\": { \"figureSize\": 2 },"));
+        Assert.Contains(r.Errors, e => e.Path == "surfaces[id=menubar].widgets.figureSize");
+    }
+
+    [Fact]
     public void Missing_widgets_object_uses_fallback()
     {
         var w = Menubar(Load(TempTheme.Sample)).Widgets;

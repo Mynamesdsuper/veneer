@@ -162,12 +162,12 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
                 Num(so, "large", ThemeLayers.Join(wp, "sizes"), 16, 1000) ?? fallback.Large)
             : fallback;
         var style = Obj(w, "style", wp) is { } so2 ? ModuleStyleOf(so2, ThemeLayers.Join(wp, "style")) : null;
-        return new BarWidgets(style, sizes, Color(w, "active", wp));
+        return new BarWidgets(style, sizes, Color(w, "active", wp), Color(w, "label", wp), Num(w, "figureSize", wp, 6, 200));
     }
 
     ModuleStyle ModuleStyleOf(JsonObject styleObj, string sp) =>
         new(Color(styleObj, "foreground", sp), Text(styleObj, sp), Num(styleObj, "padding", sp, 0, 200),
-            Color(styleObj, "background", sp), Num(styleObj, "cornerRadius", sp, 0, 100) ?? 0);
+            Color(styleObj, "background", sp), Num(styleObj, "cornerRadius", sp, 0, 100) ?? 0, Color(styleObj, "border", sp));
 
     DockSurface Dock(JsonObject s, string p, string id, Edge edge, string monitor, SurfaceStyle style)
     {

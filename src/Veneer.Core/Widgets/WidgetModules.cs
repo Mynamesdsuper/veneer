@@ -21,6 +21,25 @@ public static partial class WidgetModules
     public static IReadOnlyList<string> Catalog { get; } =
         [.. New.Order(), .. Veneer.Core.Themes.ThemeBinder.KnownModules.Except(New).Where(m => m != "spacer").Order()];
 
+    /// <summary>
+    /// The catalog's sections, in order: each catalog module in exactly one. A module the list does not name (a new
+    /// one) lands in "bar".
+    /// </summary>
+    public static IReadOnlyList<(string Group, IReadOnlyList<string> Modules)> Groups { get; } = GroupCatalog();
+
+    static IReadOnlyList<(string, IReadOnlyList<string>)> GroupCatalog()
+    {
+        var named = new (string Group, string[] Modules)[]
+        {
+            ("time", ["date-time", "clock", "focus"]),
+            ("notes", ["note", "photo"]),
+            ("system", ["quick-toggles", "battery", "network", "volume", "tray", "show-desktop"]),
+            ("bar", ["logo-menu", "active-app", "apps"]),
+        };
+        var rest = Catalog.Except(named.SelectMany(g => g.Modules)).ToArray();
+        return [.. named.Select(g => (g.Group, (IReadOnlyList<string>)[.. g.Modules.Where(Catalog.Contains), .. g.Group == "bar" ? rest : []]))];
+    }
+
     [GeneratedRegex("^[a-z0-9]{6,16}$")]
     private static partial Regex IdPattern();
 

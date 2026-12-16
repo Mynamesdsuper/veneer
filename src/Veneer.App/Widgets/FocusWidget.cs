@@ -21,8 +21,8 @@ sealed class FocusWidget : WidgetHost
     const string Next = "";
 
     readonly DispatcherTimer ticker = new() { Interval = TimeSpan.FromSeconds(1) };
-    readonly TextBlock label = new() { FontWeight = FontWeights.SemiBold };
-    readonly TextBlock left = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    readonly TextBlock label = new();
+    readonly TextBlock left = new() { FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center };
     readonly TextBlock playGlyph;
     readonly Border playButton = new() { VerticalAlignment = VerticalAlignment.Center };
     FocusSettings settings;
@@ -42,7 +42,7 @@ sealed class FocusWidget : WidgetHost
 
     protected override FrameworkElement BuildTile()
     {
-        label.FontSize = FontSize * 0.85;
+        UseLabel(label);
         left.FontSize = Big;
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { label, left } };
 
@@ -159,7 +159,8 @@ sealed class FocusWidget : WidgetHost
             {
                 UseActive(this, BorderBrushProperty);
                 BorderThickness = new Thickness(1.5);
-                CornerRadius = new CornerRadius(Spec.Style.CornerRadius);
+                // Inside the tile's own 1 px border, when it has one.
+                CornerRadius = new CornerRadius(Math.Max(0, Spec.Style.CornerRadius - (Spec.Style.Border is null ? 0 : 1)));
             }
             else
             {

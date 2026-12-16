@@ -334,9 +334,8 @@ sealed class ClockModule : ClickableModule
         if (WidgetLook.LayoutOf(spec, ctx) == Veneer.Core.Widgets.WidgetLayout.Tile)
         {
             // The tile: the time large and centered, like the battery's percent.
-            double size = WidgetLook.FontSize(spec, ctx);
-            text.FontSize = Math.Max(size, Math.Min(size * 1.8, (ctx.Bar!.Thickness - 2 * ctx.Bar.Style.HighlightInset) * 0.5));
-            text.FontWeight = FontWeights.SemiBold;
+            text.FontSize = WidgetLook.Figure(spec, ctx);
+            text.FontWeight = FontWeights.Bold;
             text.HorizontalAlignment = HorizontalAlignment.Center;
         }
 
@@ -662,9 +661,8 @@ sealed class BatteryModule : ClickableModule
         if (tile)
         {
             // The tile: a large percent next to the battery glyph, centered.
-            double size = WidgetLook.FontSize(spec, ctx);
-            percent.FontSize = Math.Max(size, Math.Min(size * 1.8, (ctx.Bar!.Thickness - 2 * ctx.Bar.Style.HighlightInset) * 0.5));
-            percent.FontWeight = FontWeights.SemiBold;
+            percent.FontSize = WidgetLook.Figure(spec, ctx);
+            percent.FontWeight = FontWeights.Bold;
             percent.Margin = new Thickness(6, 0, 0, 0);
             panel.HorizontalAlignment = HorizontalAlignment.Center;
         }

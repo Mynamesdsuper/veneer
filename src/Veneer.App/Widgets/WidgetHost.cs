@@ -30,6 +30,18 @@ static class WidgetLook
     public static double FontSize(ModuleSpec spec, ModuleContext ctx) =>
         spec.Style.Text.FontSize ?? ctx.Bar?.Style.Text.FontSize ?? 12;
 
+    /// <summary>
+    /// A tile's large figure (time, percent): the bar's <c>widgets.figureSize</c>, else bigger than the text and never
+    /// taller than half the tile.
+    /// </summary>
+    public static double Figure(ModuleSpec spec, ModuleContext ctx)
+    {
+        double size = FontSize(spec, ctx);
+        return ctx.Bar is not { } bar
+            ? size
+            : bar.Widgets.FigureSize ?? Math.Max(size, Math.Min(size * 1.8, (bar.Thickness - 2 * bar.Style.HighlightInset) * 0.5));
+    }
+
     // Segoe UI's line spacing is about 1.33 em.
     static double LineHeight(double fontSize) => fontSize * 1.33;
 
@@ -78,18 +90,15 @@ abstract class WidgetHost : ClickableModule
     /// <summary>The tile's inner height.</summary>
     protected double TileHeight => Ctx.Bar is { } bar ? bar.Thickness - 2 * bar.Style.HighlightInset : 0;
 
-    /// <summary>The large figure (time, percent): bigger than the text, never taller than half the tile.</summary>
-    protected double Big => Math.Max(FontSize, Math.Min(FontSize * 1.8, TileHeight * 0.5));
+    /// <summary>The large figure (time, percent), see <see cref="WidgetLook.Figure"/>.</summary>
+    protected double Big => WidgetLook.Figure(Spec, Ctx);
 
+    // The space around a tile's content is the entry's style padding (inside the highlight), set by the bar.
     protected void Build()
     {
         Child = IsTile ? BuildTile() : BuildCompact();
         if (Child is FrameworkElement content)
-        {
             content.VerticalAlignment = VerticalAlignment.Center;
-            if (IsTile)
-                content.Margin = new Thickness(8, 0, 8, 0);
-        }
     }
 
     protected abstract FrameworkElement BuildTile();
@@ -108,6 +117,17 @@ abstract class WidgetHost : ClickableModule
             element.SetValue(property, ThemeVisuals.Brush(active));
         else
             element.SetResourceReference(property, "AccentFillColorDefaultBrush");
+    }
+
+    /// <summary>A tile's small caption line (weekday, "Focus 1/4"): bold, in <c>widgets.label</c>, else the "on" color.</summary>
+    protected void UseLabel(TextBlock text)
+    {
+        text.FontSize = FontSize * 0.85;
+        text.FontWeight = FontWeights.Bold;
+        if (Ctx.Bar?.Widgets.Label is { } label)
+            text.Foreground = ThemeVisuals.Brush(label);
+        else
+            UseActive(text, TextBlock.ForegroundProperty);
     }
 
     protected JsonObject? LoadState() => Spec.WidgetId is { } id ? Ctx.State?.Get(id) : null;

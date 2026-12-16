@@ -210,7 +210,11 @@
   <data name="CatalogTitle" xml:space="preserve"><value>Widgets</value></data>
   <data name="CatalogDone" xml:space="preserve"><value>Done</value></data>
   <data name="CatalogReset" xml:space="preserve"><value>Reset to the theme’s bar</value></data>
-  <data name="CatalogNote" xml:space="preserve"><value>Drag a widget into the bar. While this window is open you can drag the bar’s items to move them, drag them out to remove them, and right-click them for sizes.</value></data>
+  <data name="CatalogNote" xml:space="preserve"><value>Drag a widget into the bar. While this panel is open, drag the bar’s items to move them or out of the bar to remove them; right-click them for sizes.</value></data>
+  <data name="CatalogSection_time" xml:space="preserve"><value>Time</value></data>
+  <data name="CatalogSection_notes" xml:space="preserve"><value>Notes and photos</value></data>
+  <data name="CatalogSection_system" xml:space="preserve"><value>System</value></data>
+  <data name="CatalogSection_bar" xml:space="preserve"><value>Bar</value></data>
   <data name="CatalogInBar" xml:space="preserve"><value>In the bar (arrows move, Delete removes)</value></data>
   <data name="CatalogFull" xml:space="preserve"><value>There is no room left in the bar. Remove something or choose a smaller size.</value></data>
   <data name="CatalogPlaced" xml:space="preserve"><value>Already in the bar</value></data>

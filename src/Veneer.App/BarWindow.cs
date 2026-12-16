@@ -502,7 +502,7 @@ sealed class BarWindow : Window
             }
 
             ThemeVisuals.ApplyText(element, theme, spec.Style.Text, spec.Style.Foreground);
-            var placed = spec.Style.Background is { } tile ? Tile(element, tile, spec, gap, pad, inset, horizontal) : element;
+            var placed = spec.Style.Tiled ? Tile(element, spec, gap, pad, inset, horizontal) : element;
             if (WidgetLook.TileWidth(spec, ctx) is { } width)
                 placed.Width = width; // the tile width from the theme; padding stays inside it
             BarDrop.SetEntry(placed, new BarEntry(group, index, spec.Module, spec.WidgetId));
@@ -513,16 +513,19 @@ sealed class BarWindow : Window
     }
 
     /// <summary>
-    /// A module on its own tile (module <c>style.background</c>): the tile spans the bar minus the highlight inset and
-    /// takes over the module's gap; a clickable module's highlight fills the tile, other modules keep their padding.
+    /// A module on its own tile (module <c>style.background</c> and/or <c>style.border</c>): the tile spans the bar minus
+    /// the highlight inset and takes over the module's gap; a clickable module's highlight fills the tile, other modules
+    /// keep their padding.
     /// </summary>
-    static Border Tile(FrameworkElement element, ThemeColor color, ModuleSpec spec, double gap, double pad, double inset, bool horizontal)
+    static Border Tile(FrameworkElement element, ModuleSpec spec, double gap, double pad, double inset, bool horizontal)
     {
         bool clickable = element is ClickableModule;
         element.Margin = new Thickness(0);
         return new Border
         {
-            Background = ThemeVisuals.Brush(color),
+            Background = ThemeVisuals.Brush(spec.Style.Background),
+            BorderBrush = ThemeVisuals.Brush(spec.Style.Border),
+            BorderThickness = new Thickness(spec.Style.Border is null ? 0 : 1),
             CornerRadius = new CornerRadius(spec.Style.CornerRadius),
             Child = element,
             Margin = horizontal ? new Thickness(gap, inset, 0, inset) : new Thickness(inset, gap, inset, 0),

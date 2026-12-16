@@ -4,9 +4,11 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Markup;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using Veneer.Core;
+using Veneer.Core.Layout;
 using Veneer.Core.Themes;
 using Veneer.Core.Widgets;
 using Veneer.Interop;
@@ -14,13 +16,17 @@ using Veneer.Interop;
 namespace Veneer.App;
 
 /// <summary>
-/// The widget catalog: a Veneer window next to one bar. Widgets are dragged from it into the bar; while it is open,
-/// the bar's modules can be dragged to a new place or out of the bar (removed), and their right-click menu has the
-/// sizes and Remove. A row of chips does the same with the keyboard. Every change writes the bar's lists to the
-/// profile's overrides (off the UI thread); the theme reload then updates the bar in place.
+/// The widget catalog: a panel that comes out of one bar, as wide as the bar and in its look (glass, tint, border,
+/// corner radius). Widgets are dragged from it into the bar; while it is open, the bar's modules can be dragged to a
+/// new place or out of the bar (removed), and their right-click menu has the sizes and Remove. A row of chips does the
+/// same with the keyboard. Every change writes the bar's lists to the profile's overrides (off the UI thread); the
+/// theme reload then updates the bar in place. Esc, Done or a click outside Veneer closes it.
 /// </summary>
-sealed class WidgetCatalog : VeneerWindow
+sealed class WidgetCatalog : Window
 {
+    /// <summary>How far the panel travels out of the bar when it opens (DIPs).</summary>
+    const double SlideBy = 24;
+
     static WidgetCatalog? current;
 
     readonly App app;
@@ -28,14 +34,21 @@ sealed class WidgetCatalog : VeneerWindow
     readonly JsonObject? themeSurface;
     readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
     readonly WrapPanel chips = new();
-    readonly WrapPanel cards = new();
+    readonly StackPanel sections = new();
     readonly Dictionary<string, WidgetSize> sizes = [];
     readonly string barId;
+    readonly Border sheet;
+    readonly TranslateTransform shift = new();
+    readonly SlideAnimation slide;
+    readonly double radius;
+    readonly double gap;
+    CatalogPlate? plate;
     BarLists lists;
     InsertionMark? mark;
     Point? pressAt;
     (FrameworkElement Element, BarEntry Entry)? pressed;
     bool dragCancelled;
+    bool leaving;
     Task saves = Task.CompletedTask;
 
     WidgetCatalog(App app, BarWindow bar, JsonObject? themeSurface, JsonObject? userSurface)
@@ -45,46 +58,75 @@ sealed class WidgetCatalog : VeneerWindow
         this.themeSurface = themeSurface;
         barId = bar.Bar.Id;
         lists = BarLayout.Current(themeSurface, userSurface);
+        var style = bar.Bar.Style;
         Title = Strings.CatalogTitle;
+        WindowStyle = WindowStyle.None;
+        AllowsTransparency = true;
+        Background = Brushes.Transparent;
         ResizeMode = ResizeMode.NoResize;
-        SizeToContent = SizeToContent.Height;
         ShowInTaskbar = false;
         Topmost = true;
         AllowDrop = true; // a bar module dropped here is removed
-        Width = Math.Min(860, Math.Max(480, bar.ActualWidth - 32));
 
-        var done = new Button { Content = Strings.CatalogDone, MinWidth = 100, IsDefault = true };
-        done.SetResourceReference(StyleProperty, "AccentButtonStyle");
-        done.Click += (_, _) => Close();
-        var reset = new Button { Content = Strings.CatalogReset };
-        reset.Click += (_, _) => ResetBar();
-        var buttons = new DockPanel { Margin = new Thickness(0, 16, 0, 0), LastChildFill = false };
-        DockPanel.SetDock(done, Dock.Right);
-        buttons.Children.Add(done);
-        buttons.Children.Add(reset);
+        // The bar's corners; an edge bar without rounding takes the theme's menu corners. A floating bar keeps its
+        // distance from the panel too; an edge bar touches it, and the panel's corners on that side stay square.
+        radius = bar.Bar.CornerRadius > 0 ? bar.Bar.CornerRadius : bar.Context.Theme.Menu?.CornerRadius ?? 8;
+        gap = bar.Bar.Margin;
+        SizeToContent = SizeToContent.Height;
+        Width = bar.Bar.Edge is Edge.Top or Edge.Bottom ? Math.Max(480, bar.Bounds.Width / (bar.Dpi / 96.0)) : 560;
 
-        var panel = new StackPanel { Margin = new Thickness(20, 4, 20, 20) };
-        panel.Children.Add(new TextBlock { Text = Strings.CatalogNote, TextWrapping = TextWrapping.Wrap, Opacity = 0.75, Margin = new Thickness(0, 0, 0, 12) });
-        panel.Children.Add(new ScrollViewer { Content = cards, MaxHeight = 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        panel.Children.Add(new TextBlock { Text = Strings.CatalogInBar, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 16, 0, 6) });
+        var done = PanelButton(Strings.CatalogDone, Dismiss, strong: true);
+        var reset = PanelButton(Strings.CatalogReset, ResetBar);
+        reset.Margin = new Thickness(0, 0, 8, 0);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { reset, done } };
+        var heading = new StackPanel
+        {
+            Children =
+            {
+                new TextBlock { Text = Strings.CatalogTitle, FontWeight = FontWeights.Bold, FontSize = (style.Text.FontSize ?? 12) * 1.35 },
+                new TextBlock { Text = Strings.CatalogNote, TextWrapping = TextWrapping.Wrap, Opacity = 0.7, Margin = new Thickness(0, 2, 0, 0), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left },
+            },
+        };
+        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        DockPanel.SetDock(buttons, Dock.Right);
+        top.Children.Add(buttons);
+        top.Children.Add(heading);
+
+        var panel = new StackPanel { Margin = new Thickness(18, 14, 18, 16) };
+        panel.Children.Add(top);
+        panel.Children.Add(new ScrollViewer
+        {
+            Content = sections,
+            MaxHeight = SystemParameters.WorkArea.Height * 0.5,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Focusable = false,
+        });
+        panel.Children.Add(new TextBlock { Text = Strings.CatalogInBar, FontWeight = FontWeights.Bold, Opacity = 0.7, Margin = new Thickness(0, 10, 0, 6) });
         panel.Children.Add(chips);
         panel.Children.Add(message);
-        panel.Children.Add(buttons);
-        Body = panel;
 
+        sheet = new Border { Child = panel, CornerRadius = Corners(), RenderTransform = shift };
+        ThemeVisuals.ApplyText(sheet, bar.Context.Theme, style.Text, style.Foreground);
+        Content = sheet;
+
+        slide = new SlideAnimation("catalog", ApplySlide, hidden =>
+        {
+            if (hidden && leaving)
+                Close();
+        });
         BuildCards();
         BuildChips();
         Hook(true);
         bar.ModulesChanged += OnBarChanged;
         bar.Closed += OnBarClosed;
-        Loaded += (_, _) => Place();
         SizeChanged += (_, _) => Place();
+        Deactivated += (_, _) => Dispatcher.BeginInvoke(DismissIfAway, System.Windows.Threading.DispatcherPriority.Background);
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
             {
                 e.Handled = true;
-                Close();
+                Dismiss();
             }
         };
         Drop += (_, e) =>
@@ -98,6 +140,8 @@ sealed class WidgetCatalog : VeneerWindow
         };
         Closed += (_, _) =>
         {
+            slide.Stop();
+            plate?.Close();
             Hook(false);
             bar.ModulesChanged -= OnBarChanged;
             bar.Closed -= OnBarClosed;
@@ -115,7 +159,7 @@ sealed class WidgetCatalog : VeneerWindow
     {
         if (current is { } open)
         {
-            if (open.bar == bar)
+            if (open.bar == bar && !open.leaving)
             {
                 open.Activate();
                 return;
@@ -132,16 +176,182 @@ sealed class WidgetCatalog : VeneerWindow
                 if (!bar.IsLoaded || current is not null)
                     return;
                 // A read that failed in a way ReadSurface does not expect: open as if the user had no changes yet.
-                current = new WidgetCatalog(app, bar, themeSurface, t.IsCompletedSuccessfully ? t.Result : null);
-                current.Opacity = app.ReducedEffectsOn ? 1 : 0;
+                var catalog = new WidgetCatalog(app, bar, themeSurface, t.IsCompletedSuccessfully ? t.Result : null);
+                current = catalog;
                 if (bar.Bar.AutoHide)
                     bar.SetRevealed(true); // stays shown until the catalog closes
-                current.Show();
-                current.Activate();
-                if (!app.ReducedEffectsOn)
-                    current.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(150)));
-                Log.Write($"widget catalog: opened for \"{bar.Bar.Id}\"");
+                catalog.Show();
+                catalog.Activate();
+                Log.Write($"widget catalog: opened for \"{bar.Bar.Id}\" ({(catalog.plate is null ? "no glass" : "glass")})");
             }), TaskScheduler.Default);
+    }
+
+    /// <summary>Slides the panel back into the bar, then closes it.</summary>
+    public void Dismiss()
+    {
+        if (leaving)
+            return;
+        leaving = true;
+        slide.Run(hide: true);
+    }
+
+    // Closed by a click outside Veneer: another app or the desktop came to the front. Veneer's own windows (the bar
+    // being edited, a confirmation) keep it open.
+    void DismissIfAway()
+    {
+        if (!IsActive && !Application.Current.Windows.OfType<Window>().Any(w => w.IsActive))
+            Dismiss();
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        var style = bar.Bar.Style;
+        if (style.Blur)
+        {
+            // The bar's glass: a GlassPlate hides its own window's WPF content, so it lives in a window of its own
+            // under this one (as the bar's and the dock's do).
+            plate = CatalogPlate.TryCreate(style, (float)SurfaceLayout.ToPhysical(radius, bar.Dpi), SurfaceLayout.ToPhysical(1, bar.Dpi));
+            if (plate is not null)
+                Owner = plate; // an owned window stays above its owner
+        }
+
+        Paint();
+        Place();
+        slide.Run(hide: true, instant: true);
+        slide.Run(hide: false);
+    }
+
+    // With glass the plate draws the tint and the border; WPF keeps an almost invisible shape so the whole panel takes
+    // clicks. Without it the panel paints the bar's tint, made nearly opaque: there is no blur to keep text readable.
+    void Paint()
+    {
+        var style = bar.Bar.Style;
+        if (plate is not null)
+        {
+            sheet.Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0));
+            sheet.BorderThickness = new Thickness(0);
+            return;
+        }
+
+        var tint = style.Background ?? new ThemeColor(0xFF, 0x20, 0x20, 0x20);
+        sheet.Background = ThemeVisuals.Brush(tint with { A = Math.Max(tint.A, (byte)0xF2) });
+        sheet.BorderBrush = ThemeVisuals.BorderBrush(style.Border, style.BorderHighlight);
+        sheet.BorderThickness = new Thickness(sheet.BorderBrush is null ? 0 : 1);
+    }
+
+    // Square corners on the side that touches an edge bar.
+    CornerRadius Corners()
+    {
+        double r = radius;
+        if (gap > 0)
+            return new CornerRadius(r);
+        return bar.Bar.Edge switch
+        {
+            Edge.Top => new CornerRadius(0, 0, r, r),
+            Edge.Bottom => new CornerRadius(r, r, 0, 0),
+            Edge.Left => new CornerRadius(0, r, r, 0),
+            _ => new CornerRadius(r, 0, 0, r),
+        };
+    }
+
+    // Next to the bar, on its desktop side: centered along a horizontal bar (as wide as it), from the top of a
+    // vertical one.
+    void Place()
+    {
+        var b = bar.Bounds;
+        if (b.Width <= 0 || ActualHeight <= 0)
+            return;
+        double scale = bar.Dpi / 96.0;
+        (Left, Top) = bar.Bar.Edge switch
+        {
+            Edge.Top => (b.Left / scale + (b.Width / scale - ActualWidth) / 2, b.Bottom / scale + gap),
+            Edge.Bottom => (b.Left / scale + (b.Width / scale - ActualWidth) / 2, b.Top / scale - gap - ActualHeight),
+            Edge.Left => (b.Right / scale + gap, b.Top / scale),
+            _ => (b.Left / scale - gap - ActualWidth, b.Top / scale),
+        };
+        if (plate is not null)
+        {
+            var at = new PixelRect(
+                (int)Math.Round(Left * scale), (int)Math.Round(Top * scale),
+                (int)Math.Round((Left + ActualWidth) * scale), (int)Math.Round((Top + ActualHeight) * scale));
+            plate.Place(at, bar.Dpi);
+            ApplySlide(slide.Progress);
+        }
+    }
+
+    // 0 = out, 1 = back in the bar: the panel moves toward the bar and fades. Both windows stay where they are; only
+    // what they draw moves, so a step costs no window move.
+    void ApplySlide(double progress)
+    {
+        double by = progress * SlideBy;
+        (shift.X, shift.Y) = bar.Bar.Edge switch
+        {
+            Edge.Top => (0.0, -by),
+            Edge.Bottom => (0.0, by),
+            Edge.Left => (-by, 0.0),
+            _ => (by, 0.0),
+        };
+        sheet.Opacity = 1 - progress;
+        if (plate is null)
+            return;
+        double scale = bar.Dpi / 96.0;
+        int dx = (int)Math.Round(shift.X * scale), dy = (int)Math.Round(shift.Y * scale);
+        // An edge bar: the plate runs on under the bar by its radius, so its rounded corners on that side are cut
+        // off by the window and the panel meets the bar square.
+        int r = gap > 0 ? 0 : SurfaceLayout.ToPhysical(radius, bar.Dpi);
+        var (w, h) = (plate.PixelWidth, plate.PixelHeight);
+        var bounds = bar.Bar.Edge switch
+        {
+            Edge.Top => (dx, dy - r, w, h + r),
+            Edge.Bottom => (dx, dy, w, h + r),
+            Edge.Left => (dx - r, dy, w + r, h),
+            _ => (dx, dy, w + r, h),
+        };
+        plate.Glass(bounds, (float)(1 - progress));
+    }
+
+    /// <summary>A button in the bar's colors: its highlight at rest, hover and pressed, the text color on focus.</summary>
+    Button PanelButton(string text, Action? click, bool strong = false)
+    {
+        var style = bar.Bar.Style;
+        var rest = strong ? style.Pressed ?? style.Hover : bar.Bar.Widgets.Style?.Background ?? style.Hover;
+        var button = new Button
+        {
+            Content = new TextBlock { Text = text, FontWeight = strong ? FontWeights.Bold : FontWeights.Normal },
+            Padding = new Thickness(12, 5, 12, 5),
+            Cursor = Cursors.Hand,
+            Template = ButtonTemplate(style.HighlightRadius, style.Hover, style.Pressed ?? style.Hover, style.Foreground),
+            Background = ThemeVisuals.Brush(rest) ?? Brushes.Transparent,
+            Foreground = ThemeVisuals.Brush(style.Foreground) ?? Brushes.White, // the app's Fluent button style would set its own
+            MinWidth = 0,
+            MinHeight = 0,
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(1),
+            FocusVisualStyle = null, // the template outlines a focused button in the text color
+        };
+        AutomationName(button, text);
+        if (click is not null)
+            button.Click += (_, _) => click();
+        return button;
+    }
+
+    static ControlTemplate ButtonTemplate(double radius, ThemeColor? hover, ThemeColor? pressed, ThemeColor? focus)
+    {
+        static string Hex(ThemeColor? c, string fallback) => c is { } v ? $"#{v.A:X2}{v.R:X2}{v.G:X2}{v.B:X2}" : fallback;
+        string xaml = $"""
+            <ControlTemplate TargetType="ButtonBase" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+              <Border x:Name="b" Background="{"{"}TemplateBinding Background{"}"}" BorderBrush="{"{"}TemplateBinding BorderBrush{"}"}" BorderThickness="{"{"}TemplateBinding BorderThickness{"}"}" Padding="{"{"}TemplateBinding Padding{"}"}" CornerRadius="{radius.ToString(System.Globalization.CultureInfo.InvariantCulture)}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <ControlTemplate.Triggers>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{Hex(hover, "#22808080")}"/></Trigger>
+                <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="{Hex(pressed, "#33808080")}"/></Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="{Hex(focus, "#FF808080")}"/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>
+            """;
+        return (ControlTemplate)XamlReader.Parse(xaml);
     }
 
     static JsonObject? Surface(JsonObject? root, string id) =>
@@ -282,68 +492,104 @@ sealed class WidgetCatalog : VeneerWindow
 
     // ---- the catalog's cards and chips ----
 
+    // One section per kind of module (WidgetModules.Groups): a caption, then the cards.
     void BuildCards()
     {
-        cards.Children.Clear();
+        sections.Children.Clear();
         bool compact = bar.Bar.Thickness - 2 * bar.Bar.Style.HighlightInset < 40;
-        var modules = WidgetModules.Catalog
-            .Where(m => m != "battery" || Power.Battery().Present)
-            .Where(m => m != "photo" || !compact);
-        foreach (string module in modules)
-            cards.Children.Add(Card(module));
+        foreach (var (group, modules) in WidgetModules.Groups)
+        {
+            var cards = new WrapPanel();
+            foreach (string module in modules)
+            {
+                if (module == "battery" && !Power.Battery().Present || module == "photo" && compact)
+                    continue;
+                cards.Children.Add(Card(module));
+            }
+
+            if (cards.Children.Count == 0)
+                continue;
+            sections.Children.Add(new TextBlock { Text = Strings.CatalogSection(group), FontWeight = FontWeights.Bold, Opacity = 0.6, Margin = new Thickness(0, 4, 0, 8) });
+            sections.Children.Add(cards);
+        }
     }
 
+    // A card: the module as the bar would draw it, on a tile as tall as the bar's, its name under it, and the sizes.
     FrameworkElement Card(string module)
     {
         var size = sizes.TryGetValue(module, out var s) ? s : WidgetSize.Medium;
         bool sizable = WidgetModules.Sizable.Contains(module);
         bool placed = WidgetModules.OnePerBar.Contains(module) && BarLayout.Has(lists, module);
         var spec = PreviewSpec(module, sizable ? size : null);
+        var style = bar.Bar.Style;
+        var widgetStyle = bar.Bar.Widgets.Style;
 
-        var preview = new Border { Height = 48, Margin = new Thickness(0, 0, 0, 6), IsHitTestVisible = false, ClipToBounds = true };
+        // Modules without a tile of their own sit on the widgets' tile here, else on the bar's highlight.
+        var look = spec.Style.Tiled ? spec.Style : widgetStyle is { Tiled: true } ? widgetStyle : null;
+        var tile = new Border
+        {
+            Height = bar.Bar.Thickness - 2 * style.HighlightInset,
+            MinWidth = 48,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            IsHitTestVisible = false,
+            ClipToBounds = true,
+            CornerRadius = new CornerRadius(look?.CornerRadius ?? style.HighlightRadius),
+            Background = ThemeVisuals.Brush(look is null ? style.Hover : look.Background),
+            BorderBrush = ThemeVisuals.Brush(look?.Border),
+        };
+        tile.BorderThickness = new Thickness(tile.BorderBrush is null ? 0 : 1);
         if (Modules.Create(spec, bar.Context) is { } element)
         {
-            ThemeVisuals.ApplyText(element, bar.Context.Theme, bar.Bar.Style.Text, bar.Bar.Style.Foreground);
+            ThemeVisuals.ApplyText(element, bar.Context.Theme, spec.Style.Text, spec.Style.Foreground);
+            double pad = spec.Style.Padding ?? 8;
+            if (element is ClickableModule clickable)
+                clickable.Padding = new Thickness(pad, 0, pad, 0);
+            else
+                element.Margin = new Thickness(pad, 0, pad, 0);
+            element.VerticalAlignment = VerticalAlignment.Stretch;
+            if (element is Border { Child: FrameworkElement content })
+                content.VerticalAlignment = VerticalAlignment.Center;
             if (WidgetLook.TileWidth(spec, bar.Context) is { } width)
-                element.Width = width;
-            var sample = new Border
-            {
-                Child = element,
-                Background = ThemeVisuals.Brush(spec.Style.Background ?? bar.Bar.Style.Background),
-                CornerRadius = new CornerRadius(spec.Style.CornerRadius),
-                Height = bar.Bar.Thickness - 2 * bar.Bar.Style.HighlightInset,
-            };
-            preview.Child = new Viewbox { Child = sample, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left };
+                tile.Width = width;
+            tile.Child = element;
         }
 
-        var name = new TextBlock { Text = Strings.WidgetName(module), FontWeight = FontWeights.SemiBold };
-        var stack = new StackPanel { Children = { preview, name } };
+        var name = new TextBlock { Text = Strings.WidgetName(module), FontWeight = FontWeights.Bold, Margin = new Thickness(2, 6, 0, 0) };
+        var stack = new StackPanel { Children = { tile, name } };
         if (placed)
-            stack.Children.Add(new TextBlock { Text = Strings.CatalogPlaced, Opacity = 0.7 });
+            stack.Children.Add(new TextBlock { Text = Strings.CatalogPlaced, Opacity = 0.7, Margin = new Thickness(2, 0, 0, 0) });
         if (sizable && !placed)
             stack.Children.Add(SizePicker(module, size));
 
         var card = new Border
         {
             Child = stack,
-            Padding = new Thickness(10),
-            Margin = new Thickness(0, 0, 8, 8),
-            Width = 188, // four to a row in the widest catalog
-            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(4),
+            Margin = new Thickness(0, 0, 12, 12),
+            MinWidth = 132,
+            CornerRadius = new CornerRadius(style.HighlightRadius + 4),
+            Background = Brushes.Transparent, // the whole card takes the press that starts a drag
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(1),
             Focusable = !placed,
-            Opacity = placed ? 0.55 : 1,
+            FocusVisualStyle = null,
+            Opacity = placed ? 0.5 : 1,
             ToolTip = placed ? null : Strings.CatalogDragHint,
             Cursor = placed ? null : Cursors.SizeAll,
         };
-        card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
         AutomationName(card, Strings.WidgetName(module));
         if (placed)
             return card;
 
+        // Keyboard focus: outlined in the text color, like the panel's buttons.
+        card.GotKeyboardFocus += (_, _) => card.BorderBrush = ThemeVisuals.Brush(style.Foreground) ?? Brushes.Gray;
+        card.LostKeyboardFocus += (_, _) => card.BorderBrush = Brushes.Transparent;
+        card.MouseEnter += (_, _) => card.Background = ThemeVisuals.Brush(style.Hover) ?? Brushes.Transparent;
+        card.MouseLeave += (_, _) => card.Background = Brushes.Transparent;
         card.PreviewMouseLeftButtonDown += (_, e) =>
         {
-            if (e.OriginalSource is DependencyObject o && FindParent<ComboBox>(o) is not null)
-                return; // the size list
+            if (e.OriginalSource is DependencyObject o && FindParent<ButtonBase>(o) is not null)
+                return; // the size buttons
             pressAt = e.GetPosition(card);
         };
         card.PreviewMouseMove += (_, e) =>
@@ -369,20 +615,24 @@ sealed class WidgetCatalog : VeneerWindow
         return card;
     }
 
+    // Small, medium, large side by side; the chosen one looks pressed. The preview follows the size.
     UIElement SizePicker(string module, WidgetSize current)
     {
-        var sizes = Enum.GetValues<WidgetSize>();
-        var box = new ComboBox { Margin = new Thickness(0, 6, 0, 0), MinWidth = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        foreach (var size in sizes)
-            box.Items.Add(Strings.SizeName(size));
-        box.SelectedIndex = Array.IndexOf(sizes, current);
-        AutomationName(box, Strings.WidgetName(module));
-        box.SelectionChanged += (_, _) =>
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
+        foreach (var size in Enum.GetValues<WidgetSize>())
         {
-            this.sizes[module] = sizes[box.SelectedIndex];
-            Dispatcher.BeginInvoke(BuildCards); // the preview follows the size
-        };
-        return box;
+            var button = PanelButton(Strings.SizeName(size), () =>
+            {
+                sizes[module] = size;
+                Dispatcher.BeginInvoke(BuildCards);
+            }, strong: size == current);
+            button.Padding = new Thickness(8, 2, 8, 2);
+            button.Margin = new Thickness(0, 0, 4, 0);
+            System.Windows.Automation.AutomationProperties.SetName(button, $"{Strings.WidgetName(module)}: {Strings.SizeName(size)}");
+            row.Children.Add(button);
+        }
+
+        return row;
     }
 
     void BuildChips()
@@ -390,12 +640,14 @@ sealed class WidgetCatalog : VeneerWindow
         chips.Children.Clear();
         foreach (var group in Enum.GetValues<BarGroup>())
         {
-            chips.Children.Add(new TextBlock { Text = Strings.GroupName(group), Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 6) });
+            chips.Children.Add(new TextBlock { Text = Strings.GroupName(group), Opacity = 0.6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 6) });
             var list = lists[group];
             for (int i = 0; i < list.Count; i++)
             {
                 string module = (list[i] as JsonObject)?["module"]?.ToString() ?? "?";
-                var chip = new Button { Content = Strings.WidgetName(module), Margin = new Thickness(0, 0, 6, 6), Padding = new Thickness(10, 3, 10, 3) };
+                var chip = PanelButton(Strings.WidgetName(module), null);
+                chip.Margin = new Thickness(0, 0, 6, 6);
+                chip.Padding = new Thickness(10, 3, 10, 3);
                 var (g, index) = (group, i);
                 chip.ToolTip = Strings.CatalogChipHint;
                 chip.PreviewKeyDown += (_, e) => ChipKey(e, g, index);
@@ -466,6 +718,7 @@ sealed class WidgetCatalog : VeneerWindow
         menu.Items.Add(Modules.Item(Strings.Remove, () => RemoveWidget(group, index)));
         return menu;
     }
+
 
     // ---- the bar while the catalog is open ----
 
@@ -619,17 +872,8 @@ sealed class WidgetCatalog : VeneerWindow
 
     void OnBarClosed(object? sender, EventArgs e) => Close(); // theme or profile switch: this bar is gone
 
-    // ---- helpers ----
 
-    void Place()
-    {
-        var b = bar.Bounds;
-        if (b.Width <= 0)
-            return;
-        double scale = bar.Dpi / 96.0;
-        Left = b.Left / scale + (b.Width / scale - ActualWidth) / 2;
-        Top = bar.Bar.Edge == Edge.Top ? b.Bottom / scale + 8 : b.Top / scale - ActualHeight - 8;
-    }
+    // ---- helpers ----
 
     void Say(string text)
     {

@@ -29,6 +29,7 @@ Every phase ends with `dotnet build` and `dotnet test` green and one commit.
 - [Not verified yet](#not-verified-yet)
 - [Ideas from FluidWin](#ideas-from-fluidwin)
 - [Ideas from WacOS](#ideas-from-wacos) (look only)
+- [Ideas from Glassline](#ideas-from-glassline) (look only)
 
 ---
 
@@ -407,6 +408,9 @@ Not built yet. The theme format already leaves room for these.
       entries, the bar's `widgets` object, and the widget catalog to drag widgets in, move, resize and remove.)
 - [x] Local widgets, first set (block 11): date and time, Focus (Pomodoro), note, quick toggles (Wi-Fi, Bluetooth,
       Airplane mode), photo; battery and clock as tiles.
+- [x] Widget look and catalog panel (block 11b): tiles with a thin border, a caption color and a figure size from the
+      theme; Strip remade after the author's reference bar (measured, see decisions); the catalog is a panel that comes
+      out of its bar in the bar's glass, with sections and previews at the bar's size.
 - [ ] More local widgets: weather line, next calendar event with countdown, todos, screen time, a folder tile
       (2x2 app grid).
 - [ ] Online widgets later, each opt-in: AI plan usage, GitHub/Linear activity, revenue, follower counts. Keys and
@@ -461,6 +465,16 @@ Not built yet. The theme format already leaves room for these.
 - [ ] Theme store: browse, preview and install themes from inside the app, from an index on GitHub. Installs go through
       the same checks as a `.zip` install. Wanted by the author, 2026-12-03.
 - [ ] More official themes.
+
+**From Glassline** (look only, see [Ideas from Glassline](#ideas-from-glassline))
+- [ ] Step aside for games: hide the bars and the dock on the display where a game from a list runs; offer the games
+      found in Steam, Epic and Xbox libraries for that list.
+- [ ] Today panel: calendar and weather; Google or Outlook calendars added by pasting their calendar address (read
+      only, the user's choice).
+- [ ] Per-app volume and a quick switch of the audio output, in the control center panel.
+- [ ] Backup: save and load all Veneer settings (profiles, overrides, widget data) as one local file.
+- [ ] Launchpad: a full-screen grid of apps with folders.
+- [ ] Multi-monitor choices: a bar on every display; the dock on one display, on all, or following the active one.
 
 **Automation**
 - [ ] Automatic profile switching by time of day, power state or running apps.
@@ -571,3 +585,18 @@ never from WacOS's constants. Nothing from it is ever pasted, translated or para
 - Replacement apps (file manager, notes, calendar, settings clones): Veneer is a shell skin, not an app suite.
 - Shipping Apple's fonts, sounds, cursors, icons or wallpapers, even only in release packages.
 - Custom cursors and lock screen mods: a theme may change only wallpaper, accent color and light/dark mode.
+
+## Ideas from Glassline
+
+Source: the author's notes from glasslineapp.com (read 2026-12-16), kept locally in `references/`. Glassline is a paid,
+closed-source Windows 11 utility (macOS-style menu bar, dock and search). **Look only:** Veneer takes product ideas,
+never its artwork, texts or behavior details, and builds everything from Microsoft's documentation and its own
+measurements.
+
+Already in Veneer or in the roadmap: dock magnification and folder stacks, menu bar with the front app and a logo menu,
+pinnable tray icons (background apps panel), live window previews, launcher/search, control center, accent from the
+wallpaper, multi-monitor, the taskbar coming back on exit.
+
+New items are listed under "From Glassline" in [After the first release](#after-the-first-release). Left out on purpose:
+Quick Look in File Explorer and moving the Windows notifications (both need code inside other processes, which Veneer
+never loads), Mac screenshot shortcuts (Windows has its own), live wallpapers.

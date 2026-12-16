@@ -21,7 +21,10 @@ namespace Veneer.App;
 sealed class PhotoWidget : WidgetHost
 {
     readonly Image image = new() { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    const string PhotoGlyph = "";
+
     readonly TextBlock hint = new() { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0.8 };
+    FrameworkElement hintView;
     readonly DispatcherTimer timer = new();
     readonly Random random = new();
     IReadOnlyList<string> files = [];
@@ -32,6 +35,7 @@ sealed class PhotoWidget : WidgetHost
 
     public PhotoWidget(ModuleSpec spec, ModuleContext ctx) : base(spec, ctx)
     {
+        hintView = hint;
         folder = WidgetValues.Text(LoadState()?["folder"]);
         timer.Interval = TimeSpan.FromMinutes(WidgetValues.Int(spec.Options["intervalMinutes"]) ?? 10);
         timer.Tick += (_, _) => NextPicture();
@@ -49,11 +53,23 @@ sealed class PhotoWidget : WidgetHost
 
     protected override FrameworkElement BuildTile()
     {
-        double radius = Math.Max(0, Spec.Style.CornerRadius - 2);
+        // Full bleed: the picture fills its tile up to the tile's own border. The bar sets the padding after this
+        // constructor, so it is taken away once loaded.
+        Loaded += (_, _) => Padding = new Thickness(0);
+        double radius = Math.Max(0, Spec.Style.CornerRadius - (Spec.Style.Border is null ? 0 : 1));
         var clip = new Border { CornerRadius = new CornerRadius(radius), ClipToBounds = true, Child = image };
         // Rounded clip: a Border does not clip its child to its corners by itself.
         clip.SizeChanged += (_, e) => clip.Clip = new RectangleGeometry(new Rect(e.NewSize), radius, radius);
-        return new Grid { Children = { clip, hint } };
+
+        // Empty: a photo glyph over a short line.
+        var icon = WidgetLook.Glyph(PhotoGlyph, FontSize * 1.6);
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.Opacity = 0.8;
+        hint.FontSize = FontSize * 0.85;
+        hint.TextWrapping = TextWrapping.NoWrap;
+        hint.TextTrimming = TextTrimming.CharacterEllipsis;
+        hintView = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 6, 0), Children = { icon, hint } };
+        return new Grid { Children = { clip, hintView } };
     }
 
     protected override FrameworkElement BuildCompact() => hint;
@@ -170,7 +186,7 @@ sealed class PhotoWidget : WidgetHost
 
                 image.Source = bitmap;
                 shown = file;
-                hint.Visibility = Visibility.Collapsed;
+                hintView.Visibility = Visibility.Collapsed;
                 ToolTip = Path.GetFileName(file);
             });
         });
@@ -181,7 +197,7 @@ sealed class PhotoWidget : WidgetHost
         image.Source = null;
         shown = null;
         hint.Text = text;
-        hint.Visibility = Visibility.Visible;
+        hintView.Visibility = Visibility.Visible;
         ToolTip = text;
     }
 

@@ -210,7 +210,11 @@
   <data name="CatalogTitle" xml:space="preserve"><value>Widget</value></data>
   <data name="CatalogDone" xml:space="preserve"><value>Fatto</value></data>
   <data name="CatalogReset" xml:space="preserve"><value>Ripristina la barra del tema</value></data>
-  <data name="CatalogNote" xml:space="preserve"><value>Trascina un widget nella barra. Finché questa finestra è aperta puoi trascinare gli elementi della barra per spostarli, trascinarli fuori per toglierli e usare il clic destro per le dimensioni.</value></data>
+  <data name="CatalogNote" xml:space="preserve"><value>Trascina un widget nella barra. Con il pannello aperto puoi trascinare gli elementi della barra per spostarli o fuori dalla barra per toglierli; clic destro per le dimensioni.</value></data>
+  <data name="CatalogSection_time" xml:space="preserve"><value>Tempo</value></data>
+  <data name="CatalogSection_notes" xml:space="preserve"><value>Note e foto</value></data>
+  <data name="CatalogSection_system" xml:space="preserve"><value>Sistema</value></data>
+  <data name="CatalogSection_bar" xml:space="preserve"><value>Barra</value></data>
   <data name="CatalogInBar" xml:space="preserve"><value>Nella barra (le frecce spostano, Canc toglie)</value></data>
   <data name="CatalogFull" xml:space="preserve"><value>Non c’è più spazio nella barra. Togli qualcosa o scegli una dimensione più piccola.</value></data>
   <data name="CatalogPlaced" xml:space="preserve"><value>Già nella barra</value></data>

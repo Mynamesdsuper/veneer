@@ -6,6 +6,46 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-16: Widget look and the catalog panel (11b)
+
+- **Strip remade after the author's reference bar** (author's choice over a new theme or the local theme only). The
+  reference is a 1560×121 screenshot of a floating dark bar with widget tiles (`references/barra-widget-2026-12-16.png`,
+  local only), read at 1:1 with per-pixel samples:
+  - bar 64 px tall (outer line y 26 to 89), corner radius about 18 (the curve runs from x 24 to 39 and y 26 to 43);
+  - tiles 56 px tall, 4 px from the bar's edge (y 30 to 85), 4 px apart (event tile ends x 1221, battery tile starts
+    1226; battery ends 1281, chevron tile starts 1286), radius about 14 (the chevron tile's corner from y 30 to 44):
+    concentric with the bar (18 − 4);
+  - tile edge: a 1 px light line, luminance 45 over 18 inside (white at about 11%, `#1CFFFFFF`); the tiles have no
+    fill of their own;
+  - smallest tiles 56 and 58 px wide (battery, chevron) → `sizes.small` 56; medium and large keep the defaults
+    (the wider tiles' right edges sit on a bright background and could not be read);
+  - caption line (the weekday) `#FF453A`, caps 7 px tall → about 10 px, which is 0.85 × Strip's 12 px text; the date
+    and the time are bold with digits 11 px tall → `figureSize` 16;
+  - app icons 29 to 33 px wide (Telegram, File Explorer) → `iconSize` 32; their centers 52 px apart → `itemPadding`
+    10; running dots 4 px, `#0A84FF`.
+  Not measured, so kept: the bar's tint and edge lines (the reference's glass sits on a striped wallpaper), the light
+  variant's tile edge (`#1A000000`, the dark value mirrored) and its caption red (the measured dark value).
+- **Theme format:** a module `style.border` (1 px tile line; a border alone makes a tile), `widgets.label` (caption color,
+  default the `active` color, as before) and `widgets.figureSize` (default: the old formula). The 8 px margin that
+  the code put inside every tile is gone: a tile's inner space is its style `padding` only.
+- **The catalog is a panel of its bar**, no longer a Settings-like window (author). As wide as a top or bottom bar,
+  next to it on the desktop side, `margin` apart from a floating bar (Strip: 8) and touching an edge bar, whose side
+  then has square corners. Glass: the bar's `GlassPlate` recipe in a window of its own under the panel (a GlassPlate
+  hides its window's WPF content); without blur, or if the glass fails, the panel paints the bar's tint at alpha 0xF2
+  at least, for readable text. It opens and closes by moving 24 DIPs toward the bar and fading, inside the two windows
+  (no window move per frame), with the same 300 ms ease as the auto-hide slide; instant with reduced effects. Esc,
+  Done or a click that brings another app to the front closes it; Veneer's own windows (the bar being edited, a
+  confirmation) do not. Buttons are drawn in the bar's highlight colors, not Windows' Fluent ones, so the panel reads
+  like the bar in every theme. Checked on screen in a sandbox (Strip at the bottom, Aqua at the top) with the author's
+  OK for the screen copies.
+- **Sections** come from `WidgetModules.Groups` (time, notes and photos, system, bar), tested so every catalog module
+  is in exactly one.
+- **A small quick-toggles tile holds one button** (Wi-Fi, or Bluetooth without Wi-Fi): three did not fit in 56 px.
+- **Known limit, not changed:** a bar edited in the catalog keeps copies of the theme's entries in the overrides, so
+  Strip's new tile look reaches such a bar only after "Reset to the theme's bar". Several edits in the same instant
+  (self-test steps without a wait) can still overfill a bar, because the room check reads the widths last drawn; one
+  edit at a time is refused correctly when the bar is full.
+
 ## 2026-12-12: Bar widgets (11)
 
 Design: `docs/superpowers/specs/2026-12-12-bar-widgets-design.md`. Plan: `docs/superpowers/plans/2026-12-12-bar-widgets.md`.

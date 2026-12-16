@@ -21,9 +21,11 @@
     "edge": "#1F000000",
     "edgeLight": "#CCFFFFFF",
     "tile": "#14000000",
+    "tileEdge": "#1A000000",
+    "label": "#FFFF453A",
+    "running": "#FF0A84FF",
     "hover": "#14000000",
     "pressed": "#26000000",
-    "running": "#B3151A22",
     "menu": "#D9F7F4F0",
     "menuHighlight": "#1F000000",
     "separator": "#1A000000",
@@ -35,30 +37,30 @@
       "id": "strip",
       "type": "bar",
       "edge": "bottom",
-      "thickness": 44,
+      "thickness": 64,
       "margin": 8,
-      "cornerRadius": 14,
+      "cornerRadius": 18,
       "reserveSpace": true,
       "style": {
         "background": "$bar", "foreground": "$text", "border": "$edge", "borderHighlight": "$edgeLight", "blur": true,
         "font": "Segoe UI Variable Text", "fontSize": 12,
-        "padding": 6, "spacing": 4,
-        "hover": "$hover", "pressed": "$pressed", "highlightRadius": 8, "highlightInset": 5
+        "padding": 4, "spacing": 4,
+        "hover": "$hover", "pressed": "$pressed", "highlightRadius": 14, "highlightInset": 4
       },
       "start": [
-        { "module": "logo-menu", "icon": "$logo", "style": { "padding": 12, "background": "$tile", "cornerRadius": 8 } }
+        { "module": "logo-menu", "icon": "$logo", "style": { "padding": 16, "border": "$tileEdge", "cornerRadius": 14 } }
       ],
       "center": [
-        { "module": "apps", "iconSize": 24, "itemPadding": 8, "runningIndicator": { "shape": "line", "color": "$running", "size": 3 } }
+        { "module": "apps", "iconSize": 32, "itemPadding": 10, "runningIndicator": { "shape": "dot", "color": "$running", "size": 4 } }
       ],
       "trayLayout": "grid",
-      "widgets": { "style": { "padding": 12, "background": "$tile", "cornerRadius": 8 } },
+      "widgets": { "style": { "padding": 14, "border": "$tileEdge", "cornerRadius": 14 }, "sizes": { "small": 56 }, "label": "$label", "figureSize": 16 },
       "end": [
-        { "module": "tray", "style": { "padding": 7 } },
+        { "module": "tray", "style": { "padding": 21, "border": "$tileEdge", "cornerRadius": 14 } },
         { "module": "network", "style": { "padding": 7 } },
         { "module": "volume", "style": { "padding": 7 } },
         { "module": "battery", "showPercent": false, "style": { "padding": 7 } },
-        { "module": "clock", "format": "ddd d MMM  HH:mm", "style": { "padding": 12, "fontWeight": "semibold", "background": "$tile", "cornerRadius": 8 } },
+        { "module": "clock", "format": "ddd d MMM  HH:mm", "style": { "padding": 14, "fontWeight": "semibold", "border": "$tileEdge", "cornerRadius": 14 } },
         { "module": "show-desktop", "style": { "padding": 7 } }
       ],
       "defaultPinned": [ "explorer.exe", "msedge.exe", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", "ms-settings:" ]
@@ -80,9 +82,9 @@
         "edge": "#14FFFFFF",
         "edgeLight": "#40FFFFFF",
         "tile": "#14FFFFFF",
+        "tileEdge": "#1CFFFFFF",
         "hover": "#1FFFFFFF",
         "pressed": "#33FFFFFF",
-        "running": "#B3FFFFFF",
         "menu": "#D1161A24",
         "menuHighlight": "#29FFFFFF",
         "separator": "#1FFFFFFF",

@@ -422,6 +422,8 @@ static class Strings
 
     internal static string GroupName(Veneer.Core.Widgets.BarGroup group) => Get("Group" + group);
 
+    internal static string CatalogSection(string group) => Get("CatalogSection_" + group);
+
     /// <summary>A module's name for people; a module without one shows its key.</summary>
     internal static string WidgetName(string module)
     {
@@ -430,7 +432,11 @@ static class Strings
         return name == key ? module : name;
     }
 
-    // Read by name through SizeName, GroupName and WidgetName.
+    // Read by name through SizeName, GroupName, CatalogSection and WidgetName.
+    public static string CatalogSection_time => Get();
+    public static string CatalogSection_notes => Get();
+    public static string CatalogSection_system => Get();
+    public static string CatalogSection_bar => Get();
     public static string SizeSmall => Get();
     public static string SizeMedium => Get();
     public static string SizeLarge => Get();
