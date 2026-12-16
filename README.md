@@ -47,6 +47,10 @@ tiles, Focus and date and time.
 |---|---|
 | ![Strip, dark](docs/screenshots/strip-dark.png) **Dark** | ![Strip, light](docs/screenshots/strip-light.png) **Light** |
 
+![Widget catalog](docs/screenshots/widget-catalog.png)
+**Widget catalog**: a panel that comes out of the bar, in the bar's glass. Drag a widget into the bar, pick its size,
+or drag the bar's items to move or remove them.
+
 ### A personal theme
 
 What a local theme can look like: a macOS-like setup built with `tools/svg-icons`. It is **not part of Veneer** and
