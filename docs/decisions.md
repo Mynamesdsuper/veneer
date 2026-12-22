@@ -6,6 +6,40 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-22: Desktop widgets, spike 12a
+
+Question: can a widget window live on the desktop (above the wallpaper and the icons, below every app window), stay
+there through Win+D, Win+M, Veneer's own show desktop, Wallpaper Engine and an Explorer restart, without code in
+other processes and without `SetParent` into Explorer's windows? Spike: `spikes/DesktopWidgets` (WinForms, one
+borderless `WS_EX_TOOLWINDOW` window, logs z-order and the window under its center; run on build 26300, 1920×1080,
+Wallpaper Engine running). Rejected up front: parenting into Progman/WorkerW (a parent in another process shares the
+input queue, so our UI thread could wait for Explorer) and owning by the shell window (same concern).
+
+Results:
+
+- **Resting place:** keeping the window directly above `GetShellWindow()` (answer `WM_WINDOWPOSCHANGING` with
+  `hwndInsertAfter` = the window just above it) puts it above the wallpaper and the icons and below every app.
+  `HWND_BOTTOM` lands in the same place on this build. Works with Wallpaper Engine running.
+- **Win+M / `MinimizeAll` and Veneer's show desktop:** the widget is not minimized and shows on the empty desktop.
+  Veneer's `ShowDesktop` already skips `WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE` windows (`AppWindows.cs`).
+- **Win+D:** the shell brings the desktop window to the top, so a resting widget is hidden. `EVENT_SYSTEM_FOREGROUND`
+  with Progman as the foreground window arrives (real Win+D, pressed by the author), but raising with `HWND_TOP` is
+  not enough: about 85-200 ms later the shell lifts the desktop again (hidden in 2 of 3 presses). Raising with
+  **`HWND_TOPMOST` while Progman/WorkerW is the foreground window** kept the widget visible on all 3 presses (author
+  confirmed by eye); when any other window comes to the front, the widget goes back to its resting place (placing it
+  after a non-topmost window also drops the topmost flag). Event-driven, no polling. The real thing must not lower on
+  Veneer's own windows becoming foreground (the spike lowered when its second test window took the foreground).
+- **Explorer restart:** the widget stays visible; the shell window gets a new handle; `TaskbarCreated` arrives
+  ~1.5 s after the new desktop window, and a re-settle then puts the widget back above it.
+- **Input:** clicks reach a `WS_EX_NOACTIVATE` widget. Keyboard needs activation, so text editing (the note) opens
+  in a panel that may activate, as in the bar.
+- `Shell.Application.ToggleDesktop()` from a script is not a reliable stand-in for Win+D (often does nothing):
+  Win+D checks need a real key press.
+
+Outcome: desktop widgets are possible with plain top-level windows: rest above the shell window, `HWND_TOPMOST` while
+the desktop is the foreground window, re-settle on `TaskbarCreated`. Untested: multi-monitor, virtual desktops, DPI
+other than 100%, a full-screen game in front.
+
 ## 2026-12-16: Widget look and the catalog panel (11b)
 
 - **Strip remade after the author's reference bar** (author's choice over a new theme or the local theme only). The

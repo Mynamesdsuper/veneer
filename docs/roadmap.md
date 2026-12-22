@@ -400,7 +400,9 @@ Not built yet. The theme format already leaves room for these.
 
 **Desktop**
 - [ ] Desktop widgets: calendar, weather, battery, photos. The user places, sizes and removes them on the desktop
-      and saves the setup per profile; the theme styles them. (Wanted by the author, 2026-12-03.)
+      and saves the setup per profile; the theme styles them. (Wanted by the author, 2026-12-03.) Spike 12a done:
+      plain top-level windows can live on the desktop, Win+D included
+      ([decision](decisions.md#2026-12-22-desktop-widgets-spike-12a)).
 
 **Bar widgets** (a taskbar the user builds from widgets)
 - [x] Widget modules for bars, shown as tiles: the user picks which widgets, their order and size, and saves
