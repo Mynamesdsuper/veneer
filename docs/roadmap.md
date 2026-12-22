@@ -467,6 +467,9 @@ Not built yet. The theme format already leaves room for these.
 - [ ] Theme store: browse, preview and install themes from inside the app, from an index on GitHub. Installs go through
       the same checks as a `.zip` install. Wanted by the author, 2026-12-03.
 - [ ] More official themes.
+- [ ] A bundled theme in the Frutiger Aero style, after the stable release (author, 2026-12-22): glossy glass, water
+      and sky, original art only (nothing from Windows Vista or 7) and a name of its own (Frutiger is a commercial
+      font, Aero was Microsoft's design name). Needs a gradient fill and a gloss effect in the theme format.
 
 **From Glassline** (look only, see [Ideas from Glassline](#ideas-from-glassline))
 - [ ] Step aside for games: hide the bars and the dock on the display where a game from a list runs; offer the games
