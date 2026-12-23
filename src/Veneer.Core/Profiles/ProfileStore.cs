@@ -93,6 +93,20 @@ public sealed class ProfileStore(string root)
         set => WriteSetting("checkForUpdates", value);
     }
 
+    /// <summary>Weather cards may ask Open-Meteo (Settings › General). Off by default.</summary>
+    public bool WeatherEnabled
+    {
+        get => ReadSettings()?["weatherEnabled"] is JsonValue v && v.TryGetValue(out bool b) && b;
+        set => WriteSetting("weatherEnabled", value);
+    }
+
+    /// <summary>Desktop cards snap to a grid while they are moved. Off by default.</summary>
+    public bool DesktopGrid
+    {
+        get => ReadSettings()?["desktopGrid"] is JsonValue v && v.TryGetValue(out bool b) && b;
+        set => WriteSetting("desktopGrid", value);
+    }
+
     /// <summary>When the update check last ran, successful or not.</summary>
     public DateTimeOffset? LastUpdateCheck
     {

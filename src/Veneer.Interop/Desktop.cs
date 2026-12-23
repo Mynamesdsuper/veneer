@@ -15,6 +15,18 @@ public static class Monitors
     /// <summary>The primary monitor: full bounds in physical pixels and its effective DPI (96 = 100%).</summary>
     public static MonitorInfo Primary() => Describe(PInvoke.MonitorFromPoint(default, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTOPRIMARY)).Info;
 
+    /// <summary>The mouse pointer on the screen, in physical pixels.</summary>
+    public static (int X, int Y) CursorPosition() => PInvoke.GetCursorPos(out var p) ? (p.X, p.Y) : default;
+
+    /// <summary>The primary monitor without the reserved strips (taskbar, app bars), in physical pixels.</summary>
+    public static unsafe PixelRect PrimaryWorkArea()
+    {
+        var info = new MONITORINFO { cbSize = (uint)sizeof(MONITORINFO) };
+        PInvoke.GetMonitorInfo(PInvoke.MonitorFromPoint(default, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTOPRIMARY), &info);
+        var r = info.rcWork;
+        return new PixelRect(r.left, r.top, r.right, r.bottom);
+    }
+
     /// <summary>Every monitor, for the diagnostics report.</summary>
     public static unsafe IReadOnlyList<(MonitorInfo Info, bool Primary)> All()
     {

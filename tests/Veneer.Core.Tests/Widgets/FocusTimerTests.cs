@@ -4,6 +4,22 @@ namespace Veneer.Core.Tests.Widgets;
 
 public class FocusTimerTests
 {
+    [Fact]
+    public void Progress_follows_the_running_or_paused_phase()
+    {
+        var now = new DateTimeOffset(2026, 12, 22, 12, 0, 0, TimeSpan.Zero);
+        var timer = new FocusTimer(new FocusSettings(20, 10, 1), () => now);
+        Assert.Equal(0, timer.Progress);
+        timer.Play();
+        now = now.AddMinutes(5);
+        Assert.Equal(0.25, timer.Progress, 6);
+        timer.Pause();
+        now = now.AddMinutes(5);
+        Assert.Equal(0.25, timer.Progress, 6);
+        timer.Skip();
+        Assert.Equal(1, timer.Progress);
+    }
+
     DateTimeOffset now = new(2026, 12, 12, 9, 0, 0, TimeSpan.Zero);
 
     FocusTimer New(FocusSettings? settings = null) => new(settings ?? new FocusSettings(), () => now);

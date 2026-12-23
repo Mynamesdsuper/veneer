@@ -49,7 +49,8 @@ tiles, Focus and date and time.
 
 ![Widget catalog](docs/screenshots/widget-catalog.png)
 **Widget catalog**: a panel that comes out of the bar, in the bar's glass. Drag a widget into the bar, pick its size,
-or drag the bar's items to move or remove them.
+or drag the bar's items to move or remove them. Its Desktop tab adds widgets to the desktop; with a dock, it comes out
+of the dock.
 
 ### A personal theme
 
@@ -109,6 +110,7 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | Background apps: a bar module that opens the apps' notification-area icons as tiles, a list or a grid, and passes clicks to them | ✅ Done (block 10b): a separate tray host process, no code in other apps. Taskbar restore checked with the host running (exit, kill, host killed, Explorer restart) |
 | Identity: Veneer's own look for its windows and icons (glass with a calm tone, logo, Nunito), chosen in Settings › General › Appearance | ✅ Done. Text contrast checked by unit tests for every style, tone and mode |
 | Bar widgets: date and time, Focus timer, note, quick toggles, photo, and battery or clock as tiles; a widget catalog, a panel that comes out of the bar in its glass, to drag them into a bar, move, resize and remove them, saved per profile | ✅ In the app (blocks 11 and 11b). The catalog's edits, the saved layout and the in-place bar update are checked by self-tests; the panel was checked on screen; dragging with the mouse still to be tried by hand |
+| Desktop widgets: date and time, weather and Focus as glass cards on the desktop, dragged, sized and removed by the user (snap guides or a grid, mouse or keyboard), saved per profile | ✅ In the app (block 12), not released yet. Primary monitor only. Dragging, the grid, Win+D, the weather city and Focus tried by hand; the weather after sleep, an Explorer restart and 125% scaling with cards still to be tried |
 | Multi-monitor, ARM64 | ❔ Not verified yet (display scaling checked at 125%) |
 
 ✅ done · ⚠️ partly done · 🧪 proven in a spike, not in the app yet · ⏳ planned · ❔ not verified
@@ -134,13 +136,19 @@ Veneer is built around a different idea:
 A fair question for anything that hides your taskbar. You do not have to trust the author: the code is MIT and
 every claim below can be checked in it.
 
-- **No network unless you turn it on.** No telemetry, no accounts. The only connection is the update check, off by
-  default (Settings › General): at most once a day, or when you press "Check now", Veneer asks
+- **No network unless you turn it on.** No telemetry, no accounts. There are only two connections, the update check and
+  the weather, both off by default (Settings › General).
+- **The update check:** at most once a day, or when you press "Check now", Veneer asks
   `api.github.com/repos/Mynamesdsuper/veneer/releases/latest` for the newest release. The request carries nothing but
   the User-Agent `Veneer/<version>` (GitHub sees your IP address, as with any web request). A newer version only
   shows a notice. If the release is signed with the author's key, Veneer then downloads it from GitHub (the zip and its
   `.sig`) and checks the signature before unpacking anything; it installs only when you pick "Restart to update", and
   puts the old version back if the new one does not start. An unsigned or changed release is never installed.
+- **The weather**, only after you turn it on for a weather card: Veneer sends the city name you type and the app's
+  language to `geocoding-api.open-meteo.com`, then every 30 minutes, and when the PC wakes up, that place's position and
+  °C or °F to `api.open-meteo.com`. Nothing else but the User-Agent `Veneer/<version>` (Open-Meteo sees your IP address, as with any
+  web request). [Weather data by Open-Meteo.com](https://open-meteo.com/), licensed under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); temperatures are rounded.
 - **No administrator rights.** Veneer runs as your user. No services, no drivers, no scheduled tasks.
 - **Nothing inside other apps.** Veneer never loads code into other processes and never reads other apps' menus.
   It only lists their windows and reads the apps' names, icons and window titles, to show them in the dock and the bar.
@@ -160,7 +168,7 @@ every claim below can be checked in it.
 
 ## Testing and stability
 
-- **362 unit tests** for the theme engine, overrides, profiles, layout, dock logic and file safety, run by CI on
+- **797 unit tests** for the theme engine, overrides, profiles, layout, dock logic, widgets, weather and file safety, run by CI on
   every push.
 - **Every exit path of the taskbar** was tested on a real PC: normal exit, unhandled exception, `FailFast`,
   `taskkill /f`, "End process tree", Explorer restart. The results are in [docs/decisions.md](docs/decisions.md).
@@ -212,7 +220,7 @@ share of the whole machine, as Task Manager shows it. Start-up (the first 10 sec
 | 8 | Bundled themes | ✅ |
 | 9 | Polish, reduced effects, stability checks, documentation, first release | ✅ |
 
-**Later:** a frosted "glass material" option, desktop widgets (calendar, weather, battery, photos), more bar widgets, a launcher,
+**Later:** a frosted "glass material" option, more widgets for the desktop (calendar, battery, photos) and the bars, a launcher,
 live window previews, a live theme editor, an in-app theme gallery, automatic profile switching, accent color from
 the wallpaper, full multi-monitor support. Every feature, phase by phase, with its checkbox:
 [docs/roadmap.md](docs/roadmap.md).

@@ -46,14 +46,15 @@ public static class BarLayout
         return new BarLists(Pick("start"), Pick("center"), Pick("end"));
     }
 
-    public static BarLists Insert(BarLists lists, BarGroup group, int index, string module, WidgetSize? size)
+    /// <summary><paramref name="focusId"/> (see <see cref="WidgetModules.SharedFocusId"/>) applies to Focus only.</summary>
+    public static BarLists Insert(BarLists lists, BarGroup group, int index, string module, WidgetSize? size, string? focusId = null)
     {
         var copy = lists.Copy();
         var entry = new JsonObject { ["module"] = module };
         if (size is { } s && WidgetModules.Sizable.Contains(module))
             entry["size"] = Name(s);
         if (WidgetModules.Stateful.Contains(module))
-            entry["id"] = WidgetId.New();
+            entry["id"] = module == "focus" && focusId is not null ? focusId : WidgetId.New();
         var list = copy[group];
         list.Insert(Math.Clamp(index, 0, list.Count), entry);
         return copy;
@@ -126,7 +127,7 @@ public static class BarLayout
     public static bool Reset(string overridesPath, string surfaceId, out string? error) =>
         OverridesFile.TrySetSurfaceValues(overridesPath, surfaceId, Keys.ToDictionary(k => k, _ => (JsonNode?)null), out error);
 
-    static string Name(WidgetSize size) => size.ToString().ToLowerInvariant();
+    internal static string Name(WidgetSize size) => size.ToString().ToLowerInvariant();
 }
 
 /// <summary>Ids that keep a widget's data apart from another of the same kind.</summary>

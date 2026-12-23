@@ -17,6 +17,9 @@ public static class SurfaceWindow
     const int WM_NCACTIVATE = 0x0086;
     const uint DWMWA_COLOR_NONE = 0xFFFFFFFE;
 
+    // Without WS_SYSMENU Windows can never show its own window menu (Move, Size, Close...) over a surface.
+    const nint SystemMenuStyles = (nint)(WINDOW_STYLE.WS_SYSMENU | WINDOW_STYLE.WS_MINIMIZEBOX | WINDOW_STYLE.WS_MAXIMIZEBOX);
+
     /// <summary>
     /// Above this radius DWM cannot round the window, and its backdrop and frame fill the whole rectangle whatever
     /// the window region or alpha: such surfaces must be per-pixel transparent (see <see cref="GlassPlate"/>).
@@ -26,8 +29,7 @@ public static class SurfaceWindow
     public static unsafe void Apply(nint hwnd, bool blur, int cornerRadiusPx)
     {
         var h = (HWND)hwnd;
-        const nint dropStyles = (nint)(WINDOW_STYLE.WS_SYSMENU | WINDOW_STYLE.WS_MINIMIZEBOX | WINDOW_STYLE.WS_MAXIMIZEBOX);
-        PInvoke.SetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_STYLE, PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_STYLE) & ~dropStyles);
+        PInvoke.SetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_STYLE, PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_STYLE) & ~SystemMenuStyles);
         PInvoke.SetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE,
             PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE) | (nint)(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW | WINDOW_EX_STYLE.WS_EX_NOACTIVATE));
 
@@ -94,10 +96,11 @@ public static class SurfaceWindow
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     static extern bool SetWindowCompositionAttribute(nint hwnd, ref CompositionData data);
 
-    /// <summary>For a plain overlay window (no blur): hidden from Alt+Tab, never activated.</summary>
+    /// <summary>For a plain overlay window (no blur): hidden from Alt+Tab, never activated, no system menu.</summary>
     public static void MakeOverlay(nint hwnd)
     {
         var h = (HWND)hwnd;
+        PInvoke.SetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_STYLE, PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_STYLE) & ~SystemMenuStyles);
         PInvoke.SetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE,
             PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE) | (nint)(WINDOW_EX_STYLE.WS_EX_TOOLWINDOW | WINDOW_EX_STYLE.WS_EX_NOACTIVATE));
     }
@@ -121,6 +124,98 @@ public static class SurfaceWindow
     /// <summary>Moves a window and puts it at the top of the topmost band, without activating it.</summary>
     public static void PlaceTopmost(nint hwnd, PixelRect bounds) =>
         PInvoke.SetWindowPos((HWND)hwnd, (HWND)(nint)(-1) /* HWND_TOPMOST */, bounds.Left, bounds.Top, bounds.Width, bounds.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+
+    /// <summary>
+    /// The opacity of a whole window (not a per-pixel transparent one): no repaint, only composition. A WPF window must
+    /// pass its messages to <see cref="KeepLayered"/> first, or the call does nothing and the window stays opaque.
+    /// </summary>
+    public static void SetAlpha(nint hwnd, byte alpha)
+    {
+        var h = (HWND)hwnd;
+        nint style = PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        if ((style & (nint)WINDOW_EX_STYLE.WS_EX_LAYERED) == 0)
+            PInvoke.SetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, style | (nint)WINDOW_EX_STYLE.WS_EX_LAYERED);
+        PInvoke.SetLayeredWindowAttributes(h, default, alpha, LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA);
+    }
+
+    const int WM_STYLECHANGING = 0x007C;
+
+    /// <summary>
+    /// Call first for every message of a WPF window given <see cref="SetAlpha"/>. WPF takes WS_EX_LAYERED out of every
+    /// extended-style change of a window without AllowsTransparency, and Window.Show writes its own copy of the style
+    /// without it (measured: the bit was gone right after SetWindowLongPtr, and again after Show). True when it kept
+    /// the bit: the message is handled and must not reach WPF.
+    /// </summary>
+    public static unsafe bool KeepLayered(int msg, nint wParam, nint lParam)
+    {
+        if (msg != WM_STYLECHANGING || wParam != (nint)WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE)
+            return false;
+        ((STYLESTRUCT*)lParam)->styleNew |= (uint)WINDOW_EX_STYLE.WS_EX_LAYERED;
+        return true;
+    }
+
+    /// <summary>Whether a window is layered, and its <see cref="SetAlpha"/> alpha (-1: none). For self-tests.</summary>
+    public static unsafe (bool Layered, int Alpha) LayeredAlpha(nint hwnd)
+    {
+        var h = (HWND)hwnd;
+        bool layered = (PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE) & (nint)WINDOW_EX_STYLE.WS_EX_LAYERED) != 0;
+        byte alpha;
+        LAYERED_WINDOW_ATTRIBUTES_FLAGS flags;
+        bool read = PInvoke.GetLayeredWindowAttributes(h, null, &alpha, &flags)
+            && flags.HasFlag(LAYERED_WINDOW_ATTRIBUTES_FLAGS.LWA_ALPHA);
+        return (layered, read ? alpha : -1);
+    }
+
+    /// <summary>Moves a window and puts it at the top of its band (topmost or not), without activating it.</summary>
+    public static void PlaceTop(nint hwnd, PixelRect bounds) =>
+        PInvoke.SetWindowPos((HWND)hwnd, default /* HWND_TOP */, bounds.Left, bounds.Top, bounds.Width, bounds.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+
+    // Documented with ITaskbarList2::MarkFullscreenWindow: the shell does not take a window with it for a full-screen app.
+    const string NonRude = "NonRudeHWND";
+
+    /// <summary>
+    /// For a window that covers the monitor without being a full-screen app: bars and taskbars stay. Set it before the
+    /// window shows, and take it off (<paramref name="on"/> false) before the window is destroyed.
+    /// </summary>
+    public static unsafe void NotFullScreen(nint hwnd, bool on)
+    {
+        fixed (char* name = NonRude)
+        {
+            if (on)
+                PInvoke.SetProp((HWND)hwnd, new PCWSTR(name), new HANDLE((void*)1));
+            else
+                PInvoke.RemoveProp((HWND)hwnd, new PCWSTR(name));
+        }
+    }
+
+    /// <summary>Puts a window (and the windows it owns) at the top of the topmost band, where it is, not activated.</summary>
+    public static void Raise(nint hwnd) =>
+        PInvoke.SetWindowPos((HWND)hwnd, (HWND)(nint)(-1) /* HWND_TOPMOST */, 0, 0, 0, 0,
+            SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+
+    /// <summary>Moves and resizes a window, keeping its place in the z-order.</summary>
+    public static void Move(nint hwnd, PixelRect bounds) =>
+        PInvoke.SetWindowPos((HWND)hwnd, default, bounds.Left, bounds.Top, bounds.Width, bounds.Height,
+            SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+
+    /// <summary>Moves and resizes two stacked windows in one screen update, keeping their places in the z-order.</summary>
+    public static void Move(nint first, nint second, PixelRect bounds)
+    {
+        const SET_WINDOW_POS_FLAGS flags = SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE;
+        var batch = PInvoke.BeginDeferWindowPos(2);
+        if (!batch.IsNull)
+            batch = PInvoke.DeferWindowPos(batch, (HWND)first, default, bounds.Left, bounds.Top, bounds.Width, bounds.Height, flags);
+        if (!batch.IsNull)
+            batch = PInvoke.DeferWindowPos(batch, (HWND)second, default, bounds.Left, bounds.Top, bounds.Width, bounds.Height, flags);
+        if (!batch.IsNull)
+        {
+            PInvoke.EndDeferWindowPos(batch);
+            return;
+        }
+
+        Move(first, bounds); // out of memory for the batch: one after the other
+        Move(second, bounds);
+    }
 
     /// <summary>
     /// Turns off DWM's window shadow: a forced-active bar would otherwise cast a dark band about 60 px deep onto the

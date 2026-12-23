@@ -23,7 +23,8 @@ namespace Veneer.App;
 /// module also needs its bar, the window tracker, where the user's overrides go and the monitor DPI.
 /// </summary>
 sealed record ModuleContext(Theme Theme, Edge Edge, BarSurface? Bar = null, AppWindowTracker? Apps = null, string? OverridesPath = null, uint Dpi = 96,
-    Veneer.Core.Widgets.WidgetState? State = null)
+    Veneer.Core.Widgets.WidgetState? State = null, DesktopSurface? Desktop = null, Veneer.Core.Themes.WidgetSize? Card = null,
+    Action<ContextMenu>? CardMenu = null)
 {
     public bool Horizontal => Edge is Edge.Top or Edge.Bottom;
 }
@@ -46,6 +47,7 @@ static class Modules
         ["battery"] = (spec, ctx) => new BatteryModule(spec, ctx),
         ["date-time"] = (spec, ctx) => new DateTimeWidget(spec, ctx),
         ["focus"] = (spec, ctx) => new FocusWidget(spec, ctx),
+        ["weather"] = (spec, ctx) => ctx.Card is null ? null : new WeatherWidget(spec, ctx),
         ["note"] = (spec, ctx) => new NoteWidget(spec, ctx),
         ["photo"] = (spec, ctx) => new PhotoWidget(spec, ctx),
         ["quick-toggles"] = (spec, ctx) => new QuickTogglesWidget(spec, ctx),
@@ -79,15 +81,31 @@ static class Modules
     /// <summary>Whether the widget catalog can open now (a theme from a folder, loaded without errors).</summary>
     public static Func<bool>? CanEditWidgets { get; set; }
 
-    /// <summary>Adds "Edit widgets…" at the end of a bar menu (horizontal bars only: widgets go in top and bottom bars).</summary>
+    /// <summary>Opens desktop widget editing; set by the app.</summary>
+    public static Action? EditDesktop { get; set; }
+
+    /// <summary>
+    /// Adds "Edit widgets…" at the end of a desktop card's menu or of a bar menu (horizontal bars only: widgets go in
+    /// top and bottom bars).
+    /// </summary>
     public static void AddEditWidgets(ContextMenu menu, ModuleContext ctx)
     {
-        if (EditWidgets is not { } edit || CanEditWidgets?.Invoke() != true || ctx.Bar is not { } bar || !ctx.Horizontal)
+        Action open;
+        if (CanEditWidgets?.Invoke() != true)
+            return;
+        if (ctx.Card is not null)
+            open = () => EditDesktop?.Invoke();
+        else if (EditWidgets is { } edit && ctx.Bar is { } bar && ctx.Horizontal)
+            open = () => edit(bar.Id);
+        else
             return;
         if (menu.Items.Count > 0)
             menu.Items.Add(new Separator());
-        menu.Items.Add(Item(Strings.EditWidgets, () => edit(bar.Id)));
+        menu.Items.Add(Item(Strings.EditWidgets, open));
     }
+
+    /// <summary>The weather cards' data; set by the app at start.</summary>
+    public static WeatherService? Weather { get; set; }
 
     /// <summary>Wi-Fi and Bluetooth for the quick toggles; set by the app at start.</summary>
     public static IRadios? Radios { get; set; }

@@ -132,6 +132,19 @@ public static class SurfaceLayout
         return 1 - u * u * u;
     }
 
+    /// <summary>How fast <see cref="EaseSoft"/> starts, against 1 for <see cref="EaseOut"/> (author's pick by eye).</summary>
+    public const double SoftStart = 0.1;
+
+    /// <summary>
+    /// The same soft landing with a gentle start, for a large shape that grows: the cubic Bezier (1/3, SoftStart), (2/3, 1).
+    /// </summary>
+    public static double EaseSoft(double t)
+    {
+        t = Math.Clamp(t, 0, 1);
+        double u = 1 - t;
+        return 3 * u * u * t * SoftStart + 3 * u * t * t + t * t * t;
+    }
+
     /// <summary>Converts device-independent pixels to physical pixels for a monitor DPI (96 = 100%).</summary>
     public static int ToPhysical(double dips, uint dpi) => (int)Math.Round(dips * dpi / 96.0, MidpointRounding.AwayFromZero);
 }

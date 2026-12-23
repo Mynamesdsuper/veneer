@@ -1,9 +1,15 @@
 #if DEBUG
 using System.Globalization;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
 using System.Diagnostics;
 using System.Windows.Threading;
 using Veneer.Core;
+using Veneer.Core.Desktop;
+using Veneer.Core.Layout;
+using Veneer.Interop;
 using Veneer.Core.Themes;
 using Veneer.Core.Widgets;
 
@@ -13,7 +19,7 @@ namespace Veneer.App;
 /// Debug builds only: drives the running app from the command line, without simulated input. Steps run in order:
 /// <c>wait:&lt;seconds&gt;</c>, <c>menu</c> (open the logo menu), <c>close-menu</c>, <c>screenshot</c>,
 /// <c>dock-click</c>, <c>dock-close</c>, <c>dock-pin</c>, <c>dock-unpin</c>, <c>dock-menu</c> with <c>:&lt;text&gt;</c>
-/// (the first dock icon whose key contains the text), <c>demo</c> (dock shows pinned apps only), <c>dock-hover:&lt;0..1|off&gt;</c>, <c>dock-reveal:on|off</c>, <c>dock-sweep</c> (magnification frame rate), <c>app</c> (start winver.exe so the foreground app changes; it holds no user data; again for a second window), <c>close-app</c> (closes them all), <c>dock-shot</c> (the dock icons drawn by WPF: no other window), <c>bar-render</c> (the first bar's modules drawn by WPF on grey), <c>widget-catalog:&lt;bar id&gt;</c>, <c>widget-add:&lt;start|center|end&gt;:&lt;index&gt;:&lt;module&gt;[:&lt;size&gt;]</c>, <c>widget-move:&lt;group&gt;:&lt;index&gt;:&lt;group&gt;:&lt;index&gt;</c>, <c>widget-remove:&lt;group&gt;:&lt;index&gt;</c>, <c>widget-size:&lt;group&gt;:&lt;index&gt;:&lt;size&gt;</c>, <c>widget-reset</c>, <c>widget-catalog-shot</c>, <c>widget-catalog-close</c> (the widget catalog, Debug), <c>widget-note:&lt;text, | for a new line&gt;</c> (types into the first note widget), <c>menu-shot</c> (the open menu, drawn by WPF), <c>menu-count</c> (its item count to the log), <c>tray-open</c> (the first background apps panel; <c>menu-shot</c> draws it), <c>trash-drop:&lt;path, with | for the drive colon&gt;</c> (as if dropped on the Recycle Bin item), <c>crash</c> (unhandled exception), <c>stall:&lt;ms&gt;</c> (blocks the UI thread, for the stall watch), <c>gc</c> (full collection, then memory to the log), <c>menu-item:&lt;text&gt;</c> (clicks the open menu's first item containing the text), <c>veneer-menu</c> (Veneer's own menu at the mouse, as from the notification-area icon),
+/// (the first dock icon whose key contains the text), <c>demo</c> (dock shows pinned apps only), <c>dock-hover:&lt;0..1|off&gt;</c>, <c>dock-reveal:on|off</c>, <c>dock-sweep</c> (magnification frame rate), <c>app</c> (start winver.exe so the foreground app changes; it holds no user data; again for a second window), <c>close-app</c> (closes them all), <c>dock-shot</c> (the dock icons drawn by WPF: no other window), <c>bar-render</c> (the first bar's modules drawn by WPF on grey), <c>widget-catalog:&lt;bar id&gt;</c>, <c>widget-add:&lt;start|center|end&gt;:&lt;index&gt;:&lt;module&gt;[:&lt;size&gt;]</c>, <c>widget-move:&lt;group&gt;:&lt;index&gt;:&lt;group&gt;:&lt;index&gt;</c>, <c>widget-remove:&lt;group&gt;:&lt;index&gt;</c>, <c>widget-size:&lt;group&gt;:&lt;index&gt;:&lt;size&gt;</c>, <c>widget-reset</c>, <c>widget-catalog-shot</c>, <c>widget-catalog-close</c> (the widget catalog, Debug), <c>catalog:desktop</c> (the catalog's Desktop tab, as "Edit desktop widgets…"), <c>catalog-add-desktop:&lt;module&gt;:&lt;size&gt;</c> (as Enter on its card), <c>catalog-frames</c> (opens and closes it once; with <c>--frame-log</c> logs the step times), <c>close-catalog</c> (as Done), <c>catalog-cancel</c> (opens the Desktop tab and closes it at once), <c>catalog-tab:bar|desktop</c> (as its tabs), <c>widget-note:&lt;text, | for a new line&gt;</c> (types into the first note widget), <c>menu-shot</c> (the open menu, drawn by WPF), <c>menu-count</c> (its item count to the log), <c>tray-open</c> (the first background apps panel; <c>menu-shot</c> draws it), <c>trash-drop:&lt;path, with | for the drive colon&gt;</c> (as if dropped on the Recycle Bin item), <c>crash</c> (unhandled exception), <c>stall:&lt;ms&gt;</c> (blocks the UI thread, for the stall watch), <c>gc</c> (full collection, then memory to the log), <c>menu-item:&lt;text&gt;</c> (clicks the open menu's first item containing the text), <c>veneer-menu</c> (Veneer's own menu at the mouse, as from the notification-area icon),
 /// <c>profile:&lt;name&gt;</c>, <c>theme:&lt;folder name&gt;</c>, <c>autostart:on|off</c> (writes HKCU Run),
 /// <c>settings[:&lt;page id&gt;]</c>, <c>settings-shot</c> (the settings window only), <c>settings-render</c> (the same, drawn by WPF
 /// instead of copied from the screen: no other window can show in it; no frame shadow or rounded corners),
@@ -25,7 +31,17 @@ namespace Veneer.App;
 /// <c>pin-offer-import</c>, <c>pin-offer-close</c>, <c>update-check</c> (one real request to GitHub),
 /// <c>radio:wifi|bluetooth[:on|off]</c> (log or set a radio; never turn off the network a remote session uses), <c>update-pretend:&lt;version&gt;</c> (as if that release were out: notice, menu item, Settings line; no network),
 /// <c>update-local:&lt;version&gt;:&lt;folder&gt;</c> (downloads that release from a folder holding its zip and a .sig made with
-/// <c>VENEER_UPDATE_TEST_KEY</c>; write a drive colon as <c>|</c>), <c>update-apply</c> (restarts into it; run from a copy, not the build output), <c>culture:&lt;name&gt;</c> (e.g. <c>en-US</c>: UI texts and clock), <c>quit</c>.
+/// <c>VENEER_UPDATE_TEST_KEY</c>; write a drive colon as <c>|</c>), <c>update-apply</c> (restarts into it; run from a copy, not the build output), <c>culture:&lt;name&gt;</c> (e.g. <c>en-US</c>: UI texts and clock), <c>quit</c>,
+/// <c>weather-canned:&lt;path, with | for the drive colon&gt;</c> (every weather card shows that forecast answer; no network),
+/// <c>focus-both</c> (a bar and a card Focus with one id, off screen; logs both times after 2 s),
+/// <c>desktop-add:&lt;module&gt;:&lt;size&gt;:&lt;anchor&gt;:&lt;x&gt;:&lt;y&gt;</c> (saves a desktop card, DIP from that corner of the work area),
+/// <c>desktop-shot</c> (each card drawn by WPF on grey), <c>desktop-workarea:&lt;w&gt;x&lt;h&gt;</c> (places the cards in that work area and logs their bounds),
+/// <c>desktop-resize:&lt;n&gt;:&lt;size&gt;</c> (card n from 0, in the order added),
+/// <c>desktop-edit:on|off</c>, <c>desktop-grid:on|off</c> (saved in settings.json),
+/// <c>desktop-drag:&lt;id or n&gt;:&lt;dx&gt;:&lt;dy&gt;[:alt]</c> (editing only: moves the card by that many DIP as a mouse drag would
+/// and saves; the log has the stored anchor, x, y and guides), <c>desktop-remove:&lt;id or n&gt;</c>,
+/// <c>desktop-screen</c> (a screen copy of each card's area, with whatever covers it: run <c>show-desktop</c> first),
+/// <c>desktop-probe:&lt;seconds&gt;</c> (one glass window pair kept at the desktop's z-order; logs on every foreground change).
 /// Example: <c>--self-test "wait:2,menu,wait:1,screenshot,close-menu,wait:1,quit"</c>.
 /// </summary>
 static class SelfTest
@@ -78,7 +94,32 @@ static class SelfTest
                         app.SaveRendering(view, new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x50, 0x56, 0x5E)));
                     break;
                 case ["widget-catalog", var id]:
-                    app.OpenWidgetCatalog(id);
+                    app.OpenWidgetCatalog(id, CatalogTab.Bar);
+                    break;
+                case ["catalog", "desktop"]:
+                    app.EditDesktopWidgets();
+                    next = TimeSpan.FromSeconds(1);
+                    break;
+                case ["catalog-add-desktop", var module, var size]:
+                    WidgetCatalog.Current?.AddDesktop(module, Enum.Parse<WidgetSize>(size, ignoreCase: true));
+                    next = TimeSpan.FromSeconds(1.5); // the save and the overrides reload
+                    break;
+                case ["catalog-frames"]:
+                    CatalogFrames(app);
+                    next = TimeSpan.FromSeconds(3); // so a following step does not cut it short
+                    break;
+                case ["catalog-cancel"]:
+                    app.OpenWidgetCatalog(null, CatalogTab.Desktop);
+                    WidgetCatalog.Current?.Dismiss(); // before the dock window has grown
+                    next = TimeSpan.FromSeconds(1);
+                    break;
+                case ["close-catalog"]:
+                    WidgetCatalog.Current?.Dismiss();
+                    next = TimeSpan.FromSeconds(1); // the glass goes back into the bar
+                    break;
+                case ["catalog-tab", var name]:
+                    WidgetCatalog.Current?.ShowTab(Enum.Parse<CatalogTab>(name, ignoreCase: true));
+                    next = TimeSpan.FromSeconds(1.5); // it may close and open again elsewhere
                     break;
                 case ["widget-add", var group, var index, var module]:
                     WidgetCatalog.Current?.AddWidget(GroupOf(group), int.Parse(index, CultureInfo.InvariantCulture), module, null);
@@ -108,6 +149,75 @@ static class SelfTest
                     break;
                 case ["widget-note", var text]:
                     app.Bars.Select(b => b.FindModule<NoteWidget>()).FirstOrDefault(m => m is not null)?.Write(text.Replace('|', '\n'));
+                    break;
+                case ["weather-canned", var path]:
+                    app.Weather.Canned(System.IO.File.ReadAllText(path.Replace('|', ':')));
+                    break;
+                case ["focus-both"]:
+                    FocusBoth(app);
+                    next = TimeSpan.FromSeconds(2.5); // so a following "quit" does not cut it short
+                    break;
+                case ["desktop-add", var module, var size, var anchor, var x, var y]:
+                    app.Cards.Add(module, Enum.Parse<WidgetSize>(size, ignoreCase: true), Enum.Parse<CardAnchor>(anchor.Replace("-", ""), ignoreCase: true),
+                        double.Parse(x, CultureInfo.InvariantCulture), double.Parse(y, CultureInfo.InvariantCulture));
+                    next = TimeSpan.FromSeconds(1.5); // the overrides reload builds the card
+                    break;
+                case ["desktop-shot"]:
+                    foreach (var card in app.Cards.Windows)
+                        app.SaveRendering(card.Drawing, new SolidColorBrush(Color.FromRgb(0x50, 0x56, 0x5E)), $"-{card.Card.Spec.Module}-{card.Card.Spec.Size}-{card.Id}");
+                    break;
+                case ["desktop-resize", var index, var size]:
+                    app.Cards.Resize(app.Cards.Windows[int.Parse(index, CultureInfo.InvariantCulture)].Id, Enum.Parse<WidgetSize>(size, ignoreCase: true));
+                    next = TimeSpan.FromSeconds(1.5); // the overrides reload resizes the card
+                    break;
+                case ["desktop-edit", var on]:
+                    if (on == "on")
+                        app.Cards.BeginEdit();
+                    else
+                        app.Cards.EndEdit();
+                    break;
+                case ["desktop-grid", var on]:
+                    app.Cards.Grid = on == "on";
+                    break;
+                case ["desktop-drag", var card, var dx, var dy, .. var rest] when rest is [] or ["alt"]:
+                    if (app.Cards.Editing)
+                    {
+                        app.Cards.DragStart(CardId(app, card));
+                        app.Cards.DragTo(new Vector(double.Parse(dx, CultureInfo.InvariantCulture), double.Parse(dy, CultureInfo.InvariantCulture)), rest.Length > 0);
+                        app.Cards.DragEnd();
+                        next = TimeSpan.FromSeconds(1.5); // the save and the overrides reload
+                    }
+                    else
+                    {
+                        Log.Write("self-test: desktop-drag needs desktop-edit:on");
+                    }
+
+                    break;
+                case ["desktop-remove", var card]:
+                    app.Cards.Remove(CardId(app, card));
+                    next = TimeSpan.FromSeconds(1.5);
+                    break;
+                case ["desktop-screen"]:
+                    // What is really on screen: a drawing of the visual would not show a layered window left blank.
+                    double dip = Monitors.Primary().Dpi / 96.0;
+                    foreach (var card in app.Cards.Windows)
+                    {
+                        var r = card.Bounds;
+                        app.SaveScreenshot(new PixelRect((int)(r.Left * dip), (int)(r.Top * dip), (int)(r.Right * dip), (int)(r.Bottom * dip)),
+                            $"-screen-{card.Card.Spec.Module}-{card.Card.Spec.Size}-{card.Id}");
+                        Log.Write($"self-test: card {card.Id}: {card.Diagnose()}");
+                    }
+
+                    break;
+                case ["desktop-workarea", var area] when area.Split('x') is [var w, var h]:
+                    app.Cards.OnWorkAreaChanged(new DipRect(0, 0, double.Parse(w, CultureInfo.InvariantCulture), double.Parse(h, CultureInfo.InvariantCulture)));
+                    foreach (var card in app.Cards.Windows)
+                        Log.Write($"self-test: card {card.Card.Spec.Module} {card.Card.Spec.Size} {card.Id}: {card.Bounds} (DIP)");
+                    break;
+                case ["desktop-probe", var seconds]:
+                    var probeTime = TimeSpan.FromSeconds(double.Parse(seconds, CultureInfo.InvariantCulture));
+                    DesktopProbe(app, probeTime);
+                    next = probeTime + TimeSpan.FromSeconds(0.5); // so a following "quit" does not cut it short
                     break;
                 case ["app"]:
                     started.Add(Process.Start("winver.exe"));
@@ -170,7 +280,7 @@ static class SelfTest
                     foreach (var bar in app.Bars)
                         Log.Write($"self-test: bar {bar.Bar.Id} revealed = {bar.Revealed}, visible = {bar.IsVisible}, bounds = {bar.Bounds}");
                     if (app.FirstDock is { } d)
-                        Log.Write($"self-test: dock revealed = {d.Revealed}, visible = {d.IsVisible}, bounds = {d.Bounds}");
+                        Log.Write($"self-test: dock revealed = {d.Revealed}, visible = {d.IsVisible}, bounds = {d.Bounds}, window = {Veneer.Interop.SurfaceWindow.BoundsOf(new System.Windows.Interop.WindowInteropHelper(d).Handle)}");
                     Log.Write($"self-test: work area = {System.Windows.SystemParameters.WorkArea}, desktop corner = {app.Corner?.Bounds}");
                     break;
                 case ["show-desktop"]:
@@ -352,6 +462,164 @@ static class SelfTest
         };
         timer.Start();
     }
+
+    // One card as desktop widgets will have it: glass backing owning a WPF content window, z-order set on the owner.
+    static void DesktopProbe(App app, TimeSpan duration)
+    {
+        var monitor = Monitors.Primary();
+        double scale = monitor.Dpi / 96.0;
+        int width = (int)(316 * scale), height = (int)(150 * scale);
+        int left = monitor.Bounds.Right - width - (int)(40 * scale), top = monitor.Bounds.Top + (int)(120 * scale);
+        var bounds = new PixelRect(left, top, left + width, top + height);
+
+        var plate = CatalogPlate.Create(app.Bars[0].Bar.Style, (float)(22 * scale), (int)Math.Round(scale), topmost: false);
+        if (!plate.HasGlass)
+        {
+            Log.Write("desktop-probe: no glass, nothing to probe");
+            plate.Close();
+            return;
+        }
+
+        plate.Place(bounds, monitor.Dpi);
+        plate.Glass((0, 0, width, height), 1);
+        var content = new Window
+        {
+            Owner = plate,
+            WindowStyle = WindowStyle.None,
+            AllowsTransparency = true,
+            Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), // alpha 0 would let clicks through
+            ResizeMode = ResizeMode.NoResize,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+            Left = left / scale,
+            Top = top / scale,
+            Width = width / scale,
+            Height = height / scale,
+            Content = new TextBlock
+            {
+                Text = "probe",
+                Foreground = Brushes.White,
+                FontSize = 24,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        nint owner = new WindowInteropHelper(plate).Handle;
+        nint card = new WindowInteropHelper(content).EnsureHandle();
+        SurfaceWindow.MakeOverlay(card);
+        content.Show();
+        SurfaceWindow.Move(card, bounds);
+
+        var level = DesktopLevelRule.Decide(WindowTools.ClassOf(ForegroundWatcher.Current), false, DesktopLevel.Rest) ?? DesktopLevel.Rest;
+        HwndSourceHook hook = (nint hwnd, int msg, nint wParam, nint lParam, ref bool handled) =>
+        {
+            DesktopOrder.WndProc(hwnd, msg, lParam, owner, card, level);
+            return 0;
+        };
+        HwndSource.FromHwnd(owner).AddHook(hook);
+        HwndSource.FromHwnd(card).AddHook(hook);
+
+        void Report(string when)
+        {
+            nint hit = WindowTools.AtPoint(left + width / 2, top + height / 2);
+            Log.Write($"desktop-probe: {when}: level {level}, card directly above its owner {DesktopOrder.IsDirectlyAbove(card, owner)}, " +
+                      $"owner topmost {DesktopOrder.IsTopmost(owner)}, owner directly above the shell window {DesktopOrder.IsDirectlyAbove(owner, DesktopOrder.ShellWindow)}, " +
+                      $"at center {(hit == card ? "card" : hit == owner ? "owner" : $"{WindowTools.ClassOf(hit)} (ours: {WindowTools.IsOwn(hit)})")}");
+        }
+
+        // The shell may still be reordering when the event arrives: report again a little later.
+        var again = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        again.Tick += (_, _) =>
+        {
+            again.Stop();
+            Report("500 ms later");
+        };
+
+        void Foreground(nint hwnd)
+        {
+            string cls = WindowTools.ClassOf(hwnd);
+            // Settle even without a level change: the last anchor may be stale.
+            if (DesktopLevelRule.Decide(cls, WindowTools.IsOwn(hwnd), level) is { } next)
+            {
+                level = next;
+                DesktopOrder.Settle(owner, card, level);
+            }
+
+            Report($"foreground {cls}");
+            again.Stop();
+            again.Start();
+        }
+
+        Modules.Foreground.Changed += Foreground;
+        DesktopOrder.Settle(owner, card, level);
+        Report("opened");
+
+        var end = new DispatcherTimer { Interval = duration };
+        end.Tick += (_, _) =>
+        {
+            end.Stop();
+            again.Stop();
+            Modules.Foreground.Changed -= Foreground;
+            HwndSource.FromHwnd(owner)?.RemoveHook(hook); // also keeps it alive: WPF holds hooks weakly
+            HwndSource.FromHwnd(card)?.RemoveHook(hook);
+            content.Close();
+            plate.Close();
+            Log.Write("desktop-probe: closed");
+        };
+        end.Start();
+    }
+
+    // Opens and closes the desktop catalog once, then logs its slowest animation frame.
+    static async void CatalogFrames(App app)
+    {
+        if (!FrameLog.Enabled)
+            Log.Write("catalog-frames: no frames are recorded without --frame-log");
+        WidgetCatalog.Current?.Close();
+        app.EditDesktopWidgets();
+        await Task.Delay(TimeSpan.FromSeconds(1.5));
+        WidgetCatalog.Current?.Dismiss();
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Log.Write($"catalog-frames: {FrameLog.Slowest("catalog")}");
+    }
+
+    // A bar Focus and a desktop card Focus with one id, off screen: one plays, both must show the same time.
+    static void FocusBoth(App app)
+    {
+        if (app.Bars.FirstOrDefault() is not { } bar || app.CurrentTheme.Desktop is not { } desktop || app.Widgets is not { } state)
+        {
+            Log.Write("focus-both: needs a bar, a desktop surface and widget data");
+            return;
+        }
+
+        ModuleSpec Spec(WidgetSize? size) => new("focus", "self-test", null, new Dictionary<string, string>(),
+            new ModuleStyle(null, new TextStyle(null, null, null), null), [], size, "selftest0focus");
+        var ctx = new ModuleContext(app.CurrentTheme, bar.Bar.Edge, bar.Bar, State: state);
+        var inBar = new FocusWidget(Spec(null), ctx);
+        var card = new FocusWidget(Spec(WidgetSize.Medium), ctx with { Bar = null, Desktop = desktop, Card = WidgetSize.Medium });
+        var window = new Window
+        {
+            Left = -10000, Top = -10000, Width = 400, Height = 300, ShowInTaskbar = false, ShowActivated = false,
+            WindowStyle = WindowStyle.None, Content = new StackPanel { Children = { inBar, card } },
+        };
+        window.Loaded += (_, _) => window.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            inBar.Toggle();
+            var later = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            later.Tick += (_, _) =>
+            {
+                later.Stop();
+                Log.Write($"focus-both: bar {inBar.TimeText}, card {card.TimeText}");
+                inBar.Toggle(); // pause again: no notification later
+                window.Close();
+            };
+            later.Start();
+        });
+        window.Show();
+    }
+
+    // A card's id, or its number from 0 (ids are random, so scripts use the number).
+    static string CardId(App app, string card) =>
+        card.Length < 6 && int.TryParse(card, out int n) && n < app.Cards.Windows.Count ? app.Cards.Windows[n].Id : card;
 
     static BarGroup GroupOf(string name) => Enum.Parse<BarGroup>(name, ignoreCase: true);
 

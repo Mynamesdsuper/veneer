@@ -56,6 +56,13 @@ public class SurfaceLayoutTests
         Assert.Equal(1, SurfaceLayout.EaseOut(1));
         Assert.Equal(0.875, SurfaceLayout.EaseOut(0.5)); // most of the way after half the time
         Assert.Equal(1, SurfaceLayout.EaseOut(3)); // clamped
+
+        Assert.Equal(0, SurfaceLayout.EaseSoft(0));
+        Assert.Equal(1, SurfaceLayout.EaseSoft(1));
+        Assert.Equal(1, SurfaceLayout.EaseSoft(3));
+        Assert.True(SurfaceLayout.EaseSoft(0.1) < SurfaceLayout.EaseOut(0.1) / 4); // a gentle start
+        for (double t = 0; t < 1; t += 0.01)
+            Assert.True(SurfaceLayout.EaseSoft(t + 0.01) > SurfaceLayout.EaseSoft(t)); // never back
     }
 
     [Fact]

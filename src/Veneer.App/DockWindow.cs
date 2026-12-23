@@ -35,10 +35,16 @@ sealed class DockWindow : Window
     bool revealed = true;
     bool fullScreen;
     bool closed;
+    PixelRect? panel; // the widget catalog's panel fully out, while one stands on the plate
+    bool grown; // a window Windows shapes itself has the catalog's size now
+    PixelRect restWindow; // this window without it: the plate plus the room for magnification
     readonly SlideAnimation slide;
     PixelRect basePlate; // where Place() put the plate
     PixelRect origin; // basePlate moved by the auto-hide slide; the plate stretches from here while icons are magnified
     int room; // extra window length on each side for the stretched glass (0: the window itself stretches)
+    PixelRect? moving; // where the window goes once the glass values are committed (see MoveUnderPlate)
+    int moves;
+    Task resized = Task.CompletedTask;
 
     public DockWindow(Theme theme, DockSurface dock, PixelRect area, uint dpi, AppWindowTracker tracker, string? overridesPath)
     {
@@ -234,9 +240,12 @@ sealed class DockWindow : Window
         appBar.Place(dock.Edge, desired, dock.ReserveSpace && !dock.AutoHide, granted =>
         {
             placed = DockModel.Place(granted, dock.Edge, length, Thickness, margin);
-            return Along(placed, room, room, granted);
+            restWindow = Along(placed, room, room, granted);
+            return panel is { } full && (Layered || grown) ? Cover(restWindow, full) : restWindow;
         });
         basePlate = origin = placed;
+        moving = null; // the shell placed the window: a move still waiting for its commit is void
+        moves++;
         DrawPlate(basePlate);
         icons.Place(basePlate, area);
         if (dock.AutoHide)
@@ -248,6 +257,7 @@ sealed class DockWindow : Window
         if (slide.Progress > 0)
             ApplySlide(slide.Progress);
         ApplyVisibility();
+        PlateChanged?.Invoke();
     }
 
     // Auto-hide: plate (with its current stretch) and icons move together toward the screen edge.
@@ -277,7 +287,7 @@ sealed class DockWindow : Window
     /// </summary>
     public void StretchPlate(double before, double after)
     {
-        if (appBar is null || closed || origin.Width == 0)
+        if (appBar is null || closed || origin.Width == 0 || panel is not null)
             return;
         int b = SurfaceLayout.ToPhysical(before, dpi), a = SurfaceLayout.ToPhysical(after, dpi);
         long work = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -308,13 +318,157 @@ sealed class DockWindow : Window
             : grown;
     }
 
-    // The glass at this screen rect, inside the plate window.
+    /// <summary>Where the plate rests (shown, not magnified), in physical pixels.</summary>
+    public PixelRect PlateRect => basePlate;
+
+    /// <summary>The plate moved or changed length.</summary>
+    public event Action? PlateChanged;
+
+    /// <summary>
+    /// The widget catalog comes out of the plate, up to <paramref name="full"/> (physical pixels): the plate itself is
+    /// stretched around it (<see cref="Stretch"/>), so there is one shape and no joint. The window grows once to hold
+    /// both, magnification stops and the dock stays shown. Call again when <paramref name="full"/> changes.
+    /// </summary>
+    public void Attach(PixelRect full)
+    {
+        if (closed || appBar is null || panel == full)
+            return;
+        bool first = panel is null;
+        if (first && (!revealed || slide.Running))
+        {
+            revealed = true;
+            slide.Run(hide: false, instant: true); // the panel stretches from where the plate rests
+            ApplyVisibility();
+        }
+
+        panel = full;
+        if (Layered)
+            MoveUnderPlate(Cover(restWindow, full));
+        DrawPlate(origin); // before the icons go flat: never an old shape under them
+        if (!first)
+            return;
+        if (plate is not null && Content is UIElement hit)
+            hit.Visibility = Visibility.Hidden; // the panel takes its own clicks: nothing else in the grown window may
+        icons.Flat = true;
+        // No blur under the text: the fill is made nearly opaque, as the catalog's own is elsewhere.
+        if (plate is null && (Layered || !dock.Style.Blur) && Content is System.Windows.Controls.Border painted)
+        {
+            var tint = dock.Style.Background ?? new ThemeColor(0xFF, 0x20, 0x20, 0x20);
+            painted.Background = ThemeVisuals.Brush(tint with { A = Math.Max(tint.A, (byte)0xF2) });
+        }
+    }
+
+    /// <summary>
+    /// Completes once the window has the size <see cref="Attach"/> asked for: a stretch started before that is cut off
+    /// at the old window, and the glass then shows in one step.
+    /// </summary>
+    public async Task Resized()
+    {
+        while (!resized.IsCompleted)
+            await resized; // a later Attach replaces it
+    }
+
+    /// <summary>The plate, with its tint and border, as this one rounded rectangle (physical pixels).</summary>
+    public void Stretch(PixelRect shape)
+    {
+        if (closed || appBar is null || panel is not { } full)
+            return;
+        // Up to the native radius Windows shapes the window itself: it takes the final size in one step, not per frame.
+        if (!Layered)
+        {
+            grown = shape != origin;
+            appBar.MoveWindow(grown ? Cover(restWindow, full) : restWindow);
+        }
+        DrawPlate(shape);
+    }
+
+    /// <summary>
+    /// The same from one shape to another, moved by DWM at the display's rate; false when only <see cref="Stretch"/>
+    /// can do it (no composition glass). The next <see cref="Stretch"/> ends it.
+    /// </summary>
+    public bool Glide(PixelRect from, PixelRect to)
+    {
+        if (closed || appBar is null || panel is null || plate is null || !Layered)
+            return false;
+        var w = moving ?? appBar.Bounds;
+        if (moving is null)
+            plate.Settle();
+        PixelRect Inside(PixelRect r) => new(r.Left - w.Left, r.Top - w.Top, r.Right - w.Left, r.Bottom - w.Top);
+        plate.Glide(Inside(from), Inside(to), SlideAnimation.Duration);
+        return true;
+    }
+
+    /// <summary>The catalog is gone: the plate and its window are the dock's alone again.</summary>
+    public void Detach()
+    {
+        if (closed || appBar is null || panel is null)
+            return;
+        panel = null;
+        grown = false;
+        if (plate is null && Content is System.Windows.Controls.Border painted) // not the hit shape: its gaps stay clickable
+            painted.Background = ThemeVisuals.Brush(dock.Style.Background);
+        MoveUnderPlate(restWindow);
+        DrawPlate(origin); // before the icons magnify again
+        if (Content is UIElement hit)
+            hit.Visibility = Visibility.Visible;
+        icons.Flat = false;
+        if (dock.AutoHide)
+            icons.StartConcealCountdown(); // the mouse may never come back to it
+    }
+
+    static PixelRect Cover(PixelRect a, PixelRect b) =>
+        new(Math.Min(a.Left, b.Left), Math.Min(a.Top, b.Top), Math.Max(a.Right, b.Right), Math.Max(a.Bottom, b.Bottom));
+
+    // Resizes the window around composition glass. A window move shows on the next frame, the glass values only once
+    // committed (on the UI thread's next pass, which can be long when opening the catalog): moved first, the glass
+    // showed for ~80 ms at its old place in the grown window (a grey strip on top of the panel, frame capture). So the
+    // glass is rebased on the new window first, and the window follows its commit. Call DrawPlate right after.
+    void MoveUnderPlate(PixelRect to)
+    {
+        if (plate is null || appBar!.Bounds == to)
+        {
+            moving = null; // closed before it had grown: the move still waiting would grow it for good
+            moves++;
+            appBar!.MoveWindow(to);
+            return;
+        }
+
+        plate.Rebase(appBar.Bounds, to);
+        moving = to;
+        int ticket = ++moves;
+        long asked = System.Diagnostics.Stopwatch.GetTimestamp();
+        resized = Follow();
+
+        async Task Follow()
+        {
+            // A commit that never reports back must not leave the window small: then it moves anyway.
+            await Task.WhenAny(GlassPlate.CommitAsync(), Task.Delay(250));
+            if (closed || ticket != moves || appBar is null)
+                return;
+            appBar.MoveWindow(to);
+            moving = null; // the next DrawPlate, a frame or more later, puts the glass back on the window's corner
+            Log.Write($"dock: window resized {System.Diagnostics.Stopwatch.GetElapsedTime(asked).TotalMilliseconds:0} ms after its glass, once committed");
+        }
+    }
+
+    // The glass at this screen rect, inside the plate window. Without composition glass WPF paints it: its margins.
     void DrawPlate(PixelRect r)
     {
         if (appBar is null)
             return;
-        var w = appBar.Bounds;
-        plate?.SetBounds(r.Left - w.Left, r.Top - w.Top, r.Width, r.Height);
+        var w = moving ?? appBar.Bounds;
+        if (plate is not null)
+        {
+            if (moving is null)
+                plate.Settle();
+            plate.SetBounds(r.Left - w.Left, r.Top - w.Top, r.Width, r.Height);
+        }
+        else if (Layered && Content is FrameworkElement painted)
+        {
+            double dip = 96.0 / dpi;
+            painted.Margin = new Thickness(Math.Max(0, r.Left - w.Left) * dip, Math.Max(0, r.Top - w.Top) * dip,
+                Math.Max(0, w.Right - r.Right) * dip, Math.Max(0, w.Bottom - r.Bottom) * dip);
+        }
     }
 
     /// <summary>Plate and icons are shown unless a full-screen app is in front or the auto-hidden dock is tucked away.</summary>
@@ -346,7 +500,7 @@ sealed class DockWindow : Window
     /// <summary>Auto-hide: slides the plate and the icons in or out.</summary>
     public void SetRevealed(bool show)
     {
-        if (show == revealed || !dock.AutoHide || closed)
+        if (show == revealed || !dock.AutoHide || closed || !show && panel is not null)
             return;
         revealed = show;
         if (show)

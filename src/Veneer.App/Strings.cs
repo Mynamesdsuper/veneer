@@ -400,8 +400,16 @@ static class Strings
 
     public static string EditWidgetsNote => Get();
 
+    public static string EditDesktopWidgets => Get();
+
     public static string CatalogTitle => Get();
     public static string CatalogDone => Get();
+    public static string CatalogTabBar => Get();
+    public static string CatalogTabDesktop => Get();
+    public static string CatalogGrid => Get();
+    public static string CatalogDesktopNote => Get();
+    public static string CatalogDesktopDragHint => Get();
+    public static string CatalogDesktopPlaced => Get();
     public static string CatalogReset => Get();
     public static string CatalogNote => Get();
     public static string CatalogInBar => Get();
@@ -453,10 +461,52 @@ static class Strings
     public static string Widget_volume => Get();
     public static string Widget_date_time => Get();
     public static string Widget_focus => Get();
+    public static string Widget_weather => Get();
     public static string Widget_note => Get();
     public static string Widget_quick_toggles => Get();
     public static string Widget_photo => Get();
     public static string Widget_show_desktop => Get();
 
     public static string CatalogStale => Get();
+
+    public static string WeatherOff => Get();
+    public static string WeatherTurnOn => Get();
+    public static string WeatherNoCity => Get();
+    public static string WeatherChooseCity => Get();
+    public static string WeatherChangeCity => Get();
+    public static string WeatherWaiting => Get();
+    public static string WeatherNoAnswer => Get();
+    public static string WeatherUpdated(string time) => Format(time);
+    public static string CityTitle => Get();
+    public static string CityBox => Get();
+    public static string CitySearch => Get();
+    public static string CitySearching => Get();
+    public static string CityNone => Get();
+    public static string CityFailed => Get();
+    public static string CityNotSaved => Get();
+    public static string CityPrivacy => Get();
+    public static string FocusPlay => Get();
+    public static string FocusPause => Get();
+    public static string FocusSkip => Get();
+    public static string FocusBreakIn(int minutes) => Format(minutes);
+    public static string FocusBreakEndsIn(int minutes) => Format(minutes);
+    public static string FocusEndsIn(int minutes) => Format(minutes);
+    public static string FocusAllDoneLabel => Get();
+    public static string WeatherSection => Get();
+    public static string WeatherCheck => Get();
+    public static string WeatherCheckNote => Get();
+
+    internal static string WeatherName(Veneer.Core.Weather.WeatherKind kind) => Get("Weather_" + kind);
+
+    // Read by name through WeatherName.
+    public static string Weather_Clear => Get();
+    public static string Weather_PartlyCloudy => Get();
+    public static string Weather_Cloudy => Get();
+    public static string Weather_Fog => Get();
+    public static string Weather_Drizzle => Get();
+    public static string Weather_Rain => Get();
+    public static string Weather_Snow => Get();
+    public static string Weather_Showers => Get();
+    public static string Weather_Thunder => Get();
+    public static string Weather_Unknown => Get();
 }

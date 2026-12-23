@@ -7,6 +7,9 @@ public enum WidgetLayout
 
     /// <summary>The tile: two lines or more.</summary>
     Tile,
+
+    /// <summary>A card on the desktop.</summary>
+    Card,
 }
 
 public static class WidgetForm

@@ -21,6 +21,22 @@ public static class ThemeChanges
     public static bool OnlyBarModulesChanged(Theme before, Theme after) =>
         SameExcept(before, after, s => s is BarSurface b ? b with { Start = [], Center = [], End = [] } : s);
 
+    /// <summary>True when the only difference is the desktop cards: no bar or dock is touched, no strip released.</summary>
+    public static bool OnlyDesktopCardsChanged(Theme before, Theme after) =>
+        !SameExcept(before, after, s => s) && SameExcept(Cardless(before), Cardless(after), s => s);
+
+    /// <summary>
+    /// Whether desktop cards built from <paramref name="before"/> still look right: same theme, desktop style and text
+    /// color fallback (the first bar's). The bars' and docks' own changes and the cards themselves do not count.
+    /// </summary>
+    public static bool SameDesktopLook(Theme before, Theme after) =>
+        TextColor(before) == TextColor(after)
+        && SameExcept(Cardless(before) with { Surfaces = [] }, Cardless(after) with { Surfaces = [] }, s => s);
+
+    static ThemeColor? TextColor(Theme theme) => theme.Surfaces.OfType<BarSurface>().FirstOrDefault()?.Style.Foreground;
+
+    static Theme Cardless(Theme theme) => theme.Desktop is { } d ? theme with { Desktop = d with { Cards = [] } } : theme;
+
     static bool SameExcept(Theme before, Theme after, Func<Surface, Surface> ignore)
     {
         if (before.Surfaces.Count != after.Surfaces.Count)

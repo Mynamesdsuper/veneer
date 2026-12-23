@@ -18,15 +18,18 @@ sealed class CatalogPlate : Window
     readonly nint hwnd;
     GlassPlate? glass;
 
-    CatalogPlate()
+    readonly bool topmost;
+
+    CatalogPlate(bool topmost)
     {
+        this.topmost = topmost;
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
         ShowActivated = false;
-        Topmost = true;
+        Topmost = topmost;
         Width = Height = 1;
         hwnd = new WindowInteropHelper(this).EnsureHandle();
         SurfaceWindow.MakeOverlay(hwnd);
@@ -40,26 +43,38 @@ sealed class CatalogPlate : Window
     /// <summary>The plate, shown and still invisible (opacity 0); null when the rounded glass is not available.</summary>
     public static CatalogPlate? TryCreate(SurfaceStyle style, float radiusPx, int edgePx)
     {
-        var window = new CatalogPlate();
+        var window = Create(style, radiusPx, edgePx);
+        if (window.HasGlass)
+            return window;
+        window.Close();
+        return null;
+    }
+
+    public bool HasGlass => glass is not null;
+
+    /// <summary>The window even without glass (<see cref="HasGlass"/>), for a caller that paints its own background.</summary>
+    public static CatalogPlate Create(SurfaceStyle style, float radiusPx, int edgePx, bool topmost = true)
+    {
+        var window = new CatalogPlate(topmost);
         try
         {
-            window.glass = new GlassPlate(window.hwnd, radiusPx, style.Background, style.Border, style.BorderHighlight, edgePx);
+            window.glass = new GlassPlate(window.hwnd, radiusPx, style.Background, style.Border, style.BorderHighlight, edgePx) { Opacity = 0 };
         }
         catch (Exception e)
         {
-            Log.Write($"widget catalog: rounded glass not available, painting the panel instead: {e.Message}");
-            window.Close();
-            return null;
+            Log.Write($"rounded glass not available, painting the background instead: {e.Message}");
         }
 
-        window.glass.Opacity = 0;
         window.Show(); // a window must have been shown before it can own another
         return window;
     }
 
     public void Place(PixelRect bounds, uint dpi)
     {
-        SurfaceWindow.PlaceTopmost(hwnd, bounds);
+        if (topmost)
+            SurfaceWindow.PlaceTopmost(hwnd, bounds);
+        else
+            SurfaceWindow.Move(hwnd, bounds);
         double scale = dpi / 96.0;
         Left = bounds.Left / scale;
         Top = bounds.Top / scale;
@@ -76,5 +91,18 @@ sealed class CatalogPlate : Window
             return; // not placed yet
         glass.SetBounds(bounds.X, bounds.Y, bounds.Width, bounds.Height);
         glass.Opacity = opacity;
+    }
+
+    /// <summary>
+    /// Moves the opaque glass from one rectangle to another, by DWM at the display's rate; the next <see cref="Glass"/>
+    /// ends it. False when there is none to move.
+    /// </summary>
+    public bool Glide(PixelRect from, PixelRect to)
+    {
+        if (glass is null || PixelWidth == 0)
+            return false;
+        glass.Opacity = 1;
+        glass.Glide(from, to, SlideAnimation.Duration);
+        return true;
     }
 }

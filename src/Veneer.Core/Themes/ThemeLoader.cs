@@ -80,6 +80,7 @@ public static partial class ThemeLoader
                 return Fail();
             }
 
+            AddDesktop(root, diagnostics);
             var variants = root["variants"];
             root.Remove("variants");
             var origins = new Dictionary<string, ThemeLayer>();
@@ -90,7 +91,10 @@ public static partial class ThemeLoader
             else if (variant is not null && variants is JsonObject all && all[variant] is { } selected)
             {
                 if (selected is JsonObject v)
+                {
+                    ReserveDesktopId(v["surfaces"] as JsonArray, typeRequired: false, diagnostics);
                     ThemeLayers.Merge(root, v, "", ThemeLayer.Variant, origins, orphans, diagnostics);
+                }
                 else
                     diagnostics.Add(Diagnostic.Error($"variants.{variant}", "must be an object"));
             }
@@ -99,6 +103,7 @@ public static partial class ThemeLoader
             if (overridesJson is not null && Parse(overridesJson, "overrides", Severity.Warning, diagnostics) is { } user)
             {
                 user.Remove("variants");
+                KeepDesktopType(user["surfaces"] as JsonArray, diagnostics);
                 ThemeLayers.Merge(root, user, "", ThemeLayer.User, origins, orphans, diagnostics);
             }
 
@@ -121,14 +126,57 @@ public static partial class ThemeLoader
         ThemeLoadResult Fail() => new(null, diagnostics, orphans);
     }
 
-    /// <summary>True inside a bar module list (<c>start</c>, <c>center</c>, <c>end</c>) that the user's overrides set.</summary>
+    /// <summary>A theme without a desktop surface gets an empty one, so the user's cards are never orphans.</summary>
+    static void AddDesktop(JsonObject root, List<Diagnostic> diagnostics)
+    {
+        if (root["surfaces"] is null)
+            root["surfaces"] = new JsonArray();
+        if (root["surfaces"] is not JsonArray surfaces)
+            return;
+        ReserveDesktopId(surfaces, typeRequired: true, diagnostics);
+        if (!surfaces.OfType<JsonObject>().Any(s => Text(s, "id") == "desktop"))
+            surfaces.Add((JsonNode)new JsonObject { ["type"] = "desktop", ["id"] = "desktop" });
+    }
+
+    /// <summary>
+    /// Removes other surfaces that use the desktop surface's id: the user's cards would merge into them. A variant's
+    /// patch may leave <c>type</c> out, so there only an explicit other type counts.
+    /// </summary>
+    static void ReserveDesktopId(JsonArray? surfaces, bool typeRequired, List<Diagnostic> diagnostics)
+    {
+        for (int i = (surfaces?.Count ?? 0) - 1; i >= 0; i--)
+        {
+            if (surfaces![i] is JsonObject s && Text(s, "id") == "desktop" && Text(s, "type") != "desktop" && (typeRequired || s["type"] is not null))
+            {
+                diagnostics.Add(Diagnostic.Warning("surfaces[id=desktop].type", "the id \"desktop\" is reserved for the desktop surface; this surface was skipped"));
+                surfaces.RemoveAt(i);
+            }
+        }
+    }
+
+    /// <summary>A user override may change the desktop surface's values, never its type: the cards would disappear.</summary>
+    static void KeepDesktopType(JsonArray? surfaces, List<Diagnostic> diagnostics)
+    {
+        foreach (var s in surfaces?.OfType<JsonObject>() ?? [])
+        {
+            if (Text(s, "id") == "desktop" && s.ContainsKey("type") && Text(s, "type") != "desktop")
+            {
+                diagnostics.Add(Diagnostic.Warning("surfaces[id=desktop].type", "your customizations cannot change the desktop surface's type; ignored"));
+                s.Remove("type");
+            }
+        }
+    }
+
+    static string? Text(JsonObject o, string key) => o[key] is JsonValue v && v.TryGetValue(out string? text) ? text : null;
+
+    /// <summary>True inside a module list (<c>start</c>, <c>center</c>, <c>end</c>, <c>cards</c>) that the user's overrides set.</summary>
     static bool UserModuleList(string path, Dictionary<string, ThemeLayer> origins)
     {
         var m = ModuleListPath().Match(path);
         return m.Success && origins.TryGetValue(m.Groups[1].Value, out var layer) && layer == ThemeLayer.User;
     }
 
-    [System.Text.RegularExpressions.GeneratedRegex(@"^(surfaces\[id=[^\]]+\]\.(?:start|center|end))\[")]
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(surfaces\[id=[^\]]+\]\.(?:start|center|end|cards))\[")]
     private static partial System.Text.RegularExpressions.Regex ModuleListPath();
 
     static JsonObject? Parse(string json, string label, Severity severity, List<Diagnostic> diagnostics)

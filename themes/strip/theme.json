@@ -18,6 +18,8 @@
   "tokens": {
     "text": "#E6151A22",
     "bar": "#8CF7F4F0",
+    "card": "#96F7F4F0",
+    "cardText": "#151A22",
     "edge": "#1F000000",
     "edgeLight": "#CCFFFFFF",
     "tile": "#14000000",
@@ -64,6 +66,19 @@
         { "module": "show-desktop", "style": { "padding": 7 } }
       ],
       "defaultPinned": [ "explorer.exe", "msedge.exe", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", "ms-settings:" ]
+    },
+    {
+      // Cards stand on any wallpaper: the bar's glass, tinted enough for 4.5:1 text over white and over black.
+      "id": "desktop",
+      "type": "desktop",
+      "cornerRadius": 18,
+      "style": {
+        "background": "$card", "foreground": "$cardText", "border": "$edge", "borderHighlight": "$edgeLight", "blur": true,
+        "font": "Segoe UI Variable Text", "fontSize": 13, "padding": 14
+      },
+      "widgets": { "label": "$cardText", "figureSize": 39 },
+      "sizes": { "small": { "width": 150, "height": 150 }, "medium": { "width": 316, "height": 150 }, "large": { "width": 316, "height": 316 } },
+      "gap": 16
     }
   ],
 
@@ -79,6 +94,8 @@
       "tokens": {
         "text": "#F2FFFFFF",
         "bar": "#8C161A24",
+        "card": "#A2161A24",
+        "cardText": "#F2FFFFFF",
         "edge": "#14FFFFFF",
         "edgeLight": "#40FFFFFF",
         "tile": "#14FFFFFF",

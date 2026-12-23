@@ -55,7 +55,8 @@ public sealed record Theme(
     IReadOnlyDictionary<string, string> IconOverrides,
     string? IconFolder,
     IReadOnlyDictionary<string, ThemeLayer> Origins,
-    PopupStyle? Menu = null)
+    PopupStyle? Menu = null,
+    DesktopSurface? Desktop = null)
 {
     /// <summary>Where a value came from, by path (e.g. <c>surfaces[id=dock].iconSize</c>). Null when the value is a default.</summary>
     public ThemeLayer? OriginOf(string path) => Origins.TryGetValue(path, out var layer) ? layer : null;
@@ -233,3 +234,43 @@ public sealed record BarWidgets(ModuleStyle? Style, WidgetSizes Sizes, ThemeColo
 {
     public static readonly BarWidgets Default = new(null, new WidgetSizes(48, 160, 240), null);
 }
+
+/// <summary>The corner of the primary work area a card's position is measured from.</summary>
+public enum CardAnchor
+{
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+/// <summary>A desktop card's size in device-independent pixels.</summary>
+public sealed record CardSize(double Width, double Height);
+
+public sealed record CardSizes(CardSize Small, CardSize Medium, CardSize Large)
+{
+    public static readonly CardSizes Default = new(new(150, 150), new(316, 150), new(316, 316));
+
+    public CardSize Of(WidgetSize size) => size switch
+    {
+        WidgetSize.Small => Small,
+        WidgetSize.Medium => Medium,
+        _ => Large,
+    };
+}
+
+/// <summary>A widget on the desktop: <see cref="X"/>, <see cref="Y"/> are the distances from the two edges of <see cref="Anchor"/>.</summary>
+public sealed record DesktopCard(ModuleSpec Spec, CardAnchor Anchor, double X, double Y);
+
+/// <summary>
+/// The widget cards on the desktop. Not a <see cref="Surface"/>: it has no screen edge. <see cref="Widgets"/> styles
+/// the cards' text; the cards themselves are the user's.
+/// </summary>
+public sealed record DesktopSurface(
+    string Id,
+    SurfaceStyle Style,
+    BarWidgets Widgets,
+    CardSizes Sizes,
+    double Gap,
+    IReadOnlyList<DesktopCard> Cards,
+    double CornerRadius);

@@ -197,7 +197,7 @@ internal static class ThemeLayers
 
         if (lenient(path))
         {
-            diagnostics.Add(Diagnostic.Warning(path, $"unknown token \"${name}\" in your bar layout; this value was left out"));
+            diagnostics.Add(Diagnostic.Warning(path, $"unknown token \"${name}\" in your layout; this value was left out"));
             return Dropped;
         }
 

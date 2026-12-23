@@ -377,6 +377,9 @@ Split in three blocks: 8a (`strip` and the engine parts it needs), 8b (icon tool
 
 Not built yet. The theme format already leaves room for these.
 
+**Order** (author, 2026-12-22): desktop widgets (block 12) → an audit of the whole code (report only) → a block that
+fixes the findings the author picks → polish of the look, with the glass material below → the stable release.
+
 **Identity** (author, 2026-12-03)
 - [x] Give Veneer an identity of its own: logo and app icon, colors, type and voice, used the same way in the
       Settings window, menus, tray, first start, README and the GitHub page. The identity belongs to Veneer's own UI;
@@ -399,10 +402,11 @@ Not built yet. The theme format already leaves room for these.
       full-screen app, "show desktop" hiding the bars, a Windows title bar painted over the bar ([details](decisions.md#2026-12-10-fixes-after-10b-10c)).
 
 **Desktop**
-- [ ] Desktop widgets: calendar, weather, battery, photos. The user places, sizes and removes them on the desktop
-      and saves the setup per profile; the theme styles them. (Wanted by the author, 2026-12-03.) Spike 12a done:
-      plain top-level windows can live on the desktop, Win+D included
-      ([decision](decisions.md#2026-12-22-desktop-widgets-spike-12a)).
+- [x] Desktop widgets, first set (block 12): date and time, weather (Open-Meteo, off until turned on) and Focus. The user
+      places, sizes and removes them on the desktop, saved per profile; the theme styles them. (Wanted by the author,
+      2026-12-03.) ([decision](decisions.md#2026-12-22-desktop-widgets-12),
+      [spike](decisions.md#2026-12-22-desktop-widgets-spike-12a))
+- [ ] More desktop widgets: calendar, battery, photos, note, quick toggles.
 
 **Bar widgets** (a taskbar the user builds from widgets)
 - [x] Widget modules for bars, shown as tiles: the user picks which widgets, their order and size, and saves

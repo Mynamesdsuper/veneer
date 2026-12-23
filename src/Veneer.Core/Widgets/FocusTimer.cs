@@ -40,6 +40,14 @@ public sealed class FocusTimer(FocusSettings settings, Func<DateTimeOffset> now)
     /// <summary>While <see cref="FocusPhase.Paused"/>: the phase that was paused.</summary>
     public FocusPhase PausedFrom => pausedPhase;
 
+    /// <summary>The part of the current phase (or the paused one) already gone, 0 to 1.</summary>
+    public double Progress => Phase switch
+    {
+        FocusPhase.Idle => 0,
+        FocusPhase.Done => 1,
+        _ => Math.Clamp(1 - Left / ((Phase == FocusPhase.Paused ? pausedPhase : Phase) == FocusPhase.Break ? BreakLength : FocusLength), 0, 1),
+    };
+
     public bool Running => Phase is FocusPhase.Focus or FocusPhase.Break;
 
     TimeSpan FocusLength => TimeSpan.FromMinutes(settings.FocusMinutes);

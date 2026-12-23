@@ -98,6 +98,7 @@ CreateIconFromResourceEx
 GetSystemMetricsForDpi
 GetDpiForWindow
 GetShellWindow
+GetCursorPos
 RegisterClassEx
 CreateWindowEx
 GetModuleHandle
@@ -113,3 +114,11 @@ SendNotifyMessage
 COPYDATASTRUCT
 SetTimer
 KillTimer
+BeginDeferWindowPos
+DeferWindowPos
+EndDeferWindowPos
+SetProp
+RemoveProp
+SetLayeredWindowAttributes
+GetLayeredWindowAttributes
+STYLESTRUCT

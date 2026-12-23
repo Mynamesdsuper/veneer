@@ -6,6 +6,99 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-22: Desktop widgets (12)
+
+Design: `docs/superpowers/specs/2026-12-22-desktop-widgets-design.md`. Plan:
+`docs/superpowers/plans/2026-12-22-desktop-widgets.md`. The spike's results are in the next entry.
+
+**How it is built**
+
+- **The desktop is not a `Surface`.** It has no edge, so `Theme` has a separate `Desktop`. A theme without one gets an
+  empty one: the user's cards live in the overrides under the reserved id `desktop` and follow them to any theme.
+- **A card's position** is the nearest corner of the work area plus the distance (DIP) from its two edges. A smaller
+  work area only moves where the card is drawn; the saved position never changes because of it.
+- **Snap guides within 8 DIP** by default, or an invisible grid with a step of half a small card plus the gap (83 DIP
+  with the bundled sizes). The grid and the weather switch are settings of Veneer, not of a profile.
+- **One card = two windows**: the glass, and on top of it the content, owned by the glass (the glass hides the WPF
+  content of its own window, as in the dock). Correction to the spike, which had one window: the resting place has to
+  be given to the pair, or the content could end up under its glass.
+- **The catalog comes out of the dock** when the Desktop tab opens and the theme has a dock (author, changing the
+  design, which had it always come out of the bar). The dock's own plate stretches around the panel, so there is one
+  glass and no joint. The Bar tab still comes out of the bar it edits; with neither, the panel stands alone.
+- **The dock window grows only after its glass is committed.** A window move shows on the next frame and the glass
+  values only once committed: the other way round, a grey strip showed on top of the panel for about 80 ms.
+- **DWM moves the glass** while the catalog opens and closes (a composition animation), not our own step per frame:
+  steps that were on time still reached the screen unevenly (0, 27, 0, 28 px instead of 15, 14, 14, 13).
+- **The dim never fades while the glass moves**: it comes in after the stretch, with the cards, and goes out once the
+  glass is back. Together they lost frames on the author's PC (RTX 4060 Ti, 164 Hz, everyday windows open): 6 of 15
+  openings showed only about half to three quarters of the refreshes. In the run logged with `nvidia-smi`, all four
+  choppy moves had the GPU in power state P5 at least in part (up to 84% busy) and the six smooth ones never did. One
+  after the other: 15 of 15 openings and 15 of 15 closings showed 92% or more, 16 of those 30 moves with P5. Any
+  comparison of animations has to log the GPU's power state too: without it our first ones pointed at the wrong part.
+- **A gentle start for the stretch** (author, comparing curves by eye): `EaseSoft`, 300 ms. The slides' ease-out
+  covers most of the way in the first frames, which looked abrupt on a shape this large.
+- **The edit mode's wash is 40% black** (`0x66`): our own choice, not a measured value, so that the scene reads as "editing". It cannot break
+  the cards' contrast: a black wash only moves what is behind the glass between white and black, the two cases below.
+- **Fixed layout, not theme values:** the Focus ring (180 across, 8 thick), its buttons (44 on a large card, else 32),
+  dots (8) and progress bar (6), and the text sizes relative to the card's font size (caption 0.85, date 1.5). They
+  keep the content inside the card. Colors, font, sizes, padding, corner radius and the large figure are the theme's.
+
+**Text contrast on the cards**
+
+Cards stand on any wallpaper. The blur of a plain wallpaper is that same color, so white and black are the worst cases.
+With the dock's or the bar's glass as it is, text did not reach 4.5:1 on one of them. The cards keep that glass's
+color, edge and corner radius (measured earlier, see 6b, 8a and 11b), with a stronger tint of their own. The caption
+line takes the text color: the Windows accent can be any color, and Strip's red (`#FF453A`) does not reach 4.5:1 over
+both wallpapers in either variant.
+
+| Theme | Tint before | White / black | Card tint | White / black |
+|---|---|---|---|---|
+| Aqua light | `#59FFFFFF` | 13.2 / **2.3** | `#90FFFFFF` | 17.5 / 5.5 |
+| Aqua dark | `#4D1E2633` | **1.8** / 17.6 | `#AA1E2633` | 4.8 / 15.9 |
+| Strip light | `#8CF7F4F0` | 12.6 / **4.3** | `#96F7F4F0` | 16.5 / 5.5 |
+| Strip dark | `#8C161A24` | **3.7** / 17.3 | `#A2161A24` | 4.8 / 17.1 |
+
+The numbers are computed (WCAG formula, tint and text blended), and a unit test keeps every bundled variant at 4.5:1 or
+more. Pixels read from the screen (2026-12-23, Aqua, all seven card sizes, a plain window behind the raised cards): dark
+over white 4.95 to 5.05, light over black 5.40. The first light try kept the theme's text color `#E6151A22`: computed
+4.8, but 3.87 on screen, because WPF draws dark translucent text lighter than its color (`#30343A`). So the light cards
+have an opaque text color of their own, `#151A22`. The bars, the dock and the catalog panel on the dock
+keep their lighter glass: their contrast over an extreme wallpaper is below this, as before.
+
+**Weather**
+
+Weather data comes from Open-Meteo. Pages read on **2026-12-22**: <https://open-meteo.com/en/terms> and
+<https://open-meteo.com/en/licence>. Neither shows a "last updated" date.
+
+**Free use (terms, "Non-Commercial Use"):** "You may only use the free API services for non-commercial purposes."
+Limits: "Less than 10'000 API calls per day, 5'000 per hour and 600 per minute." "Rate limits are applied by IP
+addresses and application." "We reserve the right to block applications and IP addresses that misuse our service
+without prior notice." The requests we build carry no API key and were answered without one (the terms page does not
+mention keys for the free API). Non-commercial includes "Private or non-profit websites or apps that do not have
+subscriptions or advertising" and "Voluntary donations"; commercial includes "Websites or apps that have subscriptions
+or display advertisements" and "Commercial products or promotional activities". A commercial use of Veneer with weather
+on would need a paid plan.
+
+**Data licence:** "API data are offered under Attribution 4.0 International (CC BY 4.0)"
+(<https://creativecommons.org/licenses/by/4.0/>). "You must give appropriate credit, provide a link to the licence, and
+indicate if changes were made. You may do so in any reasonable manner, but not in any way that suggests the licensor
+endorses you or your use."
+
+**Required credit:** "You must include a link next to any location Open-Meteo data are displayed, for example:"
+
+```html
+<a href="https://open-meteo.com/">
+Weather data by Open-Meteo.com
+</a>
+```
+
+So: every place that shows weather shows **"Weather data by Open-Meteo.com"**, linking to <https://open-meteo.com/>.
+The licence page also lists the location database as GeoNames (CC BY 4.0), used by the city search.
+
+**"Indicate if changes were made":** temperatures are rounded for display; the credit "Weather data by Open-Meteo.com"
+(linking to <https://open-meteo.com/>) is shown on the weather card or its city panel, and the licence link goes in
+About/README.
+
 ## 2026-12-22: Desktop widgets, spike 12a
 
 Question: can a widget window live on the desktop (above the wallpaper and the icons, below every app window), stay

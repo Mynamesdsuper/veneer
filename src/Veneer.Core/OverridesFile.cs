@@ -43,18 +43,26 @@ public static class OverridesFile
     /// The user's entry for surface <paramref name="surfaceId"/> (a copy), or null when the file, the entry or a readable
     /// file is missing. Reads the disk: call it off the UI thread.
     /// </summary>
-    public static JsonObject? ReadSurface(string path, string surfaceId)
+    public static JsonObject? ReadSurface(string path, string surfaceId) =>
+        ReadSurfaces(path)?.FirstOrDefault(s => IdOf(s) == surfaceId);
+
+    /// <summary>
+    /// The user's surface entries (copies): empty without a file, null when the file cannot be read. Reads the disk:
+    /// call it off the UI thread.
+    /// </summary>
+    public static IReadOnlyList<JsonObject>? ReadSurfaces(string path)
     {
         try
         {
-            if (!File.Exists(path) || JsonNode.Parse(File.ReadAllText(path), documentOptions: ReadOptions) is not JsonObject { } root
-                || root["surfaces"] is not JsonArray surfaces)
+            if (!File.Exists(path))
+                return [];
+            if (JsonNode.Parse(File.ReadAllText(path), documentOptions: ReadOptions) is not JsonObject { } root)
                 return null;
-            return Surfaces(surfaces, surfaceId).FirstOrDefault()?.DeepClone().AsObject();
+            return root["surfaces"] is JsonArray surfaces ? [.. surfaces.OfType<JsonObject>().Select(s => s.DeepClone().AsObject())] : [];
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
-            Log.Write($"overrides: cannot read {surfaceId}: {e.Message}");
+            Log.Write($"overrides: cannot read: {e.Message}");
             return null;
         }
     }

@@ -26,7 +26,7 @@ sealed class DateTimeWidget : WidgetHost
 
     public DateTimeWidget(ModuleSpec spec, ModuleContext ctx) : base(spec, ctx)
     {
-        dateFormat = WidgetValues.Text(spec.Options["dateFormat"]) ?? "d MMM";
+        dateFormat = WidgetValues.Text(spec.Options["dateFormat"]) ?? (ctx.Card == WidgetSize.Medium ? "d MMMM" : "d MMM");
         timeFormat = WidgetValues.Text(spec.Options["timeFormat"]) ?? "HH:mm";
         timer.Tick += (_, _) => Update();
         Loaded += (_, _) =>
@@ -68,6 +68,26 @@ sealed class DateTimeWidget : WidgetHost
         Grid.SetColumn(time, 2);
         grid.Children.Add(time);
         return grid;
+    }
+
+    protected override FrameworkElement BuildCard(WidgetSize size)
+    {
+        UseLabel(weekday);
+        time.FontSize = Big;
+        date.FontSize = FontSize * 1.5;
+        var figure = new Viewbox { Child = time, StretchDirection = StretchDirection.DownOnly };
+        if (size == WidgetSize.Small)
+        {
+            weekday.HorizontalAlignment = date.HorizontalAlignment = HorizontalAlignment.Center;
+            return new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { weekday, date, figure } };
+        }
+
+        var side = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { weekday, date } };
+        var row = new DockPanel { VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(side, Dock.Right);
+        row.Children.Add(side);
+        row.Children.Add(figure);
+        return row;
     }
 
     protected override FrameworkElement BuildCompact() => line;

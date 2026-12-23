@@ -124,6 +124,18 @@ sealed class DockIconsWindow : Window
         };
     }
 
+    bool flat;
+
+    /// <summary>No magnification and no name label: something stands on the dock.</summary>
+    public bool Flat
+    {
+        set
+        {
+            flat = value;
+            Relayout();
+        }
+    }
+
     DockSurface Dock => owner.Dock;
 
     bool Horizontal => Dock.Edge == Edge.Bottom;
@@ -238,7 +250,7 @@ sealed class DockIconsWindow : Window
         if (items.Count != cellViews.Count)
             return;
         var cells = owner.Cells(items);
-        double effective = 1 + (MaxScale - 1) * strength * strength * (3 - 2 * strength); // smoothstep: soft start and stop
+        double effective = flat ? 1 : 1 + (MaxScale - 1) * strength * strength * (3 - 2 * strength); // smoothstep: soft start and stop
         layout = dragging ? DragLayout(cells) : Magnifier.Layout(cells, Dock.Style.Spacing, cursor, effective, Dock.Magnification.Radius);
         for (int i = 0; i < layout.Length; i++)
             Arrange(i, layout[i]);
@@ -292,7 +304,7 @@ sealed class DockIconsWindow : Window
             canvas.Children.Add(label);
         }
 
-        int i = cursor is { } c && strength > 0.5 && !dragging ? IndexAt(c) : -1;
+        int i = cursor is { } c && strength > 0.5 && !dragging && !flat ? IndexAt(c) : -1;
         if (i < 0)
         {
             label.Visibility = Visibility.Hidden;

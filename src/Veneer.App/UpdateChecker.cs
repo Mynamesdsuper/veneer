@@ -23,8 +23,8 @@ sealed class UpdateChecker
     /// <summary>The running version, as the release tags write it.</summary>
     public static Version Current { get; } = typeof(UpdateChecker).Assembly.GetName().Version is { } v ? new Version(v.Major, v.Minor, Math.Max(v.Build, 0)) : new Version(0, 0, 0);
 
-    static readonly HttpClient Http = CreateClient();
-    static readonly HttpClient Downloads = CreateClient(TimeSpan.FromSeconds(30), int.MaxValue, api: false); // the timeout covers the answer's headers; Download times the body
+    static readonly HttpClient Http = GitHubApi();
+    static readonly HttpClient Downloads = VeneerHttp.Create(TimeSpan.FromSeconds(30), int.MaxValue); // the timeout covers the answer's headers; Download times the body
 
 #if DEBUG
     // Never replace a development build's output by itself: debug builds install only through the self-test steps.
@@ -348,12 +348,10 @@ sealed class UpdateChecker
         }
     });
 
-    static HttpClient CreateClient(TimeSpan? timeout = null, long buffer = 1 << 20, bool api = true)
+    static HttpClient GitHubApi()
     {
-        var http = new HttpClient { Timeout = timeout ?? TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = buffer };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd($"Veneer/{Current}"); // GitHub refuses requests without one
-        if (api)
-            http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        var http = VeneerHttp.Create();
+        http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return http;
     }
 }

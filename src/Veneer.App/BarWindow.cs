@@ -259,6 +259,8 @@ sealed class BarWindow : Window
             return;
         var menu = new ContextMenu();
         Modules.AddEditWidgets(menu, ctx);
+        if (Modules.CanEditWidgets?.Invoke() == true)
+            menu.Items.Add(Modules.Item(Strings.EditDesktopWidgets, () => Modules.EditDesktop?.Invoke()));
         if (menu.Items.Count == 0)
             return;
         e.Handled = true;

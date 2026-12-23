@@ -106,6 +106,9 @@ user drops it ("vorrei che le posizioni fossero personalizzabili come si vuole s
 
 ### The catalog
 
+> Changed by the author while building (2026-12-23): on the Desktop tab the panel comes out of the **dock** when the
+> theme has one, as one glass with the dock's plate. The rest below holds for the Bar tab and for themes without a dock.
+
 - The existing widget catalog (block 11/11b) gets two tabs: **Bar** (today's content) and **Desktop** (date and time,
   weather, Focus, with their size choice).
 - **Opening animation** (author's request): the panel grows out of the bar's edge as if the bar's glass stretched:

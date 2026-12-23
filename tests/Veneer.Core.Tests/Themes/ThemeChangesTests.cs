@@ -114,6 +114,40 @@ public class ThemeChangesTests
         Assert.False(ThemeChanges.OnlyBarModulesChanged(before, after));
     }
 
+    const string OneCard = """{ "surfaces": [ { "id": "desktop", "cards": [ { "module": "date-time", "id": "abcdef12" } ] } ] }""";
+
+    [Fact]
+    public void Desktop_card_change_only()
+    {
+        using var t = new TempTheme();
+        var before = ThemeLoader.Load(t.Root).Theme!;
+        var after = LoadWith(t, OneCard);
+        Assert.True(ThemeChanges.OnlyDesktopCardsChanged(before, after));
+        Assert.True(ThemeChanges.SameDesktopLook(before, after));
+        Assert.False(ThemeChanges.OnlyPinnedChanged(before, after));
+        Assert.False(ThemeChanges.OnlyBarModulesChanged(before, after));
+    }
+
+    [Fact]
+    public void Bar_change_keeps_the_cards_look_but_is_not_only_cards()
+    {
+        using var t = new TempTheme();
+        var before = ThemeLoader.Load(t.Root).Theme!;
+        var after = LoadWith(t, """{ "surfaces": [ { "id": "menubar", "thickness": 30 }, { "id": "desktop", "cards": [ { "module": "date-time", "id": "abcdef12" } ] } ] }""");
+        Assert.False(ThemeChanges.OnlyDesktopCardsChanged(before, after));
+        Assert.True(ThemeChanges.SameDesktopLook(before, after));
+    }
+
+    [Fact]
+    public void Desktop_style_change_is_a_new_look()
+    {
+        using var t = new TempTheme();
+        var before = ThemeLoader.Load(t.Root).Theme!;
+        var after = LoadWith(t, """{ "surfaces": [ { "id": "desktop", "gap": 4 } ] }""");
+        Assert.False(ThemeChanges.OnlyDesktopCardsChanged(before, after));
+        Assert.False(ThemeChanges.SameDesktopLook(before, after));
+    }
+
     [Fact]
     public void Dock_change_is_not_only_modules()
     {

@@ -11,11 +11,12 @@ namespace Veneer.App;
 /// <summary>
 /// Auto-hide slide of a surface: <see cref="Progress"/> 0 is shown, 1 is tucked past its screen edge. The surface
 /// moves its windows and fades them (opacity 1 - progress) in <c>apply</c>; <c>finished</c> gets true once it is
-/// fully tucked away.
+/// fully tucked away. <c>ease</c> is <see cref="SurfaceLayout.EaseOut"/> unless given.
 /// </summary>
-sealed class SlideAnimation(string name, Action<double> apply, Action<bool> finished)
+sealed class SlideAnimation(string name, Action<double> apply, Action<bool> finished, Func<double, double>? ease = null)
 {
-    static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(300);
+    public static readonly TimeSpan Duration = TimeSpan.FromMilliseconds(300);
+    readonly Func<double, double> ease = ease ?? SurfaceLayout.EaseOut; // fast start, soft landing, both ways
     double from, to;
     long started;
     bool running;
@@ -61,7 +62,7 @@ sealed class SlideAnimation(string name, Action<double> apply, Action<bool> fini
     void Tick()
     {
         double t = Math.Clamp(Stopwatch.GetElapsedTime(started) / Duration, 0, 1);
-        Progress = from + (to - from) * SurfaceLayout.EaseOut(t); // fast start, soft landing, both ways
+        Progress = from + (to - from) * ease(t);
         long work = Stopwatch.GetTimestamp();
         apply(Progress);
         FrameLog.Step(name, work);

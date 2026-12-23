@@ -78,6 +78,29 @@ static class FrameLog
         rows.Add(string.Create(inv, $"{Stopwatch.GetElapsedTime(started, now).TotalMilliseconds:0.0},{kind},{c.Frame},{frames},{stepMs:0.00},{workMs:0.000},{refreshMs:0.00},{(first ? 0 : delta.Item1)},{(first ? 0 : delta.Item2)},{(first ? 0 : delta.Item3)}"));
     }
 
+    /// <summary>
+    /// The steps recorded so far for one kind of animation: percentiles, and where in its run the slowest one was
+    /// (step 2 is the first one that has a time).
+    /// </summary>
+    public static string Slowest(string kind)
+    {
+        var timed = new List<(double Ms, double Work, int At)>();
+        int at = 0;
+        foreach (var s in steps.Where(s => s.Kind == kind))
+        {
+            at = s.Frames < 0 ? 1 : at + 1; // no previous step: a new run
+            if (s.Frames >= 0)
+                timed.Add((s.StepMs, s.WorkMs, at));
+        }
+
+        if (timed.Count == 0)
+            return $"no {kind} frames";
+        var ms = timed.Select(t => t.Ms).Order().ToList();
+        var worst = timed.MaxBy(t => t.Ms);
+        return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{kind}: {ms.Count} timed steps, p50 {FrameStats.Percentile(ms, 50):0.00} p95 {FrameStats.Percentile(ms, 95):0.00} p99 {FrameStats.Percentile(ms, 99):0.00} ms, slowest {worst.Ms:0.00} ms at step {worst.At} of its run, slowest work {timed.Max(t => t.Work):0.000} ms");
+    }
+
     /// <summary>At exit: the summary goes to the main log, and the file is finished.</summary>
     public static void Finish()
     {

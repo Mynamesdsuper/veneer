@@ -135,8 +135,8 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 | Field | Type | Notes |
 |-------|------|-------|
 | `id` | string | **Required**, unique. Your overrides and variants find the surface by this id. |
-| `type` | `bar` \| `dock` | **Required.** Unknown types are skipped with a warning, so newer themes still load. |
-| `edge` | `top` \| `bottom` \| `left` \| `right` | **Required.** A dock cannot use `top`. |
+| `type` | `bar` \| `dock` \| `desktop` | **Required.** Unknown types are skipped with a warning, so newer themes still load. |
+| `edge` | `top` \| `bottom` \| `left` \| `right` | **Required** for a bar or dock (not used by `desktop`). A dock cannot use `top`. |
 | `monitor` | string | Only `primary` for now. |
 | `style.background`, `style.foreground`, `style.border` | color | On a bar, the border is a 1 px line on the side facing the desktop (all around a floating bar). |
 | `style.blur` | boolean (`false`) | Real blur behind the surface. Without blur, a translucent background shows the desktop unblurred; a fully transparent bar (`#00000000`) still takes clicks. When Windows "Transparency effects" is off or energy saver is on, blur is turned off and the background is drawn without its transparency (`#66FFFFFF` becomes `#FFFFFFFF`); it comes back when they change back. |
@@ -165,7 +165,7 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 | `widgets` | object | How the bar's **sized** entries look (see Widgets below): `style` (a module style, used by sized entries that have no `style` of their own), `sizes` (`small`, `medium`, `large`: widths, numbers 16–1000, default `48`, `160`, `240`), `active` (color of a running Focus timer and of switched-on toggles; default: the Windows accent color), `label` (color of a tile's small caption line: the weekday, "Focus 1/4"; default: the `active` color), `figureSize` (font size of a tile's large figure: the time, a percent; number 6–200; default: computed from the bar's thickness). |
 
 Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`, `show-desktop`, `tray`, and the
-widgets `date-time`, `focus`, `note`, `quick-toggles`, `photo`. Unknown
+widgets `date-time`, `focus`, `note`, `quick-toggles`, `photo` (`weather` goes only on the desktop; in a bar it is skipped with a warning). Unknown
 modules are skipped with a warning. A module's `icon` option is a theme path (`.png`, `.ico`, `.jpg`, `.jpeg`).
 
 `logo-menu` shows a badge (a dot on the logo's top-right corner) while Veneer has something to tell, such as a newer
@@ -263,6 +263,31 @@ Bar, and the taskbar import fills it too.
 Running apps that are not pinned follow the pinned ones, in the order they were opened. Windows of the same
 app are grouped by AppUserModelID, or by exe when the app has none.
 
+**Desktop** (`"type": "desktop"`, `"id": "desktop"`): widget cards on the desktop of the primary screen. A theme has
+at most one, and its id must be `desktop`: the user's cards are saved under it, so they follow them to any theme. A
+theme without one gets an empty one. The id `desktop` is reserved: another surface using it, and a desktop surface
+with another id, are skipped with a warning. A user override cannot change its `type`. `edge` is not used, and a `monitor` other than `primary` is a warning.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `style` | surface style (the `style.*` fields above) | The card's look. Without it: the dock's `style`, else the first top or bottom bar's, else the built-in theme's. |
+| `cornerRadius` | number 0–100 | Without it: the dock's, else that bar's, else the built-in theme's (`0` when the desktop has its own `style`). |
+| `widgets` | object, as on a bar | The cards' text styles. Without it: the first top or bottom bar's `widgets`. |
+| `sizes` | object | `small`, `medium`, `large`, each `{ "width", "height" }`, numbers 16–1000. Default 150×150, 316×150, 316×316. |
+| `gap` | number 0–200 (`16`) | Space between cards. |
+| `cards` | array | The cards. They are the user's: Veneer writes them to the overrides, so a theme normally leaves this out. |
+
+A card is `{ "module", "size", "id", "anchor", "x", "y" }`, plus the module's options and an optional `style`, as in a bar:
+
+- `module`: `date-time`, `weather` or `focus`.
+- `size`: `small` (default), `medium` or `large`. `date-time` has no large card (medium is used).
+- `id`: **required** on every card: 6–16 lowercase letters and digits. `weather` and `focus` keep their data under it.
+- `anchor`: `top-left` (default), `top-right`, `bottom-left` or `bottom-right`, a corner of the work area.
+- `x`, `y`: numbers 0–10000 (`0`), the distance from that corner's two edges.
+
+A card with a problem (another module, no valid id, a value out of range) is skipped with a warning; the other
+cards and the rest of the theme are kept.
+
 ### `menu`
 
 The look of Veneer's menus (logo menu, active app, dock). Without it, menus keep the Windows 11 look. It is a
@@ -282,7 +307,7 @@ The look of Veneer's menus (logo menu, active app, dock). Without it, menus keep
 
 ### Icons
 
-- `iconOverrides`: keys are `exe:<name.exe>` or `aumid:<AppUserModelID>`, values are image paths. The dock's own items use `dock:downloads`, `dock:trash` and `dock:trash-full` (a bin with files in it; without it, `dock:trash` is used for both states). Without them, the Windows icons are used.
+- `iconOverrides`: keys are `exe:<name.exe>` or `aumid:<AppUserModelID>`, values are image paths. The dock's own items use `dock:downloads`, `dock:trash` and `dock:trash-full` (a bin with files in it; without it, `dock:trash` is used for both states). Without them, the Windows icons are used. The weather card takes `weather:<kind>` images (`clear`, `partlycloudy`, `cloudy`, `fog`, `drizzle`, `rain`, `snow`, `showers`, `thunder`, `unknown`), used day and night; without them, Windows glyphs are drawn.
 - `iconFolder`: a folder of images named after the exe, for example `discord.png` for `discord.exe`.
 - Order: `iconOverrides` (`aumid:` first, then `exe:`), then `iconFolder`, then the icon Windows shows.
 

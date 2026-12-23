@@ -110,11 +110,13 @@ sealed class SettingsWindow : VeneerWindow
 
         app.Changed += Build;
         app.Updates.Changed += Build;
+        app.Weather.EnabledChanged += Build;
         app.PinsImported += OnPinsImported;
         Closed += (_, _) =>
         {
             app.Changed -= Build;
             app.Updates.Changed -= Build;
+            app.Weather.EnabledChanged -= Build;
             app.PinsImported -= OnPinsImported;
             StopPendingSaves();
         };
@@ -180,6 +182,9 @@ sealed class SettingsWindow : VeneerWindow
         var updateCheck = new CheckBox { IsChecked = app.Updates.Enabled, VerticalAlignment = VerticalAlignment.Center };
         AutomationProperties.SetName(updateCheck, Strings.UpdatesCheck);
         updateCheck.Click += (_, _) => _ = app.Updates.SetEnabled(updateCheck.IsChecked == true);
+        var weather = new CheckBox { IsChecked = app.Weather.Enabled, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(weather, Strings.WeatherCheck);
+        weather.Click += (_, _) => _ = app.Weather.SetEnabled(weather.IsChecked == true);
         bool snapshot = app.HasWindowsSnapshot;
         var (styleRow, toneRow) = IdentityRows();
         return Stack(
@@ -197,6 +202,8 @@ sealed class SettingsWindow : VeneerWindow
             Section(Strings.UpdatesSection),
             Card(Labeled(Strings.UpdatesCheck, Strings.UpdatesCheckNote), updateCheck, null),
             UpdateStatus(),
+            Section(Strings.WeatherSection),
+            Card(Labeled(Strings.WeatherCheck, Strings.WeatherCheckNote), weather, null),
             Section(Strings.ShortcutsSection),
             Shortcuts(Strings.ShortcutQuit, Strings.ShortcutTaskbar, Strings.ShortcutProfile, Strings.ShortcutEmergency));
     }
@@ -464,7 +471,7 @@ sealed class SettingsWindow : VeneerWindow
             foreach (var setting in SurfaceSettings.For(theme, surface))
                 page.Children.Add(SettingRow(setting));
             if (surface is BarSurface { Edge: Edge.Top or Edge.Bottom } bar && app.CanEditWidgets)
-                page.Children.Add(Card(Labeled(Strings.EditWidgetsNote), null, Button(Strings.EditWidgets, () => app.OpenWidgetCatalog(bar.Id))));
+                page.Children.Add(Card(Labeled(Strings.EditWidgetsNote), null, Button(Strings.EditWidgets, () => app.OpenWidgetCatalog(bar.Id, CatalogTab.Bar))));
         }
 
         if (App.PinnedSurfaces(theme).Any())

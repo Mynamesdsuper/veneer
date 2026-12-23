@@ -145,7 +145,7 @@ sealed class QuickTogglesWidget : WidgetHost
             if (IsTile)
             {
                 UseActive(button, Border.BackgroundProperty);
-                icon.Foreground = Brushes.White;
+                UseOnActive(icon);
             }
             else
             {

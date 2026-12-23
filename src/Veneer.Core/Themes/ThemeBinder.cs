@@ -12,7 +12,7 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
 {
     public static readonly IReadOnlySet<string> KnownModules =
         new HashSet<string> { "logo-menu", "active-app", "clock", "volume", "network", "battery", "spacer", "apps", "show-desktop", "tray",
-            "date-time", "focus", "note", "quick-toggles", "photo" };
+            "date-time", "focus", "note", "quick-toggles", "photo", "weather" };
 
     static readonly HashSet<string> ReservedNames =
         ["con", "prn", "aux", "nul", .. Enumerable.Range(1, 9).SelectMany(i => new[] { $"com{i}", $"lpt{i}" })];
@@ -45,21 +45,26 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
 
         var fonts = AssetMap(Obj(o, "fonts", ""), "fonts", AssetPaths.FontExtensions, key => true, "");
         var icons = AssetMap(Obj(o, "iconOverrides", ""), "iconOverrides", AssetPaths.ImageExtensions,
-            key => key.StartsWith("exe:", StringComparison.Ordinal) || key.StartsWith("aumid:", StringComparison.Ordinal) || DockModel.ExtraIconKeys.Contains(key),
-            $"use \"exe:name.exe\", \"aumid:AppUserModelId\" or one of {string.Join(", ", DockModel.ExtraIconKeys)}");
+            key => key.StartsWith("exe:", StringComparison.Ordinal) || key.StartsWith("aumid:", StringComparison.Ordinal) || DockModel.ExtraIconKeys.Contains(key) || WeatherIconKeys.Contains(key),
+            $"use \"exe:name.exe\", \"aumid:AppUserModelId\", \"weather:<kind>\" or one of {string.Join(", ", DockModel.ExtraIconKeys)}");
         string? iconFolder = Folder(o, "iconFolder", "");
-        var surfaces = Surfaces(o["surfaces"]);
+        var surfaces = Surfaces(o["surfaces"], out var desktop);
 
         if (HasErrors)
             return null;
         var menu = Popup(Obj(o, "menu", ""), "menu");
         if (HasErrors)
             return null;
-        return new Theme(id!, name!, author, version, license, root, windows, fonts, surfaces, icons, iconFolder, origins, menu);
+        return new Theme(id!, name!, author, version, license, root, windows, fonts, surfaces, icons, iconFolder, origins, menu, desktop);
     }
 
-    List<Surface> Surfaces(JsonNode? node)
+    /// <summary>A theme's own images for the weather card's sky icons.</summary>
+    static readonly HashSet<string> WeatherIconKeys = [.. System.Enum.GetNames<Weather.WeatherKind>().Select(k => "weather:" + k.ToLowerInvariant())];
+
+    List<Surface> Surfaces(JsonNode? node, out DesktopSurface? desktop)
     {
+        desktop = null;
+        (JsonObject Json, string Id, string Path)? desktopSource = null;
         var list = new List<Surface>();
         if (node is null)
             return list;
@@ -90,6 +95,17 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
             }
 
             string? type = Str(s, "type", p, required: true);
+            if (type == "desktop")
+            {
+                // The user's cards are saved under this id: any other one would orphan them on a theme switch.
+                // The loader makes sure a surface with that id exists, and ids are unique.
+                if (id != "desktop")
+                    Warning(ThemeLayers.Join(p, "id"), "a theme has one desktop surface, with id \"desktop\"; skipped");
+                else
+                    desktopSource = (s, id, p);
+                continue;
+            }
+
             if (type is not ("bar" or "dock"))
             {
                 if (type is not null)
@@ -107,30 +123,146 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
                 monitor = "primary";
             }
 
-            var styleObj = Obj(s, "style", p);
-            string sp = ThemeLayers.Join(p, "style");
-            var style = styleObj is null
-                ? new SurfaceStyle(null, null, null, false, new TextStyle(null, null, null), 0, 0)
-                : new SurfaceStyle(
-                    Color(styleObj, "background", sp),
-                    Color(styleObj, "foreground", sp),
-                    Color(styleObj, "border", sp),
-                    Bool(styleObj, "blur", sp) ?? false,
-                    Text(styleObj, sp),
-                    Num(styleObj, "padding", sp, 0, 200) ?? 0,
-                    Num(styleObj, "spacing", sp, 0, 200) ?? 0,
-                    Color(styleObj, "hover", sp),
-                    Color(styleObj, "pressed", sp),
-                    Num(styleObj, "highlightRadius", sp, 0, 100) ?? 0,
-                    Num(styleObj, "highlightInset", sp, 0, 50) ?? 2,
-                    Color(styleObj, "borderHighlight", sp));
+            var style = Style(s, p);
 
             if (edge is not { } e)
                 continue;
             list.Add(type == "bar" ? Bar(s, p, id, e, monitor, style) : Dock(s, p, id, e, monitor, style));
         }
 
+        if (desktopSource is { } d)
+            desktop = Desktop(d.Json, d.Id, d.Path, list);
         return list;
+    }
+
+    SurfaceStyle Style(JsonObject s, string p)
+    {
+        var styleObj = Obj(s, "style", p);
+        string sp = ThemeLayers.Join(p, "style");
+        return styleObj is null
+            ? new SurfaceStyle(null, null, null, false, new TextStyle(null, null, null), 0, 0)
+            : new SurfaceStyle(
+                Color(styleObj, "background", sp),
+                Color(styleObj, "foreground", sp),
+                Color(styleObj, "border", sp),
+                Bool(styleObj, "blur", sp) ?? false,
+                Text(styleObj, sp),
+                Num(styleObj, "padding", sp, 0, 200) ?? 0,
+                Num(styleObj, "spacing", sp, 0, 200) ?? 0,
+                Color(styleObj, "hover", sp),
+                Color(styleObj, "pressed", sp),
+                Num(styleObj, "highlightRadius", sp, 0, 100) ?? 0,
+                Num(styleObj, "highlightInset", sp, 0, 50) ?? 2,
+                Color(styleObj, "borderHighlight", sp));
+    }
+
+    /// <summary>Without its own style, the cards look like the dock's glass, else the first horizontal bar's, else the built-in theme's.</summary>
+    DesktopSurface Desktop(JsonObject s, string id, string p, List<Surface> surfaces)
+    {
+        if ((Str(s, "monitor", p) ?? "primary") is var monitor && monitor != "primary")
+            Warning(ThemeLayers.Join(p, "monitor"), $"\"{monitor}\" is not supported yet, using \"primary\"");
+
+        var dock = surfaces.OfType<DockSurface>().FirstOrDefault();
+        var bar = surfaces.OfType<BarSurface>().FirstOrDefault(b => b.Edge is Edge.Top or Edge.Bottom);
+        var glass = (Surface?)dock ?? bar;
+
+        var sizes = CardSizes.Default;
+        if (Obj(s, "sizes", p) is { } so)
+        {
+            string zp = ThemeLayers.Join(p, "sizes");
+            CardSize One(string key, CardSize fallback)
+            {
+                if (Obj(so, key, zp) is not { } o)
+                    return fallback;
+                string op = ThemeLayers.Join(zp, key);
+                return new(Num(o, "width", op, 16, 1000) ?? fallback.Width, Num(o, "height", op, 16, 1000) ?? fallback.Height);
+            }
+
+            sizes = new(One("small", sizes.Small), One("medium", sizes.Medium), One("large", sizes.Large));
+        }
+
+        return new DesktopSurface(
+            id,
+            s["style"] is null ? glass?.Style ?? BuiltInTheme.Theme.Desktop!.Style : Style(s, p),
+            s["widgets"] is null && bar is not null ? bar.Widgets : Widgets(s, p),
+            sizes,
+            Num(s, "gap", p, 0, 200) ?? 16,
+            Cards(s, p),
+            Num(s, "cornerRadius", p, 0, 100) ?? dock?.CornerRadius ?? bar?.CornerRadius ?? (s["style"] is null ? BuiltInTheme.Theme.Desktop!.CornerRadius : 0));
+    }
+
+    /// <summary>Cards are the user's: a broken one is skipped with a warning, the rest are kept.</summary>
+    List<DesktopCard> Cards(JsonObject s, string p)
+    {
+        var list = new List<DesktopCard>();
+        string lp = ThemeLayers.Join(p, "cards");
+        if (s["cards"] is not JsonArray array)
+        {
+            if (s["cards"] is not null)
+                Warning(lp, "must be an array of cards; skipped");
+            return list;
+        }
+
+        for (int i = 0; i < array.Count; i++)
+        {
+            int before = diagnostics.Count;
+            var card = Card(array[i], $"{lp}[{i}]");
+            bool broken = false;
+            for (int d = before; d < diagnostics.Count; d++)
+            {
+                if (diagnostics[d].Severity != Severity.Error)
+                    continue;
+                diagnostics[d] = diagnostics[d] with { Severity = Severity.Warning };
+                broken = true;
+            }
+
+            if (card is not null && !broken)
+                list.Add(card);
+        }
+
+        return list;
+    }
+
+    DesktopCard? Card(JsonNode? node, string p)
+    {
+        if (node is not JsonObject c)
+        {
+            Error(p, "must be an object like { \"module\": \"date-time\" }");
+            return null;
+        }
+
+        if (Str(c, "module", p, required: true) is not { } module)
+            return null;
+        if (!WidgetModules.Desktop.Contains(module))
+        {
+            Warning(ThemeLayers.Join(p, "module"), $"\"{module}\" is not a desktop widget; skipped");
+            return null;
+        }
+
+        var size = Enum<WidgetSize>(c, "size", p) ?? WidgetSize.Small;
+        if (!WidgetModules.DesktopSizes(module).Contains(size)) // only date and time lacks one
+        {
+            Warning(ThemeLayers.Join(p, "size"), "date and time has no large card; using medium");
+            size = WidgetSize.Medium;
+        }
+
+        string? id = c["id"] is JsonValue v && v.TryGetValue(out string? text) && WidgetModules.IsValidId(text) ? text : null;
+        if (id is null)
+        {
+            // Every card needs one, not only those with data: the edits address cards by id.
+            Warning(ThemeLayers.Join(p, "id"), "\"id\" must be 6 to 16 lowercase letters and digits; skipped");
+            return null;
+        }
+
+        ModuleOptions(module, c, p);
+        var style = Obj(c, "style", p) is { } so
+            ? ModuleStyleOf(so, ThemeLayers.Join(p, "style"))
+            : new ModuleStyle(null, new TextStyle(null, null, null), null);
+        return new DesktopCard(
+            new ModuleSpec(module, p, null, new Dictionary<string, string>(), style, (JsonObject)c.DeepClone(), size, id),
+            Enum<CardAnchor>(c, "anchor", p) ?? CardAnchor.TopLeft,
+            Num(c, "x", p, 0, 10000) ?? 0,
+            Num(c, "y", p, 0, 10000) ?? 0);
     }
 
     BarSurface Bar(JsonObject s, string p, string id, Edge edge, string monitor, SurfaceStyle style) => new(
@@ -219,6 +351,12 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
                     string? module = Str(m, "module", mp, required: true);
                     if (module is null)
                         continue;
+                    if (WidgetModules.DesktopOnly.Contains(module))
+                    {
+                        Warning(ThemeLayers.Join(mp, "module"), $"\"{module}\" goes only on the desktop; skipped");
+                        continue;
+                    }
+
                     if (!KnownModules.Contains(module))
                     {
                         Warning(ThemeLayers.Join(mp, "module"), $"unknown module \"{module}\" skipped (it may need a newer Veneer)");
@@ -478,14 +616,17 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
             return null;
         foreach (T value in System.Enum.GetValues<T>())
         {
-            if (string.Equals(value.ToString(), text, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(JsonName(value.ToString()), text, StringComparison.OrdinalIgnoreCase))
                 return value;
         }
 
-        string allowed = string.Join(", ", System.Enum.GetNames<T>().Select(n => n.ToLowerInvariant()));
+        string allowed = string.Join(", ", System.Enum.GetNames<T>().Select(JsonName));
         Error(ThemeLayers.Join(p, key), $"\"{text}\" is not valid (allowed: {allowed})");
         return null;
     }
+
+    // TopLeft is written "top-left"; one-word names are just lowercased.
+    static string JsonName(string name) => JsonNamingPolicy.KebabCaseLower.ConvertName(name);
 
     List<string> StringList(JsonObject o, string key, string p)
     {

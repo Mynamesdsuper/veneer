@@ -38,6 +38,8 @@ sealed class App : Application
     TrayIcon? tray;
     readonly ITaskbar taskbar;
     readonly ThemeManager themes = new();
+    readonly DesktopCards cards;
+    Theme? cardsTheme; // what the desktop cards are built from: the applied theme, or the built-in one with the saved cards
     WidgetState? widgetState;
     string? widgetStatePath;
 
@@ -64,12 +66,14 @@ sealed class App : Application
     IdentityTone identityTone;
     DesktopCorner? corner;
     UpdateChecker updates = null!; // set in OnStartup
+    internal WeatherService Weather { get; private set; } = null!; // set in OnStartup
     int cleanedUp;
 
     public App(Options options, ITaskbar taskbar)
     {
         this.options = options;
         this.taskbar = taskbar;
+        cards = new DesktopCards(this);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 #pragma warning disable WPF0001 // Fluent theme is marked experimental; it gives menus the Windows 11 look.
         ThemeMode = ThemeMode.System;
@@ -94,12 +98,17 @@ sealed class App : Application
         tray!.NoticeClicked += OpenUpdatePage;
         updates.Changed += () => Modules.SetNotice(UpdateItem());
         _ = updates.Start();
+        Modules.Weather = Weather = new WeatherService(profiles, () => widgetState);
+        _ = Weather.Start();
 
         themes.Loaded += r => Dispatcher.BeginInvoke(() => OnThemeLoaded(r));
         Modules.VeneerMenu = VeneerMenu;
         Modules.Radios = Radios;
-        Modules.EditWidgets = OpenWidgetCatalog;
+        Modules.EditWidgets = id => OpenWidgetCatalog(id, CatalogTab.Bar);
         Modules.CanEditWidgets = () => CanEditWidgets;
+        Modules.EditDesktop = EditDesktopWidgets;
+        cards.LoadGrid();
+        Modules.Foreground.Changed += cards.OnForeground;
         showDesktopCorner = profiles.ShowDesktopCorner;
         identityStyle = profiles.IdentityStyle;
         identityTone = profiles.IdentityTone;
@@ -158,13 +167,16 @@ sealed class App : Application
             widgetState = new WidgetState(widgetsPath);
             widgetStatePath = widgetsPath;
             var state = widgetState;
+            Weather.Reload(); // the other profile's cities
             // Bars built before the file was read show empty widgets: redraw them with their data.
             state.Loaded += () => Dispatcher.BeginInvoke(() =>
             {
                 if (state != widgetState)
                     return;
+                Weather.Reload();
                 foreach (var bar in bars)
                     bar.UpdateModules(applied ?? themes.Current, bar.Bar);
+                ApplyCards(); // cards built before the file was read show empty widgets
             });
             LoadWidgets(state);
         }
@@ -254,6 +266,8 @@ sealed class App : Application
         menu.Items.Add(Modules.Item(Strings.MenuRestoreTaskbar, () => taskbar.Restore("menu")));
         menu.Items.Add(Modules.Item(Strings.MenuRestoreWindowsSettings, () => RestoreWindowsSettings(), windowsSettings.HasSnapshot));
         menu.Items.Add(new System.Windows.Controls.Separator());
+        if (CanEditWidgets)
+            menu.Items.Add(Modules.Item(Strings.EditDesktopWidgets, EditDesktopWidgets));
         menu.Items.Add(Modules.Item(Strings.MenuSettings, () => OpenSettings()));
         menu.Items.Add(Modules.Item(Strings.MenuQuit, Quit));
         return menu;
@@ -283,13 +297,29 @@ sealed class App : Application
     /// </summary>
     internal bool CanEditWidgets => ThemeFolder is not null && LastLoad is { Success: true, Unresolved: not null };
 
-    /// <summary>Opens the widget catalog above (or below) the bar with that surface id.</summary>
-    internal void OpenWidgetCatalog(string barId)
+    /// <summary>
+    /// Opens the widget catalog on the bar with that surface id; null: the Desktop tab on the dock, else (and for the
+    /// Bar tab) on the first horizontal bar, or alone when the theme has neither (Desktop tab only).
+    /// </summary>
+    internal void OpenWidgetCatalog(string? barId, CatalogTab tab)
     {
-        if (!CanEditWidgets || bars.FirstOrDefault(b => b.Bar.Id == barId) is not { } bar)
+        if (!CanEditWidgets)
             return;
-        WidgetCatalog.Open(this, bar);
+        if (tab == CatalogTab.Desktop && barId is null && docks.FirstOrDefault() is { } dock)
+        {
+            WidgetCatalog.Open(this, null, tab, dock);
+            return;
+        }
+
+        var bar = bars.FirstOrDefault(b => barId is null ? b.Bar.Edge is Edge.Top or Edge.Bottom : b.Bar.Id == barId);
+        if (bar is null && (barId is not null || tab == CatalogTab.Bar))
+            return;
+        WidgetCatalog.Open(this, bar, tab);
     }
+
+    // After the menu that asked for it has closed, so the edit layer can take the keyboard.
+    internal void EditDesktopWidgets() =>
+        Dispatcher.BeginInvoke(() => OpenWidgetCatalog(null, CatalogTab.Desktop), System.Windows.Threading.DispatcherPriority.Background);
 
     public void OpenSettings(string? page = null)
     {
@@ -318,6 +348,28 @@ sealed class App : Application
 
     /// <summary>Glass and animations are off (transparency effects off, energy saver).</summary>
     internal bool ReducedEffectsOn => reducedEffects;
+
+    internal bool FullScreenOn => fullScreen;
+
+    internal DesktopCards Cards => cards;
+
+    /// <summary>Whether a desktop card or a bar other than <paramref name="barId"/> uses this widget id's data.</summary>
+    internal bool WidgetIdUsedOutside(string barId, string id) =>
+        cardsTheme?.Desktop?.Cards.Any(c => c.Spec.WidgetId == id) == true
+        || themes.Current.Surfaces.OfType<BarSurface>().Any(b => b.Id != barId && b.Modules.Any(m => m.WidgetId == id));
+
+    /// <summary>
+    /// Every widget entry in effect: the bars' lists in theme order (with <paramref name="edited"/> in place of bar
+    /// <paramref name="barId"/>'s), and the desktop's cards.
+    /// </summary>
+    internal (List<JsonArray> Bars, JsonArray Cards) WidgetEntries(string? barId = null, BarLists? edited = null)
+    {
+        static JsonArray Options(IEnumerable<ModuleSpec> specs) => new([.. specs.Select(m => m.Options.DeepClone())]);
+        var lists = themes.Current.Surfaces.OfType<BarSurface>()
+            .SelectMany(b => b.Id == barId && edited is not null ? [edited.Start, edited.Center, edited.End] : new[] { Options(b.Modules) })
+            .ToList();
+        return (lists, Options((cardsTheme?.Desktop?.Cards ?? []).Select(c => c.Spec)));
+    }
 
     internal ThemeLoadResult? LastLoad => themes.LastResult;
 
@@ -403,6 +455,14 @@ sealed class App : Application
             }
 
             Log.Write("bars: modules updated in place");
+            Changed?.Invoke();
+            return;
+        }
+        else if (applied is not null && ThemeChanges.OnlyDesktopCardsChanged(applied, result.Theme!))
+        {
+            // A card added, resized or removed: no bar or dock is rebuilt and no screen strip released.
+            cardsTheme = applied = result.Theme!;
+            ApplyCards();
             Changed?.Invoke();
             return;
         }
@@ -551,6 +611,8 @@ sealed class App : Application
     void Rebuild()
     {
         using var mark = StallWatch.Doing("rebuilding the surfaces");
+        if (WidgetCatalog.Current is { Standalone: true } alone)
+            alone.Close(); // a bar's catalog closes with its bar
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         foreach (var bar in bars)
         {
@@ -611,12 +673,40 @@ sealed class App : Application
         }
 
         PlaceCorner();
+        if (ReferenceEquals(loaded, BuiltInTheme.Theme))
+            ShowSavedCards(loaded);
+        else
+        {
+            cardsTheme = loaded;
+            ApplyCards();
+        }
+
         // The reserved strips may have changed (a bar turned auto-hide, another theme): maximized windows follow.
         if (WindowTools.RefitMaximizedWindows() is > 0 and var refitted)
             Log.Write($"re-maximized {refitted} window(s) to the new work area");
 
         Log.Write($"theme \"{theme.Id}\": {bars.Count} bar(s), {docks.Count} dock(s) on a {monitor.Bounds.Width}x{monitor.Bounds.Height} monitor at {monitor.Dpi} dpi, built in {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms");
         UpdateHelper.SignalStarted(); // after an update: this version works, the old one can go
+    }
+
+    void ApplyCards()
+    {
+        if (cardsTheme is { } theme)
+            cards.Apply(theme, widgetState);
+    }
+
+    // The built-in theme never reads the overrides: show the user's saved cards on it all the same (no editing).
+    async void ShowSavedCards(Theme fallback)
+    {
+        string path = session.OverridesPath;
+        var theme = await Task.Run(() => OverridesFile.ReadSurface(path, "desktop") is { } user
+            ? ThemeLoader.LoadFromJson(BuiltInTheme.Json, AppContext.BaseDirectory,
+                overridesJson: new JsonObject { ["surfaces"] = new JsonArray(user) }.ToJsonString()).Theme
+            : null);
+        if (!ReferenceEquals(applied, fallback) || path != session.OverridesPath)
+            return; // another theme or profile came in meanwhile
+        cardsTheme = theme ?? fallback;
+        ApplyCards();
     }
 
     // A hidden top-level window: it receives the shell's TaskbarCreated broadcast (message-only windows do not) and hotkeys.
@@ -653,7 +743,12 @@ sealed class App : Application
     nint MessageHook(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
     {
         const int WM_SETTINGCHANGE = 0x001A;
-        if (msg == WM_SETTINGCHANGE && lParam != 0 && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet")
+        const int SPI_SETWORKAREA = 0x002F;
+        if (msg == WM_SETTINGCHANGE && wParam == SPI_SETWORKAREA)
+        {
+            Dispatcher.BeginInvoke(() => cards.OnWorkAreaChanged()); // a bar or the taskbar changed its strip
+        }
+        else if (msg == WM_SETTINGCHANGE && lParam != 0 && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet")
         {
             // Light/dark or the accent changed in Windows (or by us): when following Windows, switch the theme variant;
             // Veneer's own windows and tray icon follow both.
@@ -680,6 +775,7 @@ sealed class App : Application
                 bar.OnShellRestarted();
             foreach (var dock in docks)
                 dock.OnShellRestarted();
+            cards.Resettle();
         }
         else if (effects?.WndProc(msg, wParam, lParam) == true)
         {
@@ -741,7 +837,8 @@ sealed class App : Application
         if (isFullScreen == fullScreen)
             return; // every registered surface reports it: act once
         nint front = ForegroundWatcher.Current;
-        if (isFullScreen && FullScreen.Ignored(WindowTools.ExePathOf(front), WindowTools.ClassOf(front), Environment.ProcessPath))
+        // While editing the desktop, what covers the screen is the edit layer (another app in front ends editing).
+        if (isFullScreen && (cards.Editing || FullScreen.Ignored(WindowTools.ExePathOf(front), WindowTools.ClassOf(front), Environment.ProcessPath)))
         {
             // a screenshot overlay, "show desktop", a click on our own surfaces: the bars and dock would hide for nothing
             Log.Write($"full-screen app: ignored (in front: {WindowTools.ClassOf(front)})");
@@ -754,6 +851,7 @@ sealed class App : Application
             bar.SetFullScreen(fullScreen); // bar and auto-hide strip together
         foreach (var dock in docks)
             dock.SetFullScreen(fullScreen); // plate, icons and auto-hide strip together
+        cards.RefreshEffects();
         PlaceCorner();
     }
 
@@ -832,6 +930,7 @@ sealed class App : Application
         reducedEffects = reduced;
         SlideAnimation.Instant = reduced;
         RefreshIdentity();
+        cards.RefreshEffects();
         Log.Write($"effects: {(reduced ? "reduced" : "full")} (transparency {(effects!.Transparency ? "on" : "off")}, energy saver {(effects.EnergySaver ? "on" : "off")})");
         if (applied is not null)
             Rebuild(); // otherwise the theme load under way builds the surfaces with the new look
@@ -862,15 +961,15 @@ sealed class App : Application
     public void OpenLogoMenu() => bars.Select(b => b.FindModule<LogoMenuModule>()).FirstOrDefault(m => m is not null)?.Open();
 
     /// <summary>Debug aid: the whole primary monitor as composed by DWM (blur included), for comparison with references/.</summary>
-    public void SaveScreenshot(PixelRect? only = null)
+    public void SaveScreenshot(PixelRect? only = null, string suffix = "")
     {
         var area = only ?? Monitors.Primary().Bounds;
         var pixels = ScreenCapture.Capture(area);
-        SaveImage(BitmapSource.Create(area.Width, area.Height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, pixels, area.Width * 4));
+        SaveImage(BitmapSource.Create(area.Width, area.Height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, pixels, area.Width * 4), suffix);
     }
 
     /// <summary>Debug aid: an element drawn by WPF alone, never the screen, so no other window can be in the picture.</summary>
-    public void SaveRendering(FrameworkElement element, System.Windows.Media.Brush? under = null)
+    public void SaveRendering(FrameworkElement element, System.Windows.Media.Brush? under = null, string suffix = "")
     {
         var scale = PresentationSource.FromVisual(element)?.CompositionTarget?.TransformToDevice ?? System.Windows.Media.Matrix.Identity;
         var image = new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth * scale.M11), (int)Math.Ceiling(element.ActualHeight * scale.M22),
@@ -886,14 +985,14 @@ sealed class App : Application
         }
 
         image.Render(element);
-        SaveImage(image);
+        SaveImage(image, suffix);
     }
 
-    void SaveImage(BitmapSource image)
+    void SaveImage(BitmapSource image, string suffix = "")
     {
         string folder = ScreenshotFolder();
         Directory.CreateDirectory(folder);
-        string path = Path.Combine(folder, $"veneer-{DateTime.Now:yyyyMMdd-HHmmss}.png");
+        string path = Path.Combine(folder, $"veneer-{DateTime.Now:yyyyMMdd-HHmmss}{suffix}.png");
         using (var file = File.Create(path))
         {
             var encoder = new PngBitmapEncoder();
@@ -932,6 +1031,7 @@ sealed class App : Application
         try
         {
             Step(() => SystemEvents.DisplaySettingsChanged -= OnDisplayChanged);
+            Step(() => Weather?.Dispose());
             foreach (var bar in bars.ToArray())
                 Step(bar.RemoveAppBar);
             foreach (var dock in docks.ToArray())

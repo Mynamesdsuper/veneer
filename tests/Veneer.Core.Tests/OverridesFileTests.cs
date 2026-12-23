@@ -112,4 +112,16 @@ public class OverridesFileTests : IDisposable
         var surface = JsonNode.Parse(File.ReadAllText(FilePath))!["surfaces"]![0]!.AsObject();
         Assert.All(Enumerable.Range(0, 24), i => Assert.Equal(i, (int)surface["key" + i]!));
     }
+
+    [Fact]
+    public void ReadSurfaces_is_empty_without_a_file_and_null_for_one_that_cannot_be_read()
+    {
+        // The desktop edits must not take an unreadable file for "no cards" and write over them.
+        Assert.Empty(OverridesFile.ReadSurfaces(FilePath)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """{ "surfaces": [ { "id": "bar" }, { "id": "desktop" } ] }""");
+        Assert.Equal(2, OverridesFile.ReadSurfaces(FilePath)!.Count);
+        File.WriteAllText(FilePath, "{ broken");
+        Assert.Null(OverridesFile.ReadSurfaces(FilePath));
+    }
 }

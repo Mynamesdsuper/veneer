@@ -207,7 +207,14 @@
   <data name="ToggleAirplane" xml:space="preserve"><value>Modalità aereo</value></data>
   <data name="EditWidgets" xml:space="preserve"><value>Modifica widget…</value></data>
   <data name="EditWidgetsNote" xml:space="preserve"><value>Aggiungi, sposta e togli i widget di questa barra.</value></data>
+  <data name="EditDesktopWidgets" xml:space="preserve"><value>Modifica widget del desktop…</value></data>
   <data name="CatalogTitle" xml:space="preserve"><value>Widget</value></data>
+  <data name="CatalogTabBar" xml:space="preserve"><value>Barra</value></data>
+  <data name="CatalogTabDesktop" xml:space="preserve"><value>Desktop</value></data>
+  <data name="CatalogGrid" xml:space="preserve"><value>Griglia</value></data>
+  <data name="CatalogDesktopNote" xml:space="preserve"><value>Trascina un widget sul desktop, o premi Invio su di esso. Clic destro su una scheda per le dimensioni e Togli; F6 sposta la tastiera tra il pannello e le schede.</value></data>
+  <data name="CatalogDesktopDragHint" xml:space="preserve"><value>Trascinalo sul desktop, o premi Invio per aggiungerlo</value></data>
+  <data name="CatalogDesktopPlaced" xml:space="preserve"><value>Già sul desktop</value></data>
   <data name="CatalogDone" xml:space="preserve"><value>Fatto</value></data>
   <data name="CatalogReset" xml:space="preserve"><value>Ripristina la barra del tema</value></data>
   <data name="CatalogNote" xml:space="preserve"><value>Trascina un widget nella barra. Con il pannello aperto puoi trascinare gli elementi della barra per spostarli o fuori dalla barra per toglierli; clic destro per le dimensioni.</value></data>
@@ -243,10 +250,47 @@
   <data name="Widget_network" xml:space="preserve"><value>Rete</value></data>
   <data name="Widget_volume" xml:space="preserve"><value>Volume</value></data>
   <data name="Widget_date_time" xml:space="preserve"><value>Data e ora</value></data>
+  <data name="Widget_weather" xml:space="preserve"><value>Meteo</value></data>
   <data name="Widget_focus" xml:space="preserve"><value>Focus</value></data>
   <data name="Widget_note" xml:space="preserve"><value>Nota</value></data>
   <data name="Widget_quick_toggles" xml:space="preserve"><value>Interruttori rapidi</value></data>
   <data name="Widget_photo" xml:space="preserve"><value>Foto</value></data>
   <data name="Widget_show_desktop" xml:space="preserve"><value>Mostra desktop</value></data>
   <data name="CatalogStale" xml:space="preserve"><value>Quell’elemento è cambiato nel frattempo. Riprova.</value></data>
+  <data name="Weather_Clear" xml:space="preserve"><value>Sereno</value></data>
+  <data name="Weather_PartlyCloudy" xml:space="preserve"><value>Poco nuvoloso</value></data>
+  <data name="Weather_Cloudy" xml:space="preserve"><value>Nuvoloso</value></data>
+  <data name="Weather_Fog" xml:space="preserve"><value>Nebbia</value></data>
+  <data name="Weather_Drizzle" xml:space="preserve"><value>Pioviggine</value></data>
+  <data name="Weather_Rain" xml:space="preserve"><value>Pioggia</value></data>
+  <data name="Weather_Snow" xml:space="preserve"><value>Neve</value></data>
+  <data name="Weather_Showers" xml:space="preserve"><value>Rovesci</value></data>
+  <data name="Weather_Thunder" xml:space="preserve"><value>Temporale</value></data>
+  <data name="Weather_Unknown" xml:space="preserve"><value>Sconosciuto</value></data>
+  <data name="WeatherOff" xml:space="preserve"><value>Il meteo è spento.</value></data>
+  <data name="WeatherTurnOn" xml:space="preserve"><value>Attiva il meteo</value></data>
+  <data name="WeatherNoCity" xml:space="preserve"><value>Nessuna città.</value></data>
+  <data name="WeatherChooseCity" xml:space="preserve"><value>Scegli una città</value></data>
+  <data name="WeatherChangeCity" xml:space="preserve"><value>Cambia città…</value></data>
+  <data name="WeatherWaiting" xml:space="preserve"><value>Leggo le previsioni…</value></data>
+  <data name="WeatherNoAnswer" xml:space="preserve"><value>Ancora nessuna previsione. Riprovo.</value></data>
+  <data name="WeatherUpdated" xml:space="preserve"><value>Aggiornato: {0}</value></data>
+  <data name="CityTitle" xml:space="preserve"><value>Città del meteo</value></data>
+  <data name="CityBox" xml:space="preserve"><value>Città</value></data>
+  <data name="CitySearch" xml:space="preserve"><value>Cerca</value></data>
+  <data name="CitySearching" xml:space="preserve"><value>Cerco…</value></data>
+  <data name="CityNone" xml:space="preserve"><value>Nessuna città con questo nome.</value></data>
+  <data name="CityFailed" xml:space="preserve"><value>Open-Meteo non risponde. Riprova.</value></data>
+  <data name="CityPrivacy" xml:space="preserve"><value>Open-Meteo riceve il nome della città che scrivi e la lingua dell'app, per trovare il luogo. Per le previsioni riceve poi solo la posizione di quel luogo e °C o °F, nient'altro.</value></data>
+  <data name="FocusPlay" xml:space="preserve"><value>Avvia</value></data>
+  <data name="FocusPause" xml:space="preserve"><value>Pausa</value></data>
+  <data name="FocusSkip" xml:space="preserve"><value>Salta</value></data>
+  <data name="FocusBreakIn" xml:space="preserve"><value>pausa tra {0} min</value></data>
+  <data name="FocusBreakEndsIn" xml:space="preserve"><value>la pausa finisce tra {0} min</value></data>
+  <data name="FocusEndsIn" xml:space="preserve"><value>finisce tra {0} min</value></data>
+  <data name="FocusAllDoneLabel" xml:space="preserve"><value>giri completati</value></data>
+  <data name="WeatherSection" xml:space="preserve"><value>Meteo</value></data>
+  <data name="WeatherCheck" xml:space="preserve"><value>Mostra il meteo</value></data>
+  <data name="WeatherCheckNote" xml:space="preserve"><value>Le schede meteo sul desktop chiedono a Open-Meteo le previsioni della tua città ogni 30 minuti. Se è spento, non viene inviato nulla.</value></data>
+  <data name="CityNotSaved" xml:space="preserve"><value>La città non è stata ancora salvata. Riprova.</value></data>
 </root>

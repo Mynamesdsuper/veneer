@@ -207,7 +207,14 @@
   <data name="ToggleAirplane" xml:space="preserve"><value>Airplane mode</value></data>
   <data name="EditWidgets" xml:space="preserve"><value>Edit widgets…</value></data>
   <data name="EditWidgetsNote" xml:space="preserve"><value>Add, move and remove the widgets of this bar.</value></data>
+  <data name="EditDesktopWidgets" xml:space="preserve"><value>Edit desktop widgets…</value></data>
   <data name="CatalogTitle" xml:space="preserve"><value>Widgets</value></data>
+  <data name="CatalogTabBar" xml:space="preserve"><value>Bar</value></data>
+  <data name="CatalogTabDesktop" xml:space="preserve"><value>Desktop</value></data>
+  <data name="CatalogGrid" xml:space="preserve"><value>Grid</value></data>
+  <data name="CatalogDesktopNote" xml:space="preserve"><value>Drag a widget onto the desktop, or press Enter on it. Right-click a card for its sizes and Remove; F6 moves the keyboard between this panel and the cards.</value></data>
+  <data name="CatalogDesktopDragHint" xml:space="preserve"><value>Drag it onto the desktop, or press Enter to add it</value></data>
+  <data name="CatalogDesktopPlaced" xml:space="preserve"><value>Already on the desktop</value></data>
   <data name="CatalogDone" xml:space="preserve"><value>Done</value></data>
   <data name="CatalogReset" xml:space="preserve"><value>Reset to the theme’s bar</value></data>
   <data name="CatalogNote" xml:space="preserve"><value>Drag a widget into the bar. While this panel is open, drag the bar’s items to move them or out of the bar to remove them; right-click them for sizes.</value></data>
@@ -243,10 +250,47 @@
   <data name="Widget_network" xml:space="preserve"><value>Network</value></data>
   <data name="Widget_volume" xml:space="preserve"><value>Volume</value></data>
   <data name="Widget_date_time" xml:space="preserve"><value>Date and time</value></data>
+  <data name="Widget_weather" xml:space="preserve"><value>Weather</value></data>
   <data name="Widget_focus" xml:space="preserve"><value>Focus</value></data>
   <data name="Widget_note" xml:space="preserve"><value>Note</value></data>
   <data name="Widget_quick_toggles" xml:space="preserve"><value>Quick toggles</value></data>
   <data name="Widget_photo" xml:space="preserve"><value>Photo</value></data>
   <data name="Widget_show_desktop" xml:space="preserve"><value>Show desktop</value></data>
   <data name="CatalogStale" xml:space="preserve"><value>That item changed in the meantime. Try again.</value></data>
+  <data name="Weather_Clear" xml:space="preserve"><value>Clear</value></data>
+  <data name="Weather_PartlyCloudy" xml:space="preserve"><value>Partly cloudy</value></data>
+  <data name="Weather_Cloudy" xml:space="preserve"><value>Cloudy</value></data>
+  <data name="Weather_Fog" xml:space="preserve"><value>Fog</value></data>
+  <data name="Weather_Drizzle" xml:space="preserve"><value>Drizzle</value></data>
+  <data name="Weather_Rain" xml:space="preserve"><value>Rain</value></data>
+  <data name="Weather_Snow" xml:space="preserve"><value>Snow</value></data>
+  <data name="Weather_Showers" xml:space="preserve"><value>Showers</value></data>
+  <data name="Weather_Thunder" xml:space="preserve"><value>Thunderstorm</value></data>
+  <data name="Weather_Unknown" xml:space="preserve"><value>Unknown</value></data>
+  <data name="WeatherOff" xml:space="preserve"><value>Weather is off.</value></data>
+  <data name="WeatherTurnOn" xml:space="preserve"><value>Turn on weather</value></data>
+  <data name="WeatherNoCity" xml:space="preserve"><value>No city yet.</value></data>
+  <data name="WeatherChooseCity" xml:space="preserve"><value>Choose a city</value></data>
+  <data name="WeatherChangeCity" xml:space="preserve"><value>Change city…</value></data>
+  <data name="WeatherWaiting" xml:space="preserve"><value>Getting the forecast…</value></data>
+  <data name="WeatherNoAnswer" xml:space="preserve"><value>No forecast yet. Trying again.</value></data>
+  <data name="WeatherUpdated" xml:space="preserve"><value>Updated {0}</value></data>
+  <data name="CityTitle" xml:space="preserve"><value>Weather city</value></data>
+  <data name="CityBox" xml:space="preserve"><value>City</value></data>
+  <data name="CitySearch" xml:space="preserve"><value>Search</value></data>
+  <data name="CitySearching" xml:space="preserve"><value>Searching…</value></data>
+  <data name="CityNone" xml:space="preserve"><value>No city with that name.</value></data>
+  <data name="CityFailed" xml:space="preserve"><value>Open-Meteo did not answer. Try again.</value></data>
+  <data name="CityPrivacy" xml:space="preserve"><value>Open-Meteo gets the city name you type and the app's language, to find the place. For the forecast it then gets only that place's position and °C or °F, nothing else.</value></data>
+  <data name="FocusPlay" xml:space="preserve"><value>Start</value></data>
+  <data name="FocusPause" xml:space="preserve"><value>Pause</value></data>
+  <data name="FocusSkip" xml:space="preserve"><value>Skip</value></data>
+  <data name="FocusBreakIn" xml:space="preserve"><value>break in {0} min</value></data>
+  <data name="FocusBreakEndsIn" xml:space="preserve"><value>break ends in {0} min</value></data>
+  <data name="FocusEndsIn" xml:space="preserve"><value>ends in {0} min</value></data>
+  <data name="FocusAllDoneLabel" xml:space="preserve"><value>all rounds done</value></data>
+  <data name="WeatherSection" xml:space="preserve"><value>Weather</value></data>
+  <data name="WeatherCheck" xml:space="preserve"><value>Show the weather</value></data>
+  <data name="WeatherCheckNote" xml:space="preserve"><value>Desktop weather cards ask Open-Meteo for the forecast of your city every 30 minutes. Off, nothing is sent.</value></data>
+  <data name="CityNotSaved" xml:space="preserve"><value>The city could not be saved yet. Try again.</value></data>
 </root>

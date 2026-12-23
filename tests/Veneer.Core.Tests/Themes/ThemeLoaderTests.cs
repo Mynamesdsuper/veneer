@@ -1,3 +1,4 @@
+using Veneer.Core.Identity;
 using Veneer.Core.Themes;
 
 namespace Veneer.Core.Tests.Themes;
@@ -448,6 +449,15 @@ public class ThemeLoaderTests
         Assert.Contains(r.Warnings, w => w.Path == "iconOverrides.code.exe");
     }
 
+    [Fact]
+    public void Weather_icon_override_keys_are_accepted()
+    {
+        var r = LoadSample(json: Replace("\"exe:code.exe\": \"assets/icons/vscode.png\"", "\"weather:partlycloudy\": \"assets/icons/vscode.png\""));
+
+        Assert.True(r.Success);
+        Assert.Contains("weather:partlycloudy", r.Theme!.IconOverrides.Keys);
+    }
+
     [Theory]
     [InlineData("\"variants\": {", "\"variants\": [], \"x\": {", "variants")]
     [InlineData("\"dark\": { \"tokens\"", "\"dark\": 3, \"z\": { \"tokens\"", "variants.dark")]
@@ -641,6 +651,27 @@ public class ThemeLoaderTests
         Assert.NotNull(r.Theme.Menu!.BorderHighlight);
         Assert.True(File.Exists(Path.Combine(RepoThemes(), folder, "LICENSE")));
         Assert.True(File.Exists(Path.Combine(RepoThemes(), folder, "CREDITS.md")));
+    }
+
+    // The blur of a plain wallpaper is that wallpaper, so white and black are the worst cases behind a card's glass.
+    [Theory]
+    [InlineData("aqua", "light")]
+    [InlineData("aqua", "dark")]
+    [InlineData("strip", "light")]
+    [InlineData("strip", "dark")]
+    public void Bundled_desktop_cards_keep_their_text_readable_on_any_wallpaper(string folder, string variant)
+    {
+        var desktop = ThemeLoader.Load(Path.Combine(RepoThemes(), folder), variant).Theme!.Desktop!;
+
+        foreach (var wallpaper in new[] { new ThemeColor(255, 255, 255, 255), new ThemeColor(255, 0, 0, 0) })
+        {
+            var glass = IdentityPalette.Over(desktop.Style.Background!.Value, wallpaper);
+            foreach (var text in new[] { desktop.Style.Foreground!.Value, desktop.Widgets.Label!.Value })
+            {
+                Assert.True(text.A >= 0xF2, "WPF draws dark translucent text lighter than its color: 3.9:1 on screen for a computed 4.8:1");
+                Assert.True(IdentityPalette.Contrast(IdentityPalette.Over(text, glass), glass) >= 4.5, $"{text} over {glass}");
+            }
+        }
     }
 
     [Fact]
