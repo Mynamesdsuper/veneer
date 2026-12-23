@@ -74,7 +74,10 @@ sealed class WidgetCatalog : Window
     (FrameworkElement Element, BarEntry Entry)? pressed;
     bool dragCancelled;
     bool leaving;
-    Task saves = Task.CompletedTask;
+    static Task saves = Task.CompletedTask; // one queue for every catalog: a closed one may still be saving
+
+    /// <summary>Ends when the edits made so far are saved.</summary>
+    internal static Task Saves => saves;
 
     BarWindow Bar => bar!; // for the Bar tab's code, which only runs with a bar
 

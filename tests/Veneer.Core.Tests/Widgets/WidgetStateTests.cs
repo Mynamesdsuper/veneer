@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Veneer.Core.Profiles;
 using Veneer.Core.Widgets;
 
 namespace Veneer.Core.Tests.Widgets;
@@ -135,6 +136,43 @@ public class WidgetStateTests : IDisposable
         var state = await Open();
         Assert.Null(state.Get("note01"));
         Assert.True(File.Exists(FilePath + ".bad"));
+    }
+
+    [Fact]
+    public async Task Renaming_the_profile_keeps_the_last_words_and_leaves_no_old_folder()
+    {
+        var store = new ProfileStore(dir);
+        store.Create("Work");
+        store.SetActive("Work");
+        var state = new WidgetState(store.WidgetsPath("Work"));
+        await state.LoadAsync();
+        state.Set("note01", new JsonObject { ["text"] = "first" });
+        await state.FlushAsync();
+        state.Set("note01", new JsonObject { ["text"] = "last words" }); // still waiting for its write
+
+        await state.MoveAsync(store.WidgetsPath("Office"), () => store.Rename("Work", "Office") is null);
+
+        Assert.Contains("last words", File.ReadAllText(store.WidgetsPath("Office")));
+        state.Set("note01", new JsonObject { ["text"] = "after the rename" });
+        await state.FlushAsync();
+        await Task.Delay(700); // longer than the debounce: a late write must not bring the old folder back
+        Assert.Contains("after the rename", File.ReadAllText(store.WidgetsPath("Office")));
+        Assert.Equal(["default", "Office"], store.Names());
+    }
+
+    [Fact]
+    public async Task A_refused_or_failed_rename_keeps_writing_in_the_old_place()
+    {
+        var state = await Open();
+        string other = Path.Combine(dir, "other", "widgets.json");
+
+        await state.MoveAsync(other, () => false);
+        await Assert.ThrowsAsync<IOException>(() => state.MoveAsync(other, () => throw new IOException("busy")));
+        state.Set("note01", new JsonObject { ["text"] = "kept" });
+        await state.FlushAsync();
+
+        Assert.Contains("kept", File.ReadAllText(FilePath));
+        Assert.False(File.Exists(other));
     }
 
     [Fact]

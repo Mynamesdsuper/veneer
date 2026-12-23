@@ -200,6 +200,7 @@
   <data name="FocusAllDoneText" xml:space="preserve"><value>{0} rounds of focus.</value></data>
   <data name="NoteEmpty" xml:space="preserve"><value>Empty note</value></data>
   <data name="NoteEditorTitle" xml:space="preserve"><value>Note</value></data>
+  <data name="WidgetDataBusy" xml:space="preserve"><value>Another program is using the file with your widgets’ data. Veneer keeps trying; until then it cannot be changed.</value></data>
   <data name="PhotoChooseFolder" xml:space="preserve"><value>Choose folder…</value></data>
   <data name="PhotoNext" xml:space="preserve"><value>Next picture</value></data>
   <data name="ToggleWifi" xml:space="preserve"><value>Wi-Fi</value></data>

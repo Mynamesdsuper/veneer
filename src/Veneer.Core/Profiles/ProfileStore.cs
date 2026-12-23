@@ -128,9 +128,7 @@ public sealed class ProfileStore(string root)
         try
         {
             using var _ = SettingsGate.EnterScope();
-            return File.Exists(SettingsPath)
-                ? JsonNode.Parse(File.ReadAllText(SettingsPath), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }) as JsonObject
-                : null;
+            return ParseSettings();
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
         {
@@ -139,13 +137,33 @@ public sealed class ProfileStore(string root)
         }
     }
 
-    // Keeps the other settings; an unreadable file is replaced, as it was before there were other settings.
+    // Null: no file yet. A broken file throws JsonException; so does a key written twice, which would otherwise throw
+    // something else at the first look at any key.
+    JsonObject? ParseSettings() =>
+        File.Exists(SettingsPath)
+            ? JsonNode.Parse(File.ReadAllText(SettingsPath), documentOptions: new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, AllowDuplicateProperties = false }) as JsonObject
+                ?? throw new JsonException("not a JSON object")
+            : null;
+
+    // Keeps the other settings. A broken file is set aside first: the user's settings are still in it. A file that
+    // cannot be read now (locked) throws and is not written, or the other settings would be lost.
     // Locked: the update check writes from a background thread, and a read-change-write must not lose another's key.
     void WriteSetting(string key, JsonNode? value)
     {
         lock (SettingsGate)
         {
-            var settings = ReadSettings() ?? [];
+            JsonObject settings;
+            try
+            {
+                settings = ParseSettings() ?? [];
+            }
+            catch (JsonException e)
+            {
+                Log.Write($"{SettingsFileName} is broken ({e.Message}); kept as {SettingsFileName}.bad, starting from the defaults");
+                File.Move(SettingsPath, SettingsPath + ".bad", overwrite: true);
+                settings = [];
+            }
+
             settings[key] = value;
             AtomicFile.Write(SettingsPath, settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
         }
@@ -207,8 +225,17 @@ public sealed class ProfileStore(string root)
         bool wasActive = Active == name;
         Directory.CreateDirectory(Folder(name)); // "default" may not have a folder yet
         Directory.Move(Folder(name), Folder(newName));
-        if (wasActive)
-            SetActive(newName);
+        try
+        {
+            if (wasActive)
+                SetActive(newName);
+        }
+        catch
+        {
+            Directory.Move(Folder(newName), Folder(name)); // else the active profile would point at nothing
+            throw;
+        }
+
         return null;
     }
 

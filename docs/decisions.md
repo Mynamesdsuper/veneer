@@ -6,6 +6,33 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-23: Fixes after the audit
+
+The author picked findings 1-6, 11 and 14 of the audit (a local report on `d0059fe`). Each data loss got a failing test
+first.
+
+- **An update keeps the user's files.** Veneer can be unzipped anywhere, so its folder may hold anything. Whatever the
+  new version does not have is copied from `.old` before the new Veneer starts (its theme may be one of those files),
+  and `.old` is deleted only when nothing in it is missing from the new folder. Not a list of our own files: releases up
+  to 0.2.1 ship none. The price: a file an older Veneer installed and a newer one dropped stays behind, unused. A
+  changed copy of one of Veneer's own files is still replaced. The helper that runs is the new version's, so this
+  already protects the update away from 0.2.1.
+- **Everything that touches `widgets.json` runs in one queue**, the rename of its profile's folder included
+  (`WidgetState.MoveAsync`): a debounced write can no longer bring the old folder back. If `settings.json` cannot be
+  written, the renamed folder is put back.
+- **A broken `settings.json` is kept as `settings.json.bad`** at the first write, not at the first read (the user may
+  still be editing it). A key written twice counts as broken. A file that cannot be read is not written.
+- **Widgets wait for their data.** While another program holds `widgets.json`, Veneer tries every 5 s for a minute, then
+  every 30 s; the note does not open and says why.
+- **Full-screen reports count only for a window that covers its screen.** After "show desktop" the window in front is
+  still the one just minimized, or the taskbar. An ignored report is looked at again when another window comes to the
+  front, or a game that was slow to come up would stay under the bars.
+- **A theme's font is drawn once before it is used.** Catching every error at load was not enough: of 350 damaged copies
+  of Nunito, 158 did not open (one with a `NullReferenceException`) and 11 opened but threw at the first text drawn,
+  where nothing catches it. With the test drawing all 169 fall back to the normal font, the other 181 and the undamaged
+  one are kept. It takes under 20 ms for Segoe UI and for the 30,209 glyphs of Microsoft YaHei.
+- **No names of the user's files in the log** from the photo widget, or when a picture or a download does not open.
+
 ## 2026-12-22: Desktop widgets (12)
 
 Design: `docs/superpowers/specs/2026-12-22-desktop-widgets-design.md`. Plan:

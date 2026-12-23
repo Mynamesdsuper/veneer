@@ -91,13 +91,16 @@ sealed class PhotoWidget : WidgetHost
 
     void ChooseFolder()
     {
+        if (!CheckStateReady())
+            return;
         var dialog = new OpenFolderDialog { Title = Strings.PhotoChooseFolder };
         if (folder is not null && Directory.Exists(folder))
             dialog.InitialDirectory = folder;
         if (dialog.ShowDialog() != true)
             return;
+        if (!SaveState(new JsonObject { ["folder"] = dialog.FolderName }))
+            return;
         folder = dialog.FolderName;
-        SaveState(new JsonObject { ["folder"] = folder });
         Refresh();
     }
 
@@ -120,11 +123,12 @@ sealed class PhotoWidget : WidgetHost
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
-                Log.Write($"photo widget: cannot list {dir}: {e.Message}");
+                // No folder or file names, here and below: the log goes into the diagnostics report, made to be shared.
+                Log.Write($"photo widget: cannot list the folder: {e.GetType().Name}");
                 list = [];
             }
 
-            Log.Write($"photo widget: {list.Count} pictures in {dir}");
+            Log.Write($"photo widget: {list.Count} pictures");
             Dispatcher.BeginInvoke(() =>
             {
                 if (mine != loading)
@@ -172,7 +176,7 @@ sealed class PhotoWidget : WidgetHost
             }
             catch (Exception e) when (e is IOException or NotSupportedException or UnauthorizedAccessException or ArgumentException or InvalidOperationException or System.Runtime.InteropServices.COMException or FileFormatException)
             {
-                Log.Write($"photo widget: skipped {Path.GetFileName(file)}: {e.Message}");
+                Log.Write($"photo widget: skipped a picture: {e.GetType().Name}");
                 bitmap = null;
             }
 

@@ -53,6 +53,8 @@ sealed class NoteWidget : WidgetHost
             return;
         }
 
+        if (!CheckStateReady())
+            return;
         editor = Editor();
         editor.Closed += (_, _) => editor = null;
         editor.Show();
@@ -62,13 +64,22 @@ sealed class NoteWidget : WidgetHost
     /// <summary>Saves the note as typed (also the Debug self-test step <c>widget-note</c>).</summary>
     internal void Write(string value)
     {
-        text = WidgetState.CapNote(value);
-        SaveState(new JsonObject { ["text"] = text });
+        string capped = WidgetState.CapNote(value);
+        if (!SaveState(new JsonObject { ["text"] = capped }))
+            return; // never show text that is not kept
+        text = capped;
         Show();
     }
 
     void Show()
     {
+        if (!StateReady)
+        {
+            title.Text = "…"; // not "empty": the note is still in the file
+            ToolTip = Strings.WidgetDataBusy;
+            return;
+        }
+
         string[] lines = text.Split('\n', 2);
         title.Text = lines[0].TrimEnd('\r') is { Length: > 0 } first ? first : Strings.NoteEmpty;
         body.Text = lines.Length > 1 ? lines[1].Trim() : "";

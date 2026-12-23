@@ -51,6 +51,7 @@ sealed class App : Application
     readonly List<DockWindow> docks = [];
     AppWindowTracker? appWindows;
     bool fullScreen;
+    bool fullScreenReported; // what Windows said last, also when it was ignored
     Theme? applied; // the theme the surfaces were last built from
     string? variant; // the variant the theme is loaded with
     readonly WindowsSettingsService windowsSettings = new();
@@ -109,6 +110,7 @@ sealed class App : Application
         Modules.EditDesktop = EditDesktopWidgets;
         cards.LoadGrid();
         Modules.Foreground.Changed += cards.OnForeground;
+        Modules.Foreground.Changed += _ => RecheckFullScreen();
         showDesktopCorner = profiles.ShowDesktopCorner;
         identityStyle = profiles.IdentityStyle;
         identityTone = profiles.IdentityTone;
@@ -279,15 +281,15 @@ sealed class App : Application
 
     /// <summary>Opens the settings window on <paramref name="page"/>, or brings it to the front when it is already open.</summary>
     // Reads widgets.json in the background; a file held by another program (antivirus, sync at login) is tried again
-    // every 5 s for a minute, and nothing is saved over it meanwhile.
+    // every 5 s for a minute, then every 30 s; nothing can be typed or saved over it meanwhile.
     async void LoadWidgets(WidgetState state)
     {
-        for (int attempt = 0; attempt < 12 && state == widgetState; attempt++)
+        for (int attempt = 0; state == widgetState; attempt++)
         {
             await state.LoadAsync();
             if (state.IsLoaded)
                 return;
-            await Task.Delay(TimeSpan.FromSeconds(5));
+            await Task.Delay(TimeSpan.FromSeconds(attempt < 12 ? 5 : 30));
         }
     }
 
@@ -384,8 +386,40 @@ sealed class App : Application
     /// <summary>Raised on the UI thread after every theme load: the settings window refreshes.</summary>
     internal event Action? Changed;
 
-    /// <summary>The active profile's folder moved (renamed): load it again from its new place.</summary>
-    internal void ReloadSession() => Try("reload the profile", () => LoadSession());
+    /// <summary>
+    /// Renames a profile (its folder moves); the active one is loaded again from its new place. Returns the error for
+    /// the user, or null. The widget and layout edits still being saved go first, or they would bring the old folder back.
+    /// </summary>
+    internal async Task<string?> RenameProfile(string old, string name)
+    {
+        if (old != session.Profile || widgetState is not { } state)
+            return await Task.Run(() => profiles.Rename(old, name));
+        await SavesDone();
+        string? error = null;
+        string path = profiles.WidgetsPath(name);
+        await state.MoveAsync(path, () => (error = profiles.Rename(old, name)) is null);
+        if (error is null && state == widgetState)
+        {
+            widgetStatePath = path;
+            Try("reload the profile", () => LoadSession());
+        }
+
+        return error;
+    }
+
+    /// <summary>Copies a profile, with what was typed in its widgets a moment ago.</summary>
+    internal async Task<string?> DuplicateProfile(string source, string name)
+    {
+        if (source == session.Profile)
+        {
+            await SavesDone();
+            await (widgetState?.FlushAsync() ?? Task.CompletedTask);
+        }
+
+        return await Task.Run(() => profiles.Duplicate(source, name));
+    }
+
+    Task SavesDone() => Task.WhenAll(cards.Saves, WidgetCatalog.Saves);
 
     /// <summary>windows.json changed: apply the Windows settings again, giving back what is now left to Windows.</summary>
     internal void PreferencesChanged()
@@ -834,13 +868,15 @@ sealed class App : Application
     // A full-screen app (game, video) is in front: get out of its way, and come back when it closes.
     void OnFullScreenChanged(bool isFullScreen)
     {
+        fullScreenReported = isFullScreen;
         if (isFullScreen == fullScreen)
             return; // every registered surface reports it: act once
         nint front = ForegroundWatcher.Current;
         // While editing the desktop, what covers the screen is the edit layer (another app in front ends editing).
-        if (isFullScreen && (cards.Editing || FullScreen.Ignored(WindowTools.ExePathOf(front), WindowTools.ClassOf(front), Environment.ProcessPath)))
+        if (isFullScreen && (cards.Editing || FullScreen.Ignored(WindowTools.ExePathOf(front), WindowTools.ClassOf(front), Environment.ProcessPath, WindowTools.CoversScreen(front))))
         {
-            // a screenshot overlay, "show desktop", a click on our own surfaces: the bars and dock would hide for nothing
+            // a screenshot overlay, "show desktop", a click on our own surfaces: the bars and dock would hide for nothing.
+            // Looked at again when another window comes to the front (RecheckFullScreen).
             Log.Write($"full-screen app: ignored (in front: {WindowTools.ClassOf(front)})");
             return;
         }
@@ -853,6 +889,16 @@ sealed class App : Application
             dock.SetFullScreen(fullScreen); // plate, icons and auto-hide strip together
         cards.RefreshEffects();
         PlaceCorner();
+    }
+
+    // Windows reports a full-screen app once. If the report came before the app was in front it was ignored, and the bars
+    // would stay over a game. Not for a maximized window: with every surface on auto-hide it covers the screen too, and
+    // the report it would be measured against is an old one.
+    void RecheckFullScreen()
+    {
+        nint front = ForegroundWatcher.Current;
+        if (fullScreenReported && !fullScreen && WindowTools.CoversScreen(front) && !WindowTools.IsMaximized(front))
+            OnFullScreenChanged(true);
     }
 
     /// <summary>A click on the bottom-right screen corner shows the desktop (Settings › General).</summary>

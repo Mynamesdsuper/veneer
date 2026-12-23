@@ -28,12 +28,13 @@ public static class SystemActions
             ? new ProcessStartInfo("explorer.exe", @"shell:AppsFolder\" + entry) { UseShellExecute = true }
             : new ProcessStartInfo(entry) { UseShellExecute = true });
 
-    /// <summary>Opens a URI such as <c>ms-settings:about</c> with its registered handler.</summary>
-    public static void Open(string uri) => Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+    /// <summary>Opens a URI such as <c>ms-settings:about</c>, or the user's file or folder, with its registered handler.</summary>
+    public static void Open(string uri) => Start(new ProcessStartInfo(uri) { UseShellExecute = true },
+        Path.IsPathFullyQualified(uri) ? $"a file or folder ({Path.GetExtension(uri)})" : uri); // no personal names in the log
 
     static void Run(string exe, string args) => Start(new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true });
 
-    static void Start(ProcessStartInfo info)
+    static void Start(ProcessStartInfo info, string? logName = null)
     {
         try
         {
@@ -41,7 +42,8 @@ public static class SystemActions
         }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            Log.Write($"could not start {info.FileName}: {e.Message}");
+            // The message repeats the path: with a name of our own, only the error code.
+            Log.Write($"could not start {logName ?? info.FileName}: {(logName is null ? e.Message : (e as System.ComponentModel.Win32Exception)?.NativeErrorCode.ToString() ?? e.GetType().Name)}");
         }
     }
 }
@@ -139,6 +141,18 @@ public static class WindowTools
         PInvoke.GetAncestor(PInvoke.WindowFromPoint(new System.Drawing.Point(x, y)), GET_ANCESTOR_FLAGS.GA_ROOT);
 
     public static bool IsMinimized(nint hwnd) => PInvoke.IsIconic((HWND)hwnd);
+
+    public static bool IsMaximized(nint hwnd) => PInvoke.IsZoomed((HWND)hwnd);
+
+    /// <summary>The window covers the whole of its screen, taskbar included (a minimized one covers nothing).</summary>
+    public static unsafe bool CoversScreen(nint hwnd)
+    {
+        var h = (HWND)hwnd;
+        var info = new Windows.Win32.Graphics.Gdi.MONITORINFO { cbSize = (uint)sizeof(Windows.Win32.Graphics.Gdi.MONITORINFO) };
+        return !PInvoke.IsIconic(h) && PInvoke.GetWindowRect(h, out RECT r)
+            && PInvoke.GetMonitorInfo(PInvoke.MonitorFromWindow(h, Windows.Win32.Graphics.Gdi.MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST), &info)
+            && r.left <= info.rcMonitor.left && r.top <= info.rcMonitor.top && r.right >= info.rcMonitor.right && r.bottom >= info.rcMonitor.bottom;
+    }
 
     /// <summary>The window belongs to Veneer itself (a surface, menu or dialog).</summary>
     public static unsafe bool IsOwn(nint hwnd)

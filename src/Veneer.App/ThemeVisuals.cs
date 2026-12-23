@@ -169,6 +169,8 @@ static class ThemeVisuals
             TextElement.SetFontWeight(element, FontWeight.FromOpenTypeWeight(weight));
     }
 
+    const string FontProbe = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 .,:;!?%°/()-+…’ àèéìòùäöüçñß";
+
     /// <summary>A key of the theme's <c>fonts</c> map (a font file in the theme) or an installed family name.</summary>
     static FontFamily? Font(Theme theme, string font)
     {
@@ -187,9 +189,15 @@ static class ThemeVisuals
                 string name = face.FamilyNames.TryGetValue(System.Globalization.CultureInfo.GetCultureInfo("en-US"), out var en)
                     ? en
                     : face.FamilyNames.Values.First();
-                family = new FontFamily(new Uri(Path.GetDirectoryName(file) + Path.DirectorySeparatorChar), "./#" + name);
+                var loaded = new FontFamily(new Uri(Path.GetDirectoryName(file) + Path.DirectorySeparatorChar), "./#" + name);
+                // Some damaged fonts open and then throw at the first text drawn, where nothing catches it: draw here first.
+                if (face.CharacterToGlyphMap.Values.Any(glyph => glyph >= face.GlyphCount))
+                    throw new FileFormatException("a character points to a glyph the font does not have");
+                foreach (var mode in new[] { TextFormattingMode.Ideal, TextFormattingMode.Display })
+                    _ = new FormattedText(FontProbe, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(loaded, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 12, Brushes.Black, null, mode, 1).Width;
+                family = loaded;
             }
-            catch (Exception e) when (e is IOException or UriFormatException or NotSupportedException or FileFormatException)
+            catch (Exception e) // any: WPF answers damaged fonts with NullReferenceException and ArgumentException too
             {
                 Log.Write($"font \"{font}\" ({file}) could not be loaded: {e.Message}");
             }

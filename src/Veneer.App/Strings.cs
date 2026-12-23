@@ -386,6 +386,8 @@ static class Strings
 
     public static string NoteEditorTitle => Get();
 
+    public static string WidgetDataBusy => Get();
+
     public static string PhotoChooseFolder => Get();
 
     public static string PhotoNext => Get();

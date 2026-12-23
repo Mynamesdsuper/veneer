@@ -10,15 +10,17 @@ public static class FullScreen
         "ScreenClippingHost.exe", // older Snip & Sketch overlay
     };
 
-    // The desktop's windows: after "show desktop" Windows reports the desktop as a full-screen app.
-    static readonly HashSet<string> DesktopClasses = new(StringComparer.Ordinal) { "Progman", "WorkerW" };
+    // The desktop's windows and the taskbar: after "show desktop" Windows reports the desktop as a full-screen app.
+    static readonly HashSet<string> ShellClasses = new(StringComparer.Ordinal) { "Progman", "WorkerW", "Shell_TrayWnd" };
 
     /// <summary>
-    /// True when the window in front is not a game or video: a capture overlay, the desktop, or one of Veneer's own
+    /// True when the window in front is not a game or video: it does not cover its screen (just after "show desktop"
+    /// that is still the window just minimized), a capture overlay, the desktop, the taskbar, or one of Veneer's own
     /// windows (a click on the dock makes it the foreground one just before the desktop shows).
     /// </summary>
-    public static bool Ignored(string? exePath, string className, string? ownExePath) =>
-        DesktopClasses.Contains(className)
+    public static bool Ignored(string? exePath, string className, string? ownExePath, bool coversScreen) =>
+        !coversScreen
+        || ShellClasses.Contains(className)
         || (exePath is not null && (Overlays.Contains(Path.GetFileName(exePath))
             || string.Equals(exePath, ownExePath, StringComparison.OrdinalIgnoreCase)));
 }

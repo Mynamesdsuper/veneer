@@ -210,9 +210,17 @@ abstract class WidgetHost : ClickableModule
 
     protected JsonObject? LoadState() => Spec.WidgetId is { } id ? Ctx.State?.Get(id) : null;
 
-    protected void SaveState(JsonObject value)
+    /// <summary>False when nothing was kept: ask <see cref="StateReady"/> before letting the user enter anything.</summary>
+    protected bool SaveState(JsonObject value) => Spec.WidgetId is { } id && Ctx.State?.Set(id, value) == true;
+
+    /// <summary><c>widgets.json</c> has been read: before that nothing can be saved (another program may hold the file).</summary>
+    protected bool StateReady => Ctx.State is not { IsLoaded: false };
+
+    /// <summary>Whether the widget's data can be changed now; if not, tells the user why.</summary>
+    protected bool CheckStateReady()
     {
-        if (Spec.WidgetId is { } id)
-            Ctx.State?.Set(id, value);
+        if (!StateReady)
+            Modules.Notify?.Invoke("Veneer", Strings.WidgetDataBusy);
+        return StateReady;
     }
 }

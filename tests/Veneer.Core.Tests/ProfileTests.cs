@@ -231,6 +231,51 @@ public class ProfileTests : IDisposable
         Assert.NotNull(Store.Rename("OFFICE", @"..\x"));
     }
 
+    string SettingsFile => Path.Combine(dir, ProfileStore.SettingsFileName);
+
+    [Theory]
+    [InlineData("""{ "profile": "Work" "checkForUpdates": true }""")] // a missing comma
+    [InlineData("""{ "profile": "Work", "profile": "Home" }""")]
+    [InlineData("[]")]
+    public void A_broken_settings_file_never_throws_and_is_kept_before_it_is_rewritten(string broken)
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(SettingsFile, broken);
+
+        Assert.Equal("default", Store.Active);
+        Assert.False(Store.CheckForUpdates);
+        Assert.Equal(broken, File.ReadAllText(SettingsFile)); // reading changes nothing: the user may still be editing it
+
+        Store.DesktopGrid = true;
+
+        Assert.True(Store.DesktopGrid);
+        Assert.Equal(broken, File.ReadAllText(SettingsFile + ".bad"));
+    }
+
+    [Fact]
+    public void A_locked_settings_file_is_not_written()
+    {
+        Store.CheckForUpdates = true;
+        string before = File.ReadAllText(SettingsFile);
+        // Unreadable but replaceable: only the read tells that the other settings would be lost.
+        using (new FileStream(SettingsFile, FileMode.Open, FileAccess.Read, FileShare.Delete))
+            Assert.ThrowsAny<IOException>(() => Store.DesktopGrid = true);
+
+        Assert.Equal(before, File.ReadAllText(SettingsFile));
+    }
+
+    [Fact]
+    public void Rename_puts_the_folder_back_when_the_active_profile_cannot_be_saved()
+    {
+        Store.Create("Work");
+        Store.SetActive("Work");
+        using (new FileStream(SettingsFile, FileMode.Open, FileAccess.Read, FileShare.Read))
+            Assert.ThrowsAny<Exception>(() => Store.Rename("Work", "Office"));
+
+        Assert.Equal("Work", Store.Active);
+        Assert.False(Store.Exists("Office"));
+    }
+
     [Fact]
     public void Default_can_be_renamed_before_its_folder_exists()
     {

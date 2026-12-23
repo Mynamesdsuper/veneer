@@ -100,7 +100,6 @@ public class UpdateInstallTests : IDisposable
 
         Assert.Equal("new", Read("Veneer.App.exe"));
         Assert.Equal("new dll", Read("runtimes/x.dll"));
-        Assert.False(File.Exists(Path.Combine(install, "themes/aqua/theme.json")));
         Assert.True(File.Exists(Path.Combine(UpdateInstall.OldFolder(install), "Veneer.App.exe")));
 
         UpdateInstall.Commit(install);
@@ -169,6 +168,48 @@ public class UpdateInstallTests : IDisposable
         UpdateInstall.Swap(newFiles, install);
 
         Assert.Equal("old", File.ReadAllText(Path.Combine(UpdateInstall.OldFolder(install), "Veneer.App.exe")));
+    }
+
+    [Fact]
+    public void The_users_own_files_survive_an_update()
+    {
+        Write(install, "notes.txt", "mine");
+        Write(install, "themes/mine/theme.json", "my theme");
+        Directory.CreateDirectory(Path.Combine(install, "empty"));
+
+        UpdateInstall.Swap(newFiles, install);
+        // Already there before the new Veneer starts: its theme may be the user's.
+        Assert.Equal("my theme", Read("themes/mine/theme.json"));
+
+        UpdateInstall.Commit(install);
+        Assert.Equal("mine", Read("notes.txt"));
+        Assert.Equal("my theme", Read("themes/mine/theme.json"));
+        Assert.True(Directory.Exists(Path.Combine(install, "empty")));
+        Assert.Equal("new", Read("Veneer.App.exe"));
+        Assert.False(Directory.Exists(UpdateInstall.OldFolder(install)));
+    }
+
+    [Fact]
+    public void The_users_files_in_a_leftover_old_folder_survive_the_next_update()
+    {
+        Write(UpdateInstall.OldFolder(install), "Veneer.App.exe", "older");
+        Write(UpdateInstall.OldFolder(install), "notes.txt", "mine");
+
+        UpdateInstall.Swap(newFiles, install);
+        UpdateInstall.Commit(install);
+
+        Assert.Equal("mine", Read("notes.txt"));
+    }
+
+    [Fact]
+    public void The_old_folder_stays_when_a_file_of_the_user_has_no_place_in_the_new_one()
+    {
+        Write(install, "runtimes", "a file where the new version has a folder");
+
+        UpdateInstall.Swap(newFiles, install);
+
+        Assert.Throws<IOException>(() => UpdateInstall.Commit(install));
+        Assert.True(File.Exists(Path.Combine(UpdateInstall.OldFolder(install), "runtimes")));
     }
 
     static MemoryStream ZipOf(params string[] names)

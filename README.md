@@ -168,7 +168,7 @@ every claim below can be checked in it.
 
 ## Testing and stability
 
-- **797 unit tests** for the theme engine, overrides, profiles, layout, dock logic, widgets, weather and file safety, run by CI on
+- **809 unit tests** for the theme engine, overrides, profiles, layout, dock logic, widgets, weather and file safety, run by CI on
   every push.
 - **Every exit path of the taskbar** was tested on a real PC: normal exit, unhandled exception, `FailFast`,
   `taskkill /f`, "End process tree", Explorer restart. The results are in [docs/decisions.md](docs/decisions.md).
@@ -231,7 +231,8 @@ the wallpaper, full multi-monitor support. Every feature, phase by phase, with i
    Nothing else is needed: the .NET runtime is inside the zip.
 2. Optional: check the file. `Get-FileHash Veneer-<version>-win-x64.zip -Algorithm SHA256` in PowerShell must print
    the same hash as the `.sha256` file next to the zip on the release page.
-3. Unzip it anywhere (for example `%LOCALAPPDATA%\Programs\Veneer`) and run `Veneer.App.exe`.
+3. Unzip it anywhere (for example `%LOCALAPPDATA%\Programs\Veneer`) and run `Veneer.App.exe`. An automatic update
+   keeps files of your own in that folder, but replaces Veneer's: to change a bundled theme, work on a copy of it.
 
 The exe is not code-signed, so the first start shows Windows SmartScreen ("Windows protected your PC"). Choose
 **More info › Run anyway**, or build it yourself (see [Build](#build)).

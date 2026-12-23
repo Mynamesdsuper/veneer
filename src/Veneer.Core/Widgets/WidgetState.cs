@@ -24,6 +24,8 @@ public sealed class WidgetState(string path)
     JsonObject? data;
     int generation;
     int written;
+    bool unreadable;
+    // Everything that touches the file runs here, one after another.
     Task pending = Task.CompletedTask;
 
     public static string CapNote(string text) => text.Length > MaxNoteChars ? text[..MaxNoteChars] : text;
@@ -45,22 +47,37 @@ public sealed class WidgetState(string path)
     /// Reads the file in the background. A file that cannot be opened (locked, no access) leaves the state unloaded;
     /// calling this again tries again.
     /// </summary>
-    public Task LoadAsync() => Task.Run(() =>
+    public Task LoadAsync() => Enqueue(() =>
     {
-        if (IsLoaded)
-            return;
-        var read = Read();
-        if (read is null)
+        if (IsLoaded || Read() is not { } read)
             return;
         lock (gate)
-        {
-            if (data is not null)
-                return;
             data = read;
-        }
-
         Loaded?.Invoke();
     });
+
+    /// <summary>
+    /// Moves the file: writes what is pending, runs <paramref name="move"/> (which renames the profile's folder) and,
+    /// if it answers true, writes to <paramref name="newPath"/> from then on. No other read or write runs meanwhile, so
+    /// a late write never brings the old folder back. Throws what <paramref name="move"/> throws.
+    /// </summary>
+    public Task MoveAsync(string newPath, Func<bool> move) => Enqueue(() =>
+    {
+        Write();
+        if (move())
+            path = newPath;
+        Write(); // typed while the folder was moving
+    });
+
+    Task Enqueue(Action action)
+    {
+        lock (gate)
+        {
+            var run = pending.ContinueWith(_ => action(), TaskScheduler.Default);
+            pending = run.ContinueWith(_ => { }, TaskScheduler.Default); // a failure is the caller's, not the queue's
+            return run;
+        }
+    }
 
     public JsonObject? Get(string id)
     {
@@ -104,10 +121,7 @@ public sealed class WidgetState(string path)
     {
         lock (gate)
         {
-            if (written == generation)
-                return pending;
-            pending = pending.ContinueWith(_ => Write(), TaskScheduler.Default);
-            return pending;
+            return written == generation ? pending : Enqueue(Write);
         }
     }
 
@@ -120,7 +134,7 @@ public sealed class WidgetState(string path)
             {
                 if (mine != generation)
                     return; // a later change schedules its own write
-                pending = pending.ContinueWith(_ => Write(), TaskScheduler.Default);
+                Enqueue(Write);
             }
         }, TaskScheduler.Default);
     }
@@ -171,7 +185,9 @@ public sealed class WidgetState(string path)
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Log.Write($"widgets: cannot read {path} now ({e.Message}); nothing is saved until it can be read");
+            if (!unreadable) // tried again and again: say it once
+                Log.Write($"widgets: cannot read {path} now ({e.Message}); nothing is saved until it can be read");
+            unreadable = true;
             return null;
         }
 

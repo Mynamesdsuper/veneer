@@ -359,7 +359,7 @@ sealed class SettingsWindow : VeneerWindow
         buttons.Children.Add(Button(Strings.ProfileDuplicate, () =>
         {
             if (Ask(Strings.ProfileDuplicateTitle, Strings.ProfileCopyName(selectedProfile!)) is { } name)
-                Act(() => Report(app.Profiles.Duplicate(selectedProfile!, name), select: name));
+                ActAsync(async () => Report(await app.DuplicateProfile(selectedProfile!, name), select: name));
         }));
         buttons.Children.Add(Button(Strings.ProfileRename, () =>
         {
@@ -371,14 +371,8 @@ sealed class SettingsWindow : VeneerWindow
     }
 
     /// <summary>Renames a profile; the active one is loaded again from its new folder (also used by the self-test).</summary>
-    public void RenameProfile(string old, string name) => Act(() =>
-    {
-        bool wasActive = old == app.ActiveProfile;
-        string? error = app.Profiles.Rename(old, name);
-        if (error is null && wasActive)
-            app.ReloadSession(); // its files moved with the folder
-        Report(error, select: name);
-    });
+    public void RenameProfile(string old, string name) =>
+        ActAsync(async () => Report(await app.RenameProfile(old, name), select: name));
 
     UIElement ThemePage()
     {
@@ -741,11 +735,17 @@ sealed class SettingsWindow : VeneerWindow
     // ----- small pieces -----
 
     // Runs a change; a locked or unwritable file becomes a message on the page instead of an exception.
-    void Act(Action action)
+    void Act(Action action) => ActAsync(() =>
+    {
+        action();
+        return Task.CompletedTask;
+    });
+
+    async void ActAsync(Func<Task> action)
     {
         try
         {
-            action();
+            await action();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

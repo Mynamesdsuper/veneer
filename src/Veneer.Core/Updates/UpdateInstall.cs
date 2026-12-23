@@ -6,7 +6,8 @@ namespace Veneer.Core.Updates;
 /// The file half of installing a downloaded release, run while no Veneer is running. The install folder is renamed to
 /// <c>&lt;folder&gt;.old</c> (Windows refuses as a whole while any file in it is open, so a busy folder is never half
 /// moved), the new files are copied in, and the old folder is either deleted once the new Veneer has started
-/// (<see cref="Commit"/>) or put back (<see cref="Rollback"/>).
+/// (<see cref="Commit"/>) or put back (<see cref="Rollback"/>). Files the new version does not have may be the user's
+/// (Veneer can be unzipped anywhere): they are copied over, and the old folder is never deleted while one is missing.
 /// </summary>
 public static class UpdateInstall
 {
@@ -64,13 +65,21 @@ public static class UpdateInstall
         if (!File.Exists(Path.Combine(dir, ExeName)))
             throw new IOException($"{dir} holds no {ExeName}: nothing is moved");
         // A leftover from an earlier update that could not be deleted: the folder that just ran is newer and works.
-        if (Directory.Exists(old))
-            Directory.Delete(old, recursive: true);
+        // It may still hold files of the user.
+        Commit(dir);
         Directory.Move(dir, old);
     }
 
-    /// <summary>Second half of <see cref="Swap"/>: copies the new files in. On failure, call <see cref="Rollback"/>.</summary>
-    public static void CopyIn(string newFiles, string installDir) => CopyTree(newFiles, Path.GetFullPath(installDir));
+    /// <summary>
+    /// Second half of <see cref="Swap"/>: copies the new files in, then the files only the old folder has (before the
+    /// new Veneer starts: its theme may be one of them). On failure, call <see cref="Rollback"/>.
+    /// </summary>
+    public static void CopyIn(string newFiles, string installDir)
+    {
+        string dir = Path.GetFullPath(installDir);
+        CopyTree(newFiles, dir);
+        CarryOver(OldFolder(dir), dir);
+    }
 
     /// <summary>Deletes the new files and puts the old folder back.</summary>
     public static void Rollback(string installDir)
@@ -81,12 +90,52 @@ public static class UpdateInstall
         Directory.Move(OldFolder(dir), dir);
     }
 
-    /// <summary>The new version started: the old folder is no longer needed.</summary>
+    /// <summary>
+    /// The new version started: the old folder is no longer needed. Throws, and keeps it, when it holds something that
+    /// has no place in the new one.
+    /// </summary>
     public static void Commit(string installDir)
     {
         string old = OldFolder(installDir);
-        if (Directory.Exists(old))
-            Directory.Delete(old, recursive: true);
+        if (!Directory.Exists(old))
+            return;
+        if (!CarryOver(old, Path.GetFullPath(installDir)))
+            throw new IOException($"{old} holds files that could not be carried over");
+        Directory.Delete(old, recursive: true);
+    }
+
+    // Copies what only the old folder has. False when something has no place in the new one: a file where that has a
+    // folder (or the other way round), a link to a folder.
+    static bool CarryOver(string from, string to)
+    {
+        bool all = true;
+        foreach (var entry in new DirectoryInfo(from).EnumerateFileSystemInfos())
+        {
+            string target = Path.Combine(to, entry.Name);
+            if (entry is FileInfo file)
+            {
+                if (Directory.Exists(target))
+                    all = false;
+                else if (!File.Exists(target))
+                {
+                    // Renamed once whole: a copy cut short must not pass for the file when the old folder is deleted.
+                    string part = target + ".veneer-part";
+                    file.CopyTo(part, overwrite: true);
+                    File.Move(part, target);
+                }
+            }
+            else if (entry.LinkTarget is not null || File.Exists(target))
+            {
+                all &= entry.LinkTarget is not null && Directory.Exists(target);
+            }
+            else
+            {
+                Directory.CreateDirectory(target);
+                all &= CarryOver(entry.FullName, target);
+            }
+        }
+
+        return all;
     }
 
     /// <summary>

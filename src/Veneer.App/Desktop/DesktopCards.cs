@@ -26,6 +26,9 @@ sealed class DesktopCards(App app)
     Theme? theme;
     DesktopLevel level = DesktopLevelRule.Decide(WindowTools.ClassOf(ForegroundWatcher.Current), false, DesktopLevel.Rest) ?? DesktopLevel.Rest;
     Task saves = Task.CompletedTask;
+
+    /// <summary>Ends when the edits made so far are saved.</summary>
+    internal Task Saves => saves;
     // Cards asked for and not built yet (the save and the reload take a moment): their places are taken.
     readonly List<(string Module, DipRect Rect)> pending = [];
 

@@ -380,6 +380,12 @@ Not built yet. The theme format already leaves room for these.
 **Order** (author, 2026-12-22): desktop widgets (block 12) → an audit of the whole code (report only) → a block that
 fixes the findings the author picks → polish of the look, with the glass material below → the stable release.
 
+- [x] Audit of the whole code (2026-12-23, report only).
+- [x] Fixes after the audit (2026-12-23): an update keeps the user's own files; renaming a profile keeps the last words
+      of a note; bars and dock stay after "show desktop"; a note cannot be typed while its file is held by another
+      program; a broken `settings.json` is kept and no longer stops the start; damaged theme fonts fall back; no names
+      of the user's pictures in the log ([decision](decisions.md#2026-12-23-fixes-after-the-audit)).
+
 **Identity** (author, 2026-12-03)
 - [x] Give Veneer an identity of its own: logo and app icon, colors, type and voice, used the same way in the
       Settings window, menus, tray, first start, README and the GitHub page. The identity belongs to Veneer's own UI;
