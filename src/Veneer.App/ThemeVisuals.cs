@@ -133,18 +133,44 @@ static class ThemeVisuals
         return brush;
     }
 
+    /// <summary>The longest side of an image Veneer draws, in pixels (16 MB of memory at most). Not the wallpaper: Windows loads it.</summary>
+    const int MaxImagePixels = 2048;
+
+    static readonly Dictionary<string, ImageSource?> Images = [];
+
+    /// <summary>Forgets the loaded images: a reloaded theme may have new files under the same names.</summary>
+    public static void ClearImages() => Images.Clear();
+
     /// <summary>
-    /// Loads a theme or system image without keeping the file open. A damaged or unreadable file gives null (and a
-    /// log line), never an exception: a bad theme image must not take the shell down.
+    /// A theme or system image, read once and without keeping the file open. A damaged, unreadable or too large file
+    /// gives null (and a log line), never an exception: a bad theme image must not take the shell down.
     /// </summary>
     public static ImageSource? LoadImage(string path)
     {
+        if (!Images.TryGetValue(path, out var image))
+            Images[path] = image = ReadImage(path);
+        return image;
+    }
+
+    static ImageSource? ReadImage(string path)
+    {
         try
         {
+            using var file = File.OpenRead(path);
+            // The header first: a small file can unpack to hundreds of MB.
+            var header = System.Windows.Media.Imaging.BitmapDecoder.Create(file, System.Windows.Media.Imaging.BitmapCreateOptions.DelayCreation,
+                System.Windows.Media.Imaging.BitmapCacheOption.None);
+            foreach (var frame in header.Frames)
+            {
+                if (Math.Max(frame.PixelWidth, frame.PixelHeight) > MaxImagePixels)
+                    throw new FileFormatException($"it is {frame.PixelWidth}x{frame.PixelHeight} pixels, the limit is {MaxImagePixels} per side");
+            }
+
+            file.Position = 0;
             var bitmap = new System.Windows.Media.Imaging.BitmapImage();
             bitmap.BeginInit();
             bitmap.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; // decodes now, file closed after
-            bitmap.UriSource = new Uri(path);
+            bitmap.StreamSource = file; // not UriSource: WPF would answer a replaced file with the old picture
             bitmap.EndInit();
             bitmap.Freeze();
             return bitmap;

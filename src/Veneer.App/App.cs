@@ -69,6 +69,7 @@ sealed class App : Application
     UpdateChecker updates = null!; // set in OnStartup
     internal WeatherService Weather { get; private set; } = null!; // set in OnStartup
     int cleanedUp;
+    bool quitting;
 
     public App(Options options, ITaskbar taskbar)
     {
@@ -106,7 +107,7 @@ sealed class App : Application
         _ = Weather.Start();
 
         themes.Loaded += r => Dispatcher.BeginInvoke(() => OnThemeLoaded(r));
-        Modules.VeneerMenu = VeneerMenu;
+        Modules.OpenVeneerMenu = OpenVeneerMenu;
         Modules.Radios = Radios;
         Modules.EditWidgets = id => OpenWidgetCatalog(id, CatalogTab.Bar);
         Modules.CanEditWidgets = () => CanEditWidgets;
@@ -243,8 +244,19 @@ sealed class App : Application
         }
     }
 
-    /// <summary>Veneer's own menu: in the bar (logo menu → Veneer) and on the notification-area icon.</summary>
-    System.Windows.Controls.ContextMenu VeneerMenu()
+    /// <summary>
+    /// Veneer's own menu: in the bar (logo menu → Veneer) and on the notification-area icon. What it lists is read from
+    /// the disk and the registry first, off the UI thread; <paramref name="open"/> then shows it.
+    /// </summary>
+    async void OpenVeneerMenu(Action<System.Windows.Controls.ContextMenu> open)
+    {
+        var (names, installed, autostart, hasSnapshot) =
+            await Task.Run(() => (profiles.Names(), ThemeFolders.List(ThemeRoots), Autostart.IsEnabled, windowsSettings.HasSnapshot));
+        if (!quitting) // an open menu would keep the shutdown from ending (see Quit)
+            open(VeneerMenu(names, installed, autostart, hasSnapshot));
+    }
+
+    System.Windows.Controls.ContextMenu VeneerMenu(IReadOnlyList<string> names, IReadOnlyList<ThemeEntry> installed, bool autostart, bool hasSnapshot)
     {
         var menu = new System.Windows.Controls.ContextMenu();
         if (UpdateItem() is var (text, open))
@@ -255,21 +267,20 @@ sealed class App : Application
 
         bool profilesOn = session.Profile is not null;
         menu.Items.Add(Modules.Header(Strings.MenuProfile));
-        foreach (string name in profiles.Names())
+        foreach (string name in names)
             menu.Items.Add(Modules.Item(Modules.Checked(name, name == session.Profile), () => SwitchProfile(name), profilesOn));
         menu.Items.Add(new System.Windows.Controls.Separator());
         menu.Items.Add(Modules.Header(Strings.MenuTheme));
-        foreach (var theme in ThemeFolders.List(ThemeRoots))
+        foreach (var theme in installed)
         {
             bool current = string.Equals(theme.Folder, session.ThemeFolder, StringComparison.OrdinalIgnoreCase);
             menu.Items.Add(Modules.Item(Modules.Checked(theme.DisplayName, current), () => SetTheme(theme.Name), profilesOn));
         }
 
         menu.Items.Add(new System.Windows.Controls.Separator());
-        bool autostart = Autostart.IsEnabled;
         menu.Items.Add(Modules.Item(Modules.Checked(Strings.MenuStartWithWindows, autostart), () => Try("change autostart", () => Autostart.Set(!autostart))));
         menu.Items.Add(Modules.Item(Strings.MenuRestoreTaskbar, () => taskbar.Restore("menu")));
-        menu.Items.Add(Modules.Item(Strings.MenuRestoreWindowsSettings, () => RestoreWindowsSettings(), windowsSettings.HasSnapshot));
+        menu.Items.Add(Modules.Item(Strings.MenuRestoreWindowsSettings, () => RestoreWindowsSettings(), hasSnapshot));
         menu.Items.Add(new System.Windows.Controls.Separator());
         if (CanEditWidgets)
             menu.Items.Add(Modules.Item(Strings.EditDesktopWidgets, EditDesktopWidgets));
@@ -443,8 +454,20 @@ sealed class App : Application
         }
     }
 
-    // Slow (every app answers the change notification): off the UI thread.
-    internal Task RestoreWindowsSettings() => Task.Run(() =>
+    /// <summary>A .zip was installed in <paramref name="folder"/>: if that theme is in use, show the new version.</summary>
+    internal void ThemeInstalled(string folder)
+    {
+        if (!string.Equals(folder, session.ThemeFolder, StringComparison.OrdinalIgnoreCase))
+            return;
+        applied = null; // rebuild everything: its theme.json may be the same and only the images new
+        themes.Reload();
+    }
+
+    // Changes to the Windows settings are slow (every app answers the change notification): off the UI thread, one after
+    // another, so that the last profile picked is the one that stays.
+    Task windowsWork = Task.CompletedTask;
+
+    internal Task RestoreWindowsSettings() => windowsWork = windowsWork.ContinueWith(_ =>
     {
         try
         {
@@ -454,7 +477,7 @@ sealed class App : Application
         {
             Log.Write($"windows settings not restored: {e}");
         }
-    });
+    }, TaskScheduler.Default);
 
     void OnThemeLoaded(ThemeLoadResult result)
     {
@@ -641,8 +664,7 @@ sealed class App : Application
     void ApplyWindowsSettings(Theme theme)
     {
         var plan = WindowsSettingsPlan.For(theme, Preferences());
-        // Off the UI thread: each change notification waits for every app to answer (seconds with a slow app).
-        Task.Run(() =>
+        windowsWork = windowsWork.ContinueWith(_ =>
         {
             try
             {
@@ -652,7 +674,7 @@ sealed class App : Application
             {
                 Log.Write($"windows settings not applied: {e}");
             }
-        });
+        }, TaskScheduler.Default);
     }
 
     void OnDisplayChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
@@ -685,7 +707,11 @@ sealed class App : Application
 
         var loaded = themes.Current;
         if (!ReferenceEquals(loaded, applied))
-            DockIcons.Clear(); // a reloaded theme may have new icon files: no stale images
+        {
+            DockIcons.Clear(); // a reloaded theme may have new image files: no stale ones
+            ThemeVisuals.ClearImages();
+        }
+
         applied = loaded;
         glassPreview = null;
         var theme = reducedEffects ? ReducedEffects.Apply(loaded) : loaded;
@@ -801,7 +827,7 @@ sealed class App : Application
         Tray = new TrayService(messages.Handle, Dispatcher);
         tray = new TrayIcon(messages.Handle, "Veneer");
         Modules.Notify = (title, text) => tray?.Notify(title, text);
-        tray.Clicked += () => Modules.OpenAtMouse(VeneerMenu());
+        tray.Clicked += OpenVeneerMenu;
         RefreshIdentity(); // the tray icon in the user's tone
 #if DEBUG
         RegisterHotKey(HotKeyScreenshot, 'S');
@@ -902,6 +928,7 @@ sealed class App : Application
     /// </summary>
     public void Quit()
     {
+        quitting = true;
         Modules.CloseMenu();
         Dispatcher.BeginInvoke(() => Shutdown(), System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
@@ -937,7 +964,7 @@ sealed class App : Application
     // Windows reports a full-screen app once. If the report came before the app was in front it was ignored, and the bars
     // would stay over a game. Not for a maximized window: with every surface on auto-hide it covers the screen too, and
     // the report it would be measured against is an old one.
-    void RecheckFullScreen()
+    internal void RecheckFullScreen()
     {
         nint front = ForegroundWatcher.Current;
         if (fullScreenReported && !fullScreen && WindowTools.CoversScreen(front) && !WindowTools.IsMaximized(front))
@@ -1082,7 +1109,7 @@ sealed class App : Application
             SystemActions.Open(update.PageUrl);
     }
 
-    public void OpenVeneerMenu() => Modules.OpenAtMouse(VeneerMenu());
+    public void OpenVeneerMenu() => OpenVeneerMenu(Modules.OpenAtMouse);
 
     public void OpenLogoMenu() => bars.Select(b => b.FindModule<LogoMenuModule>()).FirstOrDefault(m => m is not null)?.Open();
 
@@ -1163,7 +1190,8 @@ sealed class App : Application
                 Step(bar.RemoveAppBar);
             foreach (var dock in docks.ToArray())
                 Step(dock.RemoveAppBar);
-            Step(() => widgetState?.FlushAsync().Wait(TimeSpan.FromSeconds(2))); // notes typed in the last half second
+            // Widgets moved and notes typed in the last half second. The edits first: they may drop a removed widget's data.
+            Step(() => SavesDone().ContinueWith(_ => widgetState?.FlushAsync() ?? Task.CompletedTask, TaskScheduler.Default).Unwrap().Wait(TimeSpan.FromSeconds(2)));
             Step(() => appWindows?.Dispose());
             Step(Modules.Shutdown);
             Step(() => hotKeys?.Dispose());

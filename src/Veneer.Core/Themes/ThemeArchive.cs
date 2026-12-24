@@ -165,7 +165,7 @@ public static class ThemeArchive
             string backup = target + ".old-" + Guid.NewGuid().ToString("N");
             bool hadPrevious = Directory.Exists(target);
             if (hadPrevious)
-                Directory.Move(target, backup);
+                MoveFolder(target, backup);
             try
             {
                 Directory.Move(root, target);
@@ -173,7 +173,7 @@ public static class ThemeArchive
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 if (hadPrevious)
-                    TryIo(() => Directory.Move(backup, target)); // put the old version back; never hide the first error
+                    TryIo(() => MoveFolder(backup, target)); // put the old version back; never hide the first error
                 throw;
             }
 
@@ -191,6 +191,39 @@ public static class ThemeArchive
         {
             if (Directory.Exists(staging))
                 TryIo(() => Directory.Delete(staging, recursive: true));
+        }
+    }
+
+    // Windows does not move a folder while a file in it is open, and WPF keeps every font it has drawn open until Veneer
+    // ends. Such a file can still be moved by itself: then the files go one by one, and the empty folders follow.
+    static void MoveFolder(string folder, string destination)
+    {
+        if (TryIo(() => Directory.Move(folder, destination)))
+            return;
+        var moved = new List<(string From, string To)>();
+        try
+        {
+            foreach (string file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                string to = Path.Combine(destination, Path.GetRelativePath(folder, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.Move(file, to);
+                moved.Add((file, to));
+            }
+
+            // Moved, not deleted in place: a watcher may keep a deleted folder's name taken for a moment.
+            string empty = Path.Combine(destination, ".empty");
+            Directory.Move(folder, empty);
+            TryIo(() => Directory.Delete(empty, recursive: true));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            bool whole = true;
+            foreach (var (from, to) in moved)
+                whole &= TryIo(() => File.Move(to, from));
+            if (whole && Directory.Exists(destination)) // else what is left in it is the only copy
+                TryIo(() => Directory.Delete(destination, recursive: true));
+            throw;
         }
     }
 

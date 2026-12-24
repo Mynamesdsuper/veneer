@@ -385,6 +385,9 @@ fixes the findings the author picks → polish of the look, with the glass mater
       of a note; bars and dock stay after "show desktop"; a note cannot be typed while its file is held by another
       program; a broken `settings.json` is kept and no longer stops the start; damaged theme fonts fall back; no names
       of the user's pictures in the log ([decision](decisions.md#2026-12-23-fixes-after-the-audit)).
+- [x] More fixes from the audit (2026-12-24): updating the theme in use, a game starting while widgets are edited, disk
+      reads off the UI thread, quick profile switches, the volume wheel while a device goes away, oversized theme images, the
+      last widget edit at exit ([decision](decisions.md#2026-12-24-more-fixes-from-the-audit-before-the-stable-release)).
 
 **Identity** (author, 2026-12-03)
 - [x] Give Veneer an identity of its own: logo and app icon, colors, type and voice, used the same way in the

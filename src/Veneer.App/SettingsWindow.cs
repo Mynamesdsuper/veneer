@@ -459,6 +459,8 @@ sealed class SettingsWindow : VeneerWindow
             installing = false;
             installResult = t.Result;
             Log.Write($"theme install from .zip: {(t.Result.Success ? t.Result.InstalledDirectory : "failed")}");
+            if (t.Result.InstalledDirectory is { } folder)
+                app.ThemeInstalled(folder);
             Build();
         }));
     }

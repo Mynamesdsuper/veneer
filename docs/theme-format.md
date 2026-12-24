@@ -167,6 +167,8 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 Modules: `logo-menu`, `active-app`, `clock`, `volume`, `network`, `battery`, `spacer`, `apps`, `show-desktop`, `tray`, and the
 widgets `date-time`, `focus`, `note`, `quick-toggles`, `photo` (`weather` goes only on the desktop; in a bar it is skipped with a warning). Unknown
 modules are skipped with a warning. A module's `icon` option is a theme path (`.png`, `.ico`, `.jpg`, `.jpeg`).
+Images that Veneer draws (logo, icons) can be at most 2048 pixels per side; a larger one is not shown and the log says
+why. The wallpaper has no such limit.
 
 `logo-menu` shows a badge (a dot on the logo's top-right corner) while Veneer has something to tell, such as a newer
 release; the message is then the first item of the logo menu. `"badge": { "color": "#FF3B30", "size": 6 }` styles it

@@ -156,6 +156,7 @@ sealed class DesktopCards(App app)
         // A catalog on its way back fades the dim once its glass has arrived, as when it opened.
         if (now || WidgetCatalog.Current is not { Leaving: true })
             FadeDimOut();
+        app.Dispatcher.BeginInvoke(app.RecheckFullScreen); // a game that came up meanwhile was not taken for one
     }
 
     public void FadeDimOut()

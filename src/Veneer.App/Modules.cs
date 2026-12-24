@@ -195,8 +195,8 @@ static class Modules
         menu.IsOpen = true;
     }
 
-    /// <summary>Veneer's own menu (profiles, themes, quit...), built by the app each time it opens.</summary>
-    public static Func<ContextMenu>? VeneerMenu { get; set; }
+    /// <summary>Veneer's own menu (profiles, themes, quit...): the app builds it and hands it over to be opened.</summary>
+    public static Action<Action<ContextMenu>>? OpenVeneerMenu { get; set; }
 
     /// <summary>
     /// Something Veneer wants the user to see, such as a newer release: a badge on the logo and the first item of the
@@ -457,11 +457,15 @@ sealed class LogoMenuModule : ClickableModule
         menu.Items.Add(Modules.Item(Strings.LogoShutDown, () => { if (Modules.Confirm(Strings.ConfirmShutDown)) SystemActions.ShutDown(); }));
         menu.Items.Add(new Separator());
         menu.Items.Add(Modules.Item(Strings.LogoLock, SystemActions.Lock));
-        if (Modules.VeneerMenu is { } veneer)
+        if (Modules.OpenVeneerMenu is { } veneer)
         {
             // A second menu in the same place rather than a submenu: themed menus have no submenus.
             menu.Items.Add(new Separator());
-            menu.Items.Add(Modules.Item(Strings.LogoVeneer, () => Modules.Open(veneer(), this, ctx.Edge)));
+            menu.Items.Add(Modules.Item(Strings.LogoVeneer, () => veneer(second =>
+            {
+                if (IsLoaded) // the bar may have been rebuilt meanwhile
+                    Modules.Open(second, this, ctx.Edge);
+            })));
         }
 
         Modules.Open(menu, this, ctx.Edge);
@@ -636,18 +640,27 @@ sealed class NetworkModule : ClickableModule
 
     void OnChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(Update);
 
-    void Update()
+    int updates;
+
+    // Windows takes its time to list the adapters: off the UI thread. Of two updates under way the later one counts.
+    async void Update()
     {
-        string state = ModuleStates.Network(NetworkInterface.GetAllNetworkInterfaces()
+        int mine = ++updates;
+        string state = await Task.Run(State);
+        if (mine != updates)
+            return;
+        icon.Show(state, Glyphs[state]);
+        ToolTip = state switch { "wifi" => Strings.TipWiFi, "ethernet" => Strings.TipEthernet, _ => Strings.TipOffline };
+    }
+
+    static string State() =>
+        ModuleStates.Network(NetworkInterface.GetAllNetworkInterfaces()
             .Where(n => !IsVirtual(n))
             .Select(n => new ModuleStates.Adapter(
                 n.OperationalStatus == OperationalStatus.Up,
                 n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211,
                 n.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel,
                 HasGateway(n))));
-        icon.Show(state, Glyphs[state]);
-        ToolTip = state switch { "wifi" => Strings.TipWiFi, "ethernet" => Strings.TipEthernet, _ => Strings.TipOffline };
-    }
 
     static bool HasGateway(NetworkInterface n)
     {

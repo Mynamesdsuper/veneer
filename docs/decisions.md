@@ -6,6 +6,29 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-24: More fixes from the audit, before the stable release
+
+Findings 7, 8, 9, 10, 12, 13 and 17 of the audit of 2026-12-23. Left for later: 15, 16, 18, 19, 20.
+
+- **Updating the theme in use works.** WPF keeps a font it has drawn open until Veneer ends (measured: also after dropping
+  every reference), and Windows then refuses to move the theme's folder. So "switch to another theme first" would not
+  have helped. Each file can still be moved by itself, so the install falls back to that, and puts everything back if one
+  file refuses. The theme is applied again after the install, and every load makes its folder watcher anew, because a
+  watcher stays with the folder it was made for. Known limit: a font with the same file name shows its new shapes only
+  after a restart.
+- **A full-screen report ignored while editing the desktop** is looked at again when editing ends.
+- **Off the UI thread:** the network adapters, and what Veneer's own menu lists (it is read when the menu is asked for, then
+  the menu opens). Theme images are read once per theme load; the weather read up to 11 at every redraw. The Settings pages
+  still read small files when they are built.
+- **Windows settings change one after another**, "Restore" included: the last profile picked is the one that stays.
+- **Turning the wheel on the volume while the device goes away** is logged, not fatal. While the next device is being bound
+  the turn is dropped: the UI thread does not wait for it.
+- **Images Veneer draws: 2048 pixels per side at most** (16 MB of memory). A larger one is treated like a damaged one. The
+  size is read from the header, before decoding. The wallpaper has no such limit: Windows loads it.
+- **Exit waits for the last widget edits**, together with the notes, 2 s at most for both.
+- Checked: 3 new tests (861); images, the volume call and an install over a theme whose font WPF had drawn, with the real
+  code in a scratch program. Not run live: the game during editing, unplugging headphones, quick profile switches, the menu.
+
 ## 2026-12-24: The glass of Aqua and Strip (block 13c)
 
 - Both themes write all ten `glass` values, the ones settled with the author, though they equal the defaults: a later change of

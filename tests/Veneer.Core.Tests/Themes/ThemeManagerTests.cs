@@ -74,6 +74,29 @@ public class ThemeManagerTests
         Assert.Equal("Edited", m.Current.Name);
     }
 
+    // Installing a newer version puts another folder in its place: the watcher would stay with the old one.
+    [Fact]
+    public async Task A_theme_whose_folder_was_replaced_is_still_watched()
+    {
+        using var t = new TempTheme();
+        using var newer = new TempTheme();
+        using var m = new ThemeManager(TimeSpan.FromMilliseconds(50));
+        var reloaded = new TaskCompletionSource<ThemeLoadResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        m.Apply(t.Root);
+        string old = t.Root + ".old";
+        Directory.Move(t.Root, old);
+        Directory.Move(newer.Root, t.Root);
+        Directory.CreateDirectory(newer.Root); // for its Dispose
+        Directory.Delete(old, recursive: true);
+        await Task.Delay(300); // the old folder's own events
+
+        m.Reload();
+        m.Loaded += r => { if (r.Theme?.Name == "Edited") reloaded.TrySetResult(r); };
+        t.Write("theme.json", TempTheme.Sample.Replace("\"name\": \"Sample\"", "\"name\": \"Edited\""));
+
+        await reloaded.Task.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
     [Fact]
     public async Task Edited_overrides_reload_by_itself()
     {

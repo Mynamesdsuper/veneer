@@ -40,7 +40,6 @@ public sealed class ThemeManager : IDisposable
             this.themeDirectory = themeDirectory;
             this.variant = variant;
             this.overridesPath = overridesPath;
-            Watch();
         }
 
         return Reload()!; // never null: themeDirectory was just set
@@ -54,6 +53,7 @@ public sealed class ThemeManager : IDisposable
         {
             if (themeDirectory is null || disposed)
                 return null;
+            Watch(); // each time: an installed update is a new folder, and a watcher stays with the one it was made for
             result = ThemeLoader.Load(themeDirectory, variant, overridesPath);
             LastResult = result;
             if (result.Theme is not null)
@@ -70,8 +70,16 @@ public sealed class ThemeManager : IDisposable
             w.Dispose();
         watchers.Clear();
 
-        if (Directory.Exists(themeDirectory))
-            watchers.Add(NewWatcher(themeDirectory, "*", subdirectories: true));
+        try
+        {
+            if (Directory.Exists(themeDirectory))
+                watchers.Add(NewWatcher(themeDirectory, "*", subdirectories: true));
+        }
+        catch (Exception e) when (e is ArgumentException or IOException)
+        {
+            // the folder went away in between (an update being installed): the load after it watches again
+        }
+
         // shortcut: the overrides folder must exist when Apply is called; the settings layer creates it before that.
         if (!string.IsNullOrWhiteSpace(overridesPath) && OverridesFolder(overridesPath) is { } dir && Directory.Exists(dir))
             watchers.Add(NewWatcher(dir, Path.GetFileName(overridesPath), subdirectories: false));

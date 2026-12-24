@@ -38,13 +38,25 @@ public sealed class AudioEndpoint : IDisposable
 
     public event Action? Changed;
 
+    /// <summary>Does nothing when the device is gone (headphones just unplugged) or is being replaced by the next one.</summary>
     public void SetLevel(float level)
     {
-        if (volume is null)
+        if (!Monitor.TryEnter(this)) // Bind is at work and releases the old device: the UI thread does not wait for it
             return;
-        unsafe
+        try
         {
-            volume.SetMasterVolumeLevelScalar(Math.Clamp(level, 0f, 1f), null);
+            unsafe
+            {
+                volume?.SetMasterVolumeLevelScalar(Math.Clamp(level, 0f, 1f), null);
+            }
+        }
+        catch (COMException e)
+        {
+            Log.Write($"volume not changed: 0x{e.HResult:X8}");
+        }
+        finally
+        {
+            Monitor.Exit(this);
         }
     }
 

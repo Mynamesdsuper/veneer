@@ -134,6 +134,37 @@ public class ThemeArchiveTests : IDisposable
         Assert.Single(Directory.GetDirectories(themes));
     }
 
+    // WPF keeps the fonts it has drawn open until Veneer ends: Windows then refuses to move the folder they are in.
+    [Fact]
+    public void Install_replaces_a_theme_with_a_file_in_use()
+    {
+        string themes = Path.Combine(work, "themes");
+        string installed = ThemeArchive.Install(ZipFile([.. SampleEntries(), ("assets/fonts/used.ttf", "old")]), themes).InstalledDirectory!;
+        using var held = new FileStream(Path.Combine(installed, "assets", "fonts", "used.ttf"), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+
+        var r = ThemeArchive.Install(ZipFile([.. SampleEntries(), ("assets/fonts/used.ttf", "new")]), themes);
+
+        Assert.True(r.Success, string.Join("\n", r.Diagnostics));
+        Assert.Empty(r.Diagnostics);
+        Assert.Equal("new", File.ReadAllText(Path.Combine(installed, "assets", "fonts", "used.ttf")));
+        Assert.Equal([installed], Directory.GetDirectories(themes));
+    }
+
+    [Fact]
+    public void A_theme_with_a_file_that_cannot_move_stays_whole()
+    {
+        string themes = Path.Combine(work, "themes");
+        string installed = ThemeArchive.Install(ZipFile([.. SampleEntries(), ("zz/locked.txt", "old")]), themes).InstalledDirectory!;
+        string[] before = Directory.GetFiles(installed, "*", SearchOption.AllDirectories);
+        ThemeInstallResult r;
+        using (new FileStream(Path.Combine(installed, "zz", "locked.txt"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            r = ThemeArchive.Install(ZipFile(SampleEntries()), themes);
+
+        Assert.False(r.Success);
+        Assert.Equal(before, Directory.GetFiles(installed, "*", SearchOption.AllDirectories));
+        Assert.Equal([installed], Directory.GetDirectories(themes));
+    }
+
     [Fact]
     public void Invalid_theme_is_not_installed_and_the_old_one_survives()
     {
