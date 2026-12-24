@@ -82,7 +82,12 @@ public class UpdateInstallTests : IDisposable
         Write(newFiles, "runtimes/x.dll", "new dll");
     }
 
-    public void Dispose() => Directory.Delete(work, recursive: true);
+    public void Dispose()
+    {
+        foreach (var file in new DirectoryInfo(work).EnumerateFiles("*", SearchOption.AllDirectories))
+            file.Attributes = FileAttributes.Normal;
+        Directory.Delete(work, recursive: true);
+    }
 
     static void Write(string dir, string name, string text)
     {
@@ -242,5 +247,48 @@ public class UpdateInstallTests : IDisposable
     {
         Assert.True(UpdateInstall.CanReplace(install));
         Assert.Empty(Directory.GetFiles(install, ".veneer-write-test-*"));
+    }
+
+    void ReadOnly(string file) => File.SetAttributes(Path.Combine(install, file), FileAttributes.ReadOnly);
+
+    [Fact]
+    public void Rollback_works_with_a_read_only_file_of_the_user()
+    {
+        Write(install, "mine/pack.idx", "mine");
+        ReadOnly("mine/pack.idx");
+        UpdateInstall.Swap(newFiles, install);
+
+        UpdateInstall.Rollback(install);
+
+        Assert.Equal("old", Read("Veneer.App.exe"));
+        Assert.Equal("mine", Read("mine/pack.idx"));
+        Assert.Equal([install], Directory.GetDirectories(Path.GetDirectoryName(install)!, Path.GetFileName(install) + "*"));
+    }
+
+    [Fact]
+    public void A_read_only_file_does_not_keep_the_old_folder()
+    {
+        Write(install, "mine/pack.idx", "mine");
+        ReadOnly("mine/pack.idx");
+        UpdateInstall.Swap(newFiles, install);
+
+        UpdateInstall.Commit(install);
+
+        Assert.Equal("mine", Read("mine/pack.idx"));
+        Assert.False(Directory.Exists(UpdateInstall.OldFolder(install)));
+    }
+
+    [Fact]
+    public void An_old_folder_that_must_stay_does_not_block_the_next_update()
+    {
+        // A file where the new version has a folder: it has no place there, so it stays in the old folder.
+        Write(UpdateInstall.OldFolder(install), "themes/aqua", "mine");
+
+        UpdateInstall.Swap(newFiles, install);
+
+        Assert.Equal("new", Read("Veneer.App.exe"));
+        Assert.Equal("old", File.ReadAllText(Path.Combine(UpdateInstall.OldFolder(install), "Veneer.App.exe")));
+        string kept = Assert.Single(Directory.GetDirectories(Path.GetDirectoryName(install)!, Path.GetFileName(install) + ".old-*"));
+        Assert.Equal("mine", File.ReadAllText(Path.Combine(kept, "themes/aqua")));
     }
 }

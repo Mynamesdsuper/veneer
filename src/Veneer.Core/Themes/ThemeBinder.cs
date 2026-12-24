@@ -9,7 +9,7 @@ using Veneer.Core.Widgets;
 namespace Veneer.Core.Themes;
 
 /// <summary>Turns the merged, token-resolved JSON tree into a <see cref="Theme"/>, validating every value it reads.</summary>
-internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnostics)
+internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnostics, IReadOnlyDictionary<string, ThemeLayer> origins)
 {
     public static readonly IReadOnlySet<string> KnownModules =
         new HashSet<string> { "logo-menu", "active-app", "clock", "volume", "network", "battery", "spacer", "apps", "show-desktop", "tray",
@@ -26,7 +26,7 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
 
     bool HasErrors => diagnostics.Any(d => d.Severity == Severity.Error);
 
-    public Theme? Bind(JsonObject o, IReadOnlyDictionary<string, ThemeLayer> origins)
+    public Theme? Bind(JsonObject o)
     {
         string? id = Str(o, "id", "", required: true);
         if (id is not null && !IdPattern().IsMatch(id))
@@ -291,7 +291,7 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
         Modules(s, "end", p, edge),
         Num(s, "margin", p, 0, 200) ?? 0,
         Num(s, "cornerRadius", p, 0, 100) ?? 0,
-        StringList(s, "defaultPinned", p),
+        Pinned(s, p),
         Bool(s, "autoHide", p) ?? false,
         Enum<TrayLayout>(s, "trayLayout", p) ?? TrayLayout.Tiles)
     {
@@ -337,7 +337,7 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
                 : new RunningIndicator(Enum<IndicatorShape>(ind, "shape", ip) ?? IndicatorShape.Dot, Color(ind, "color", ip), Num(ind, "size", ip, 1, 20) ?? 4,
                     Enum<IndicatorMode>(ind, "mode", ip) ?? IndicatorMode.App),
             Bool(s, "autoHide", p) ?? false,
-            StringList(s, "defaultPinned", p),
+            Pinned(s, p),
             Num(s, "margin", p, 0, 200) ?? 0,
             Bool(s, "reserveSpace", p) ?? true,
             Bool(s, "separateRunning", p) ?? true,
@@ -419,7 +419,15 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
                 Error(ThemeLayers.Join(p, "fontWeight"), $"\"{w}\" is not valid (allowed: {string.Join(", ", FontWeights.Keys)})");
         }
 
-        return new TextStyle(Str(style, "font", p), Num(style, "fontSize", p, 4, 200), weight);
+        string? font = Str(style, "font", p);
+        // WPF reads anything with these characters as a place to load fonts from, which may be another PC.
+        if (font?.IndexOfAny(['\\', '/', ':', '#']) >= 0)
+        {
+            Error(ThemeLayers.Join(p, "font"), $"\"{font}\" is not a key of \"fonts\" or the name of an installed font");
+            font = null;
+        }
+
+        return new TextStyle(font, Num(style, "fontSize", p, 4, 200), weight);
     }
 
     PopupStyle? Popup(JsonObject? o, string p) => o is null ? null : new PopupStyle(
@@ -662,6 +670,18 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
         }
 
         return list;
+    }
+
+    // Showing a pinned app reads its icon and a click starts it: a theme may only name an app, the user may pin any path.
+    List<string> Pinned(JsonObject s, string p)
+    {
+        var list = StringList(s, "defaultPinned", p);
+        string path = ThemeLayers.Join(p, "defaultPinned");
+        if (origins.GetValueOrDefault(path) == ThemeLayer.User)
+            return list;
+        foreach (string entry in list.Where(e => !DockModel.IsPlainApp(e)))
+            Warning(path, $"\"{entry}\" skipped: a theme can pin an exe file name, an AppUserModelID, \"ms-settings:\" or \"{DockModel.Separator}\"");
+        return [.. list.Where(DockModel.IsPlainApp)];
     }
 
     /// <summary>A theme file. Unsafe paths are errors; a missing file is only a warning and the value is dropped.</summary>

@@ -170,12 +170,9 @@ public sealed class WidgetState(string path)
             return [];
         try
         {
-            var node = JsonNode.Parse(File.ReadAllText(path));
-            if (node is JsonObject o)
-            {
-                _ = o.Count; // a duplicate key throws on first access: find it here, not on the UI thread
+            // A duplicate key at any depth would throw on first access: find it here, not on the UI thread.
+            if (JsonNode.Parse(File.ReadAllText(path), documentOptions: new() { AllowDuplicateProperties = false }) is JsonObject o)
                 return o;
-            }
 
             SetAside("not a JSON object");
         }

@@ -19,10 +19,12 @@ public sealed record Forecast(
     /// </summary>
     public (IReadOnlyList<HourForecast> Hours, IReadOnlyList<DayForecast> Days, bool TodayCurrent) At(DateTimeOffset now)
     {
+        // Sums on now, never on the forecast's dates: those come from outside and may be the last of the calendar.
+        var hourAgo = now.AddHours(-1);
         if (Days.Count == 0 || Hours.Count == 0)
-            return ([.. Hours.Where(h => h.Time.AddHours(1) > now)], [], false);
+            return ([.. Hours.Where(h => h.Time > hourAgo)], [], false);
         var today = DateOnly.FromDateTime(now.ToOffset(Hours[0].Time.Offset).DateTime);
-        return ([.. Hours.Where(h => h.Time.AddHours(1) > now)], [.. Days.Where(d => d.Day > today)], Days[0].Day.AddDays(-1) == today);
+        return ([.. Hours.Where(h => h.Time > hourAgo)], [.. Days.Where(d => d.Day > today)], Days[0].Day == today.AddDays(1));
     }
 }
 

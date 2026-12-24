@@ -184,4 +184,14 @@ public class WidgetStateTests : IDisposable
         await state.LoadAsync();
         Assert.Equal(1, raised);
     }
+
+    [Fact]
+    public async Task A_duplicate_key_inside_a_widgets_data_is_a_broken_file()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, """{ "note01": { "text": "one", "text": "two" } }""");
+        var state = await Open();
+        Assert.Null(state.Get("note01"));
+        Assert.True(File.Exists(FilePath + ".bad"));
+    }
 }

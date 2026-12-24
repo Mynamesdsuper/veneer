@@ -37,4 +37,13 @@
     <None Include="../../themes/**/*" Exclude="../../themes/README.md" LinkBase="themes" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- A self-contained release ships the .NET runtime: its licenses go along, straight from the packs it came from. -->
+  <Target Name="CopyRuntimeLicenses" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <RuntimeLicense Include="%(ResolvedRuntimePack.PackageDirectory)\LICENSE*;%(ResolvedRuntimePack.PackageDirectory)\THIRD-PARTY-NOTICES*" Pack="%(ResolvedRuntimePack.Identity)" Condition="'%(ResolvedRuntimePack.FrameworkName)' != 'Microsoft.AspNetCore.App'" />
+    </ItemGroup>
+    <Error Condition="'@(RuntimeLicense)' == ''" Text="No license found in the runtime packs." />
+    <Copy SourceFiles="@(RuntimeLicense)" DestinationFiles="@(RuntimeLicense->'$(PublishDir)licenses\%(Pack)\%(Filename)%(Extension)')" />
+  </Target>
+
 </Project>

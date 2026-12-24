@@ -140,7 +140,7 @@ Surfaces hide while a full-screen app or game is in front, and come back after i
 | `monitor` | string | Only `primary` for now. |
 | `style.background`, `style.foreground`, `style.border` | color | On a bar, the border is a 1 px line on the side facing the desktop (all around a floating bar). |
 | `style.blur` | boolean (`false`) | Real blur behind the surface. Without blur, a translucent background shows the desktop unblurred; a fully transparent bar (`#00000000`) still takes clicks. When Windows "Transparency effects" is off or energy saver is on, blur is turned off and the background is drawn without its transparency (`#66FFFFFF` becomes `#FFFFFFFF`); it comes back when they change back. |
-| `style.font` | string | A key of `fonts` (a font file in the theme) or an installed font family. Default: the Windows 11 UI font. |
+| `style.font` | string | A key of `fonts` (a font file in the theme) or an installed font family; a path or an address is an error. Default: the Windows 11 UI font. |
 | `style.fontSize` | number 4–200 (`12`) | In device-independent pixels. |
 | `style.fontWeight` | `thin` \| `extralight` \| `light` \| `regular` \| `medium` \| `semibold` \| `bold` \| `extrabold` \| `black` | |
 | `style.padding` | number 0–200 (`0`) | Space at both ends of a bar. |
@@ -246,7 +246,9 @@ state names are ignored with a warning; missing states keep the glyph.
 
 Pinned entries can be:
 
-- an exe file name (`"explorer.exe"`, found like the Run dialog does) or a full path. A full path to an app
+- an exe file name (`"explorer.exe"`, found like the Run dialog does);
+- in the user's own list only, a full path. A theme cannot know where an app is installed, so a path or any other
+  address in a theme is skipped with a warning. A full path to an app
   installed by Squirrel (`...\Discord\Discord.exe`, the stub next to `Update.exe`) also matches the copy that
   runs from its versioned folder (`...\Discord\app-1.0.9269\Discord.exe`), so the pin survives updates;
 - an AppUserModelID for Store and packaged apps (`"Microsoft.WindowsTerminal_8wekyb3d8bbwe!App"`). Pin

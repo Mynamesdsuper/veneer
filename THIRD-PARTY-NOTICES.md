@@ -12,6 +12,14 @@ Veneer is MIT licensed (see `LICENSE`). It ships the following third-party work 
   (`fonts/variable/Nunito[wght].ttf`, commit `8c6a9bb9732545b9ed53f29ec5e1ab0ff53c4e6f`) with fontTools, by
   `tools/fonts/make-nunito.ps1`.
 
+## .NET runtime and Windows projections
+
+- Files: the release zip is self-contained, so it holds the .NET runtime and the Windows Desktop runtime (WPF).
+- Copyright (c) .NET Foundation and Contributors. License: MIT. The license files of the exact packages in the zip, and
+  their own third-party notices, are in its `licenses` folder.
+- `Microsoft.Windows.SDK.NET.dll` and `WinRT.Runtime.dll` come from the package `Microsoft.Windows.SDK.NET.Ref`:
+  © Microsoft Corporation, license at https://aka.ms/WinSDKLicenseURL.
+
 ## FluidWin (glass demo)
 
 - Files: `src/Veneer.Interop.Lens/Lens.hlsl` (the lens' curve, rainbow, light and shadow) and

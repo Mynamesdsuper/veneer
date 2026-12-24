@@ -217,10 +217,14 @@ static class ThemeVisuals
                     : face.FamilyNames.Values.First();
                 var loaded = new FontFamily(new Uri(Path.GetDirectoryName(file) + Path.DirectorySeparatorChar), "./#" + name);
                 // Some damaged fonts open and then throw at the first text drawn, where nothing catches it: draw here first.
-                if (face.CharacterToGlyphMap.Values.Any(glyph => glyph >= face.GlyphCount))
-                    throw new FileFormatException("a character points to a glyph the font does not have");
-                foreach (var mode in new[] { TextFormattingMode.Ideal, TextFormattingMode.Display })
-                    _ = new FormattedText(FontProbe, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(loaded, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal), 12, Brushes.Black, null, mode, 1).Width;
+                // Every weight and style of the family that has its own file (a simulated one draws the same glyphs).
+                foreach (var typeface in loaded.GetTypefaces().Where(t => !t.IsBoldSimulated && !t.IsObliqueSimulated))
+                {
+                    if (typeface.TryGetGlyphTypeface(out var one) && one.CharacterToGlyphMap.Values.Any(glyph => glyph >= one.GlyphCount))
+                        throw new FileFormatException("a character points to a glyph the font does not have");
+                    foreach (var mode in new[] { TextFormattingMode.Ideal, TextFormattingMode.Display })
+                        _ = new FormattedText(FontProbe, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, 12, Brushes.Black, null, mode, 1).Width;
+                }
                 family = loaded;
             }
             catch (Exception e) // any: WPF answers damaged fonts with NullReferenceException and ArgumentException too

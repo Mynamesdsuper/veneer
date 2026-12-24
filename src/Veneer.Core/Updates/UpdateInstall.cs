@@ -65,8 +65,18 @@ public static class UpdateInstall
         if (!File.Exists(Path.Combine(dir, ExeName)))
             throw new IOException($"{dir} holds no {ExeName}: nothing is moved");
         // A leftover from an earlier update that could not be deleted: the folder that just ran is newer and works.
-        // It may still hold files of the user.
-        Commit(dir);
+        // It may still hold files of the user: what cannot go is kept under another name, never in the way.
+        try
+        {
+            Commit(dir);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            string kept = FreeName(old);
+            Log.Write($"update: {old} is kept as {kept}: {e.Message}");
+            Directory.Move(old, kept);
+        }
+
         Directory.Move(dir, old);
     }
 
@@ -81,13 +91,42 @@ public static class UpdateInstall
         CarryOver(OldFolder(dir), dir);
     }
 
-    /// <summary>Deletes the new files and puts the old folder back.</summary>
+    /// <summary>
+    /// Puts the old folder back, then deletes the new files. They are renamed first: a file that cannot be deleted
+    /// never keeps the old version from coming back.
+    /// </summary>
     public static void Rollback(string installDir)
     {
-        string dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installDir));
+        string dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installDir)), old = OldFolder(dir), failed = FreeName(dir + ".failed");
+        if (!Directory.Exists(old))
+            throw new DirectoryNotFoundException($"{old} does not exist: nothing to put back");
         if (Directory.Exists(dir))
-            Directory.Delete(dir, recursive: true);
-        Directory.Move(OldFolder(dir), dir);
+            Directory.Move(dir, failed);
+        Directory.Move(old, dir);
+        try
+        {
+            if (Directory.Exists(failed))
+                DeleteTree(failed);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Log.Write($"update: {failed} could not be deleted: {e.Message}");
+        }
+    }
+
+    static string FreeName(string path) =>
+        Enumerable.Range(2, 1000).Select(i => $"{path}-{i}").FirstOrDefault(p => !Path.Exists(p)) ?? $"{path}-{Guid.NewGuid():N}";
+
+    // Windows refuses to delete a read-only file. Links are deleted as links, what they point to is not touched.
+    static void DeleteTree(string dir)
+    {
+        foreach (var entry in new DirectoryInfo(dir).EnumerateFileSystemInfos("*", new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint }))
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReadOnly))
+                entry.Attributes &= ~FileAttributes.ReadOnly;
+        }
+
+        Directory.Delete(dir, recursive: true);
     }
 
     /// <summary>
@@ -101,7 +140,7 @@ public static class UpdateInstall
             return;
         if (!CarryOver(old, Path.GetFullPath(installDir)))
             throw new IOException($"{old} holds files that could not be carried over");
-        Directory.Delete(old, recursive: true);
+        DeleteTree(old);
     }
 
     // Copies what only the old folder has. False when something has no place in the new one: a file where that has a

@@ -692,4 +692,61 @@ public class ThemeLoaderTests
         Assert.Equal("veneer.fallback", BuiltInTheme.Theme.Id);
         Assert.Single(BuiltInTheme.Theme.Surfaces);
     }
+
+    // Showing a pin reads its icon, and a click starts it: a theme may name an installed app, never a place on disk or a server.
+    [Theory]
+    [InlineData(@"\\server\\share\\Chrome.exe")]
+    [InlineData("//server/share/Chrome.exe")]
+    [InlineData(@"C:\\Windows\\notepad.exe")]
+    [InlineData("C:notepad.exe")]
+    [InlineData(@"..\\Chrome.exe")]
+    [InlineData("file://server/share/a.exe")]
+    [InlineData("https://example.com")]
+    [InlineData("ms-settings:about")]
+    [InlineData("run.bat")]
+    [InlineData("")]
+    [InlineData("App Id!App, /select")]
+    public void A_theme_cannot_pin_a_path_or_an_address(string entry)
+    {
+        string json = Replace("\"defaultPinned\": [ \"explorer.exe\"", $"\"defaultPinned\": [ \"{entry}\", \"explorer.exe\"");
+        foreach (var r in new[] { LoadSample(json: json), LoadSample("dark", json: InVariant(entry)) })
+        {
+            Assert.True(r.Success, string.Join("\n", r.Diagnostics));
+            Assert.DoesNotContain(((DockSurface)r.Theme!.Surfaces[1]).DefaultPinned, p => p == entry.Replace(@"\\", @"\"));
+            Assert.Contains(((DockSurface)r.Theme.Surfaces[1]).DefaultPinned, p => p == "explorer.exe");
+            Assert.Contains(r.Warnings, w => w.Path == "surfaces[id=dock].defaultPinned");
+        }
+
+        static string InVariant(string entry)
+        {
+            var root = System.Text.Json.Nodes.JsonNode.Parse(TempTheme.Sample, documentOptions: new() { CommentHandling = System.Text.Json.JsonCommentHandling.Skip, AllowTrailingCommas = true })!;
+            root["variants"]!["dark"] = System.Text.Json.Nodes.JsonNode.Parse($$"""{ "surfaces": [ { "id": "dock", "defaultPinned": [ "{{entry}}", "explorer.exe" ] } ] }""");
+            return root.ToJsonString();
+        }
+    }
+
+    [Fact]
+    public void A_theme_can_pin_apps_by_name_and_the_user_anything()
+    {
+        string json = Replace("\"defaultPinned\": [ \"explorer.exe\"", "\"defaultPinned\": [ \"explorer.exe\", \"---\", \"Microsoft.WindowsTerminal_8wekyb3d8bbwe!App\"");
+        var theme = LoadSample(json: json);
+        Assert.Empty(theme.Diagnostics);
+        Assert.Equal(["explorer.exe", "---", "Microsoft.WindowsTerminal_8wekyb3d8bbwe!App", "ms-settings:"], ((DockSurface)theme.Theme!.Surfaces[1]).DefaultPinned);
+
+        var user = LoadSample(overrides: """{ "surfaces": [ { "id": "dock", "defaultPinned": [ "D:\\Games\\game.exe", "\\\\nas\\tools\\a.exe" ] } ] }""");
+        Assert.Empty(user.Diagnostics);
+        Assert.Equal([@"D:\Games\game.exe", @"\\nas\tools\a.exe"], ((DockSurface)user.Theme!.Surfaces[1]).DefaultPinned);
+    }
+
+    [Theory]
+    [InlineData(@"\\server\\share\\#X")]
+    [InlineData("file:///C:/fonts/#X")]
+    [InlineData("./#X")]
+    [InlineData("C:")]
+    public void A_font_is_a_family_name_never_a_place(string font)
+    {
+        var r = LoadSample(json: Replace("\"foreground\": \"$text\"", $"\"foreground\": \"$text\", \"font\": \"{font}\""));
+        Assert.False(r.Success);
+        Assert.Contains(r.Diagnostics, d => d.Path.EndsWith(".font", StringComparison.Ordinal) && d.Message.Contains("installed font"));
+    }
 }

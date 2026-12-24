@@ -111,7 +111,7 @@ public static partial class ThemeLoader
             if (HasErrors())
                 return Fail();
 
-            var theme = new ThemeBinder(Path.GetFullPath(themeDirectory), diagnostics).Bind(root, origins);
+            var theme = new ThemeBinder(Path.GetFullPath(themeDirectory), diagnostics, origins).Bind(root);
             return new ThemeLoadResult(HasErrors() ? null : theme, diagnostics, orphans) { Unresolved = unresolved };
         }
         catch (Exception e) when (e is not OutOfMemoryException)

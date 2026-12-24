@@ -17,7 +17,7 @@ public sealed record DockItem(string Key, string? Pinned, RunningApp? Running, s
     public bool IsSeparator => Pinned == DockModel.Separator;
 }
 
-public static class DockModel
+public static partial class DockModel
 {
     /// <summary>A pinned-list entry that draws a separator line.</summary>
     public const string Separator = "---";
@@ -42,6 +42,17 @@ public static class DockModel
 
     /// <summary>True when an AppUserModelID string (e.g. <c>Microsoft.WindowsTerminal_8wekyb3d8bbwe!App</c>) is meant.</summary>
     public static bool IsAumid(string entry) => entry.Contains('!') && !entry.Contains('\\') && !entry.Contains('/');
+
+    /// <summary>
+    /// True for an entry that names an installed app and nothing else: a separator, a known URI, a packaged app's
+    /// AppUserModelID or an exe file name. No paths, servers or other addresses.
+    /// </summary>
+    public static bool IsPlainApp(string entry) =>
+        entry == Separator || UriApps.ContainsKey(entry) || PackagedAumid().IsMatch(entry)
+        || (entry.Length > 4 && entry.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && entry.IndexOfAny(Path.GetInvalidFileNameChars()) < 0);
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\A[A-Za-z0-9.-]+_[A-Za-z0-9]{13}![A-Za-z0-9._-]+\z")]
+    private static partial System.Text.RegularExpressions.Regex PackagedAumid();
 
     /// <summary>
     /// Whether a pinned entry is this running app. Entries: an AppUserModelID, a full exe path, an exe file name

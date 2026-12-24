@@ -75,4 +75,15 @@ public class WeatherScheduleTests
         Assert.Empty(empty.Hours);
         Assert.False(empty.TodayCurrent);
     }
+
+    [Fact]
+    public void Dates_at_the_ends_of_the_calendar_do_not_throw()
+    {
+        var now = new DateTimeOffset(2026, 12, 24, 9, 0, 0, TimeSpan.Zero);
+        var last = new HourForecast(new DateTimeOffset(9999, 12, 31, 23, 0, 0, TimeSpan.Zero), 1, 1);
+        var (hours, days, today) = new Forecast(7, 3, false, 12, 4, [last], [new DayForecast(DateOnly.MinValue, 1, 1, 1)]).At(now);
+        Assert.Equal([last], hours);
+        Assert.Empty(days);
+        Assert.False(today);
+    }
 }
