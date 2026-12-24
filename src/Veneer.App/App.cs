@@ -52,6 +52,7 @@ sealed class App : Application
     AppWindowTracker? appWindows;
     bool fullScreen;
     bool fullScreenReported; // what Windows said last, also when it was ignored
+    readonly System.Windows.Threading.DispatcherTimer rebuilt = new() { Interval = TimeSpan.FromSeconds(1) }; // since the last Rebuild
     Theme? applied; // the theme the surfaces were last built from
     bool fullLoad = true; // the next good load rebuilds everything and applies the Windows settings
     string? shownOverrides; // the overrides file the theme on screen was loaded with
@@ -96,6 +97,9 @@ sealed class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // .NET keeps the time zone it read first. Before any clock is there: they ask for the time on the same event.
+        SystemEvents.TimeChanged += (_, _) => TimeZoneInfo.ClearCachedData();
+        rebuilt.Tick += (_, _) => CheckFullScreenAfterRebuild();
         StallWatch.Start(Dispatcher);
         if (options.FrameLog)
             FrameLog.Start();
@@ -190,7 +194,7 @@ sealed class App : Application
                     return;
                 Weather.Reload();
                 foreach (var bar in bars)
-                    bar.UpdateModules(applied ?? themes.Current, bar.Bar);
+                    bar.UpdateModules(applied ?? themes.Current, bar.Bar, appWindows);
                 ApplyCards(); // cards built before the file was read show empty widgets
             });
             LoadWidgets(state);
@@ -531,10 +535,11 @@ sealed class App : Application
         {
             // The widget catalog changed some bars' modules: rebuild their content only (no strip, no work area).
             applied = result.Theme!;
+            ServeModules(applied);
             foreach (var bar in bars)
             {
                 if (applied.Surfaces.OfType<BarSurface>().FirstOrDefault(b => b.Id == bar.Bar.Id) is { } updated)
-                    bar.UpdateModules(applied, updated);
+                    bar.UpdateModules(applied, updated, appWindows);
             }
 
             Log.Write("bars: modules updated in place");
@@ -745,16 +750,7 @@ sealed class App : Application
         var barSurfaces = theme.Surfaces.OfType<BarSurface>().ToList();
         var edgeItems = barSurfaces.Select(b => new EdgeItem(b.Id, b.Edge, SurfaceLayout.ToPhysical(b.Strip, monitor.Dpi))).ToList();
         var rects = SurfaceLayout.Compute(monitor.Bounds, edgeItems);
-        if (PinnedSurfaces(theme).Any())
-            appWindows ??= new AppWindowTracker();
-        else
-        {
-            // No dock and no apps bar: drop the system-wide window hooks, they would only cost CPU.
-            appWindows?.Dispose();
-            appWindows = null;
-        }
-
-        Tray?.SetWanted(barSurfaces.Any(b => b.Start.Concat(b.Center).Concat(b.End).Any(m => m.Module == "tray")));
+        ServeModules(theme);
         // No pin edits on a theme that is not this profile's: they would start from the other profile's list.
         string? overrides = session.ThemeFolder is null || shownOverrides != session.OverridesPath ? null : session.OverridesPath;
         foreach (var surface in barSurfaces)
@@ -795,6 +791,23 @@ sealed class App : Application
 
         Log.Write($"theme \"{theme.Id}\": {bars.Count} bar(s), {docks.Count} dock(s) on a {monitor.Bounds.Width}x{monitor.Bounds.Height} monitor at {monitor.Dpi} dpi, built in {System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds:0} ms");
         UpdateHelper.SignalStarted(); // after an update: this version works, the old one can go
+        rebuilt.Stop();
+        rebuilt.Start();
+    }
+
+    /// <summary>What the <c>apps</c> and <c>tray</c> modules need, only while a surface has them.</summary>
+    void ServeModules(Theme theme)
+    {
+        if (PinnedSurfaces(theme).Any())
+            appWindows ??= new AppWindowTracker();
+        else
+        {
+            // No dock and no apps bar: drop the system-wide window hooks, they would only cost CPU.
+            appWindows?.Dispose();
+            appWindows = null;
+        }
+
+        Tray?.SetWanted(theme.Surfaces.OfType<BarSurface>().Any(b => b.Modules.Any(m => m.Module == "tray")));
     }
 
     // The screen is captured only while a bar or dock can show it: the user's switch is on and the surface has glass.
@@ -999,6 +1012,17 @@ sealed class App : Application
         nint front = ForegroundWatcher.Current;
         if (fullScreenReported && !fullScreen && WindowTools.CoversScreen(front) && !WindowTools.IsMaximized(front))
             OnFullScreenChanged(true);
+    }
+
+    // Windows tells only the app bars that are registered at that moment, and a game that changes the resolution makes us
+    // build new ones just then. A second later, when the game has settled.
+    void CheckFullScreenAfterRebuild()
+    {
+        rebuilt.Stop();
+        nint front = ForegroundWatcher.Current;
+        if (front != 0 && WindowTools.OnPrimary(front) && FullScreen.AfterRebuild(fullScreen, WindowTools.ExePathOf(front),
+            WindowTools.ClassOf(front), Environment.ProcessPath, WindowTools.CoversScreen(front), WindowTools.IsMaximized(front)) is { } now)
+            OnFullScreenChanged(now);
     }
 
     /// <summary>A click on the bottom-right screen corner shows the desktop (Settings › General).</summary>

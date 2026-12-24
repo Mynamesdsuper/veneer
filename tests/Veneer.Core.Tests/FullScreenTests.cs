@@ -25,4 +25,18 @@ public class FullScreenTests
     [Fact] // seen live: Terminal, just minimized by "show desktop", hid the bars for 7-13 s
     public void A_window_that_does_not_cover_its_screen_is_ignored() =>
         Assert.True(FullScreen.Ignored(@"C:\Program Files\WindowsApps\WindowsTerminal.exe", "CASCADIA_HOSTING_WINDOW_CLASS", Own, coversScreen: false));
+
+    [Theory]
+    [InlineData(false, @"C:\Games\Rayman.exe", "Rayman", true, false, true)] // a game came while the bars were rebuilt
+    [InlineData(false, @"C:\Games\Rayman.exe", "Rayman", false, false, null)] // an ordinary window
+    [InlineData(false, @"C:\Apps\Editor.exe", "Editor", true, true, null)] // maximized over auto-hidden bars
+    [InlineData(false, @"C:\Windows\explorer.exe", "Progman", true, false, null)]
+    [InlineData(true, @"C:\Games\Rayman.exe", "Rayman", true, false, null)] // the game is still there
+    [InlineData(true, @"C:\Apps\Editor.exe", "Editor", false, false, false)] // it closed while the bars were rebuilt
+    [InlineData(true, @"C:\Windows\explorer.exe", "Progman", true, false, false)]
+    [InlineData(true, @"C:\Windows\SystemApps\ScreenClippingHost.exe", "Windows.UI.Core.CoreWindow", true, false, null)]
+    [InlineData(true, Own, "HwndWrapper[Veneer.App;;1]", false, false, null)] // a menu of ours over the game
+    [InlineData(true, @"C:\Windows\explorer.exe", "Shell_TrayWnd", false, false, null)]
+    public void After_a_rebuild_the_window_in_front_decides(bool hidden, string exe, string className, bool covers, bool maximized, bool? expected) =>
+        Assert.Equal(expected, FullScreen.AfterRebuild(hidden, exe, className, Own, covers, maximized));
 }

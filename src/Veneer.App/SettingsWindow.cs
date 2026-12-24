@@ -143,7 +143,9 @@ sealed class SettingsWindow : VeneerWindow
         if (nav.SelectedIndex < 0)
             return;
         // Every save rebuilds the page: the keyboard stays on the row it was on.
-        string focused = content.IsKeyboardFocusWithin && Keyboard.FocusedElement is DependencyObject had ? AutomationProperties.GetName(had) : "";
+        // By id where there is one: two surfaces have settings of the same name.
+        var had = content.IsKeyboardFocusWithin ? Keyboard.FocusedElement as DependencyObject : null;
+        string id = had is null ? "" : AutomationProperties.GetAutomationId(had), focused = had is null ? "" : AutomationProperties.GetName(had);
         var page = pages[nav.SelectedIndex];
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock { Text = page.Title, FontSize = 28, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16) });
@@ -162,16 +164,16 @@ sealed class SettingsWindow : VeneerWindow
         column.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 820 });
         column.Children.Add(panel);
         content.Content = column;
-        if (focused.Length > 0)
-            Dispatcher.BeginInvoke(() => Find(column, focused)?.Focus(), DispatcherPriority.Loaded);
+        if (id.Length + focused.Length > 0)
+            Dispatcher.BeginInvoke(() => Find(column)?.Focus(), DispatcherPriority.Loaded);
 
-        static UIElement? Find(DependencyObject node, string name)
+        UIElement? Find(DependencyObject node)
         {
-            if (node is UIElement { Focusable: true } e && AutomationProperties.GetName(e) == name)
+            if (node is UIElement { Focusable: true } e && (id.Length > 0 ? AutomationProperties.GetAutomationId(e) == id : AutomationProperties.GetName(e) == focused))
                 return e;
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
             {
-                if (Find(VisualTreeHelper.GetChild(node, i), name) is { } found)
+                if (Find(VisualTreeHelper.GetChild(node, i)) is { } found)
                     return found;
             }
 
@@ -547,15 +549,24 @@ sealed class SettingsWindow : VeneerWindow
         // Reset only where there is something to reset: a column of disabled buttons said nothing.
         var reset = setting.IsYours ? Button(Strings.Reset, () => Set(setting, null)) : null;
         reset?.ToolTip = Strings.ResetTip;
+        if (reset is not null)
+            Identify(reset, setting); // it goes away once used: the focus goes to the row's control, which comes first
         return Card(Labeled(Label(setting.Key), origin), control, reset);
     }
 
-    FrameworkElement Toggle(SurfaceSetting setting) => Check(Label(setting.Key), (bool)setting.Value, on => Set(setting, on));
+    static T Identify<T>(T control, SurfaceSetting setting) where T : DependencyObject
+    {
+        AutomationProperties.SetAutomationId(control, $"{setting.SurfaceId}/{setting.Key}");
+        return control;
+    }
+
+    FrameworkElement Toggle(SurfaceSetting setting) => Identify(Check(Label(setting.Key), (bool)setting.Value, on => Set(setting, on)), setting);
 
     FrameworkElement Choice(SurfaceSetting setting)
     {
         var combo = new ComboBox { MinWidth = 160 };
         AutomationProperties.SetName(combo, Label(setting.Key));
+        Identify(combo, setting);
         foreach (string choice in setting.Choices!)
             combo.Items.Add(new ComboBoxItem { Content = EdgeLabel(choice), Tag = choice, IsSelected = choice == (string)setting.Value });
         combo.SelectionChanged += (_, _) =>
@@ -582,6 +593,7 @@ sealed class SettingsWindow : VeneerWindow
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(slider, Label(setting.Key));
+        Identify(slider, setting);
         string Text(double v) => v.ToString(setting.Step switch { >= 1 => "0", >= 0.1 => "0.0", _ => "0%" }, System.Globalization.CultureInfo.CurrentCulture);
         // The glass follows the slider at once; the save below rebuilds nothing, but reads the theme again.
         var glass = GlassSettings.Values.FirstOrDefault(v => setting.SurfaceId.Length == 0 && setting.Key == $"glass.{v.Key}");

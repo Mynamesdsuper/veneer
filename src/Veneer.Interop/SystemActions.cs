@@ -149,8 +149,11 @@ public static class WindowTools
 
     /// <summary>A maximized or full-screen window on the primary monitor: nothing under it can be seen. Any thread.</summary>
     public static bool CoversPrimaryWorkArea(nint hwnd) =>
-        (IsMaximized(hwnd) || CoversScreen(hwnd)) && ClassOf(hwnd) is not ("Progman" or "WorkerW") && !IsOwn(hwnd)
-        && PInvoke.MonitorFromWindow((HWND)hwnd, Windows.Win32.Graphics.Gdi.MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST)
+        (IsMaximized(hwnd) || CoversScreen(hwnd)) && ClassOf(hwnd) is not ("Progman" or "WorkerW") && !IsOwn(hwnd) && OnPrimary(hwnd);
+
+    /// <summary>The window is on the primary monitor, where the bars and docks are.</summary>
+    public static bool OnPrimary(nint hwnd) =>
+        PInvoke.MonitorFromWindow((HWND)hwnd, Windows.Win32.Graphics.Gdi.MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST)
             == PInvoke.MonitorFromPoint(default, Windows.Win32.Graphics.Gdi.MONITOR_FROM_FLAGS.MONITOR_DEFAULTTOPRIMARY);
 
     /// <summary>The window covers the whole of its screen, taskbar included (a minimized one covers nothing).</summary>

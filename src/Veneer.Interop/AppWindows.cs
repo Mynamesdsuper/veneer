@@ -50,10 +50,9 @@ public static class ShowDesktop
                 windows.Add(h);
             return true;
         }, 0);
-        foreach (var h in windows)
-            PInvoke.ShowWindowAsync(h, SW_SHOWMINNOACTIVE);
-        minimized = windows;
-        Log.Write($"show desktop: minimized {windows.Count} window(s)");
+        // Windows refuses for an administrator's windows: they stay, and must not keep the others from coming back.
+        minimized = windows.Where(h => PInvoke.ShowWindowAsync(h, SW_SHOWMINNOACTIVE)).ToList();
+        Log.Write($"show desktop: minimized {minimized.Count} of {windows.Count} window(s)");
     }
 }
 

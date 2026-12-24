@@ -23,4 +23,18 @@ public static class FullScreen
         || ShellClasses.Contains(className)
         || (exePath is not null && (Overlays.Contains(Path.GetFileName(exePath))
             || string.Equals(exePath, ownExePath, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>
+    /// Rebuilt bars and docks were not told what Windows reported meanwhile: what the window in front says instead. True:
+    /// a full-screen app came. False: it is gone (<paramref name="hidden"/> surfaces come back). Null: leave them as they are.
+    /// </summary>
+    public static bool? AfterRebuild(bool hidden, string? exePath, string className, string? ownExePath, bool coversScreen, bool maximized)
+    {
+        if (!hidden)
+            return !maximized && !Ignored(exePath, className, ownExePath, coversScreen) ? true : null;
+        // A capture overlay or one of our own windows may stand over a game that is still there.
+        if (className != "Progman" && className != "WorkerW" && Ignored(exePath, className, ownExePath, coversScreen: true))
+            return null;
+        return !coversScreen || className is "Progman" or "WorkerW" ? false : null;
+    }
 }

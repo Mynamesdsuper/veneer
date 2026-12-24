@@ -342,10 +342,17 @@ sealed class BarWindow : Window
     /// The bar's module lists changed and nothing else (the widget catalog): rebuild the modules only. The window,
     /// its screen strip and the app bar stay as they are.
     /// </summary>
-    public void UpdateModules(Theme theme, BarSurface updated)
+    public void UpdateModules(Theme theme, BarSurface updated, AppWindowTracker? apps)
     {
         bar = updated;
-        ctx = ctx with { Theme = theme, Bar = updated };
+        ctx = ctx with { Theme = theme, Bar = updated, Apps = apps };
+        if (SwitchesApps) // the catalog may have added it: see the constructor
+        {
+            SurfaceWindow.AllowActivation(new WindowInteropHelper(this).Handle);
+            if (modules is not null)
+                SurfaceWindow.AllowActivation(modules.Handle);
+        }
+
         var fresh = BuildContent(theme, updated, ctx);
         var zones = fresh.Child;
         fresh.Child = null;
