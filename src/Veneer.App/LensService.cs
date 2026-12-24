@@ -18,12 +18,14 @@ namespace Veneer.App;
 sealed class LensFeed
 {
     static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+    static readonly TimeSpan Worked = TimeSpan.FromMinutes(1); // a capture that lasted this long may be tried again when lost
 
     readonly string name;
     readonly Func<nint> target;
     readonly Func<nint, Task<LensSource>> open;
     readonly DispatcherTimer retry;
     nint opened;
+    long openedAt; // Environment.TickCount64
     bool wanted, starting, paused, retried;
 
     public LensFeed(string name, Dispatcher dispatcher, Func<nint> target, Func<nint, Task<LensSource>> open)
@@ -107,7 +109,7 @@ sealed class LensFeed
             }
 
             source.Paused = paused;
-            (Source, opened) = (source, now);
+            (Source, opened, openedAt) = (source, now, Environment.TickCount64);
             Log.Write($"lens: {name} capture ready");
         }
         catch (Exception e)
@@ -128,10 +130,12 @@ sealed class LensFeed
         Source = null;
         Log.Write($"lens: {name} lost, its surfaces are frosted: {reason}");
         Changed?.Invoke();
+        if (Environment.TickCount64 - openedAt > Worked.TotalMilliseconds)
+            retried = false;
         RetryOnce();
     }
 
-    // Once: a PC that cannot do it must not try for ever. Explorer, the display or a resume start over (Kick).
+    // Once: a PC that cannot do it, or loses it at once, must not try for ever. Explorer, the display or a resume start over (Kick).
     void RetryOnce()
     {
         if (retried)

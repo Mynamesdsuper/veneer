@@ -119,14 +119,20 @@ public sealed unsafe class LensPlate : IDisposable
     }
 
     /// <summary>
-    /// What to draw now, or null: hidden, or nothing changed since the last call and there is no
+    /// For a window that other apps' windows can cover: asked on the source's thread before drawing, true while nothing of
+    /// it can be seen. Uncovering it changes the screen, and that new picture draws it.
+    /// </summary>
+    public Func<bool>? Covered { get; set; }
+
+    /// <summary>
+    /// What to draw now, or null: hidden, covered, or nothing changed since the last call and there is no
     /// <paramref name="newPicture"/> behind it.
     /// </summary>
     internal State? Take(Func<State, bool> newPicture)
     {
         lock (gate)
         {
-            if (hidden || state is not { } s || !changed && !newPicture(s))
+            if (hidden || state is not { } s || !changed && !newPicture(s) || Covered?.Invoke() == true)
                 return null;
             changed = false;
             return state;

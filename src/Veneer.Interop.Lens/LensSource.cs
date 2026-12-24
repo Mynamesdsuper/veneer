@@ -51,6 +51,8 @@ public sealed unsafe class LensSource : IDisposable
     readonly List<LensPlate> plates = [], removed = [];
 
     ID3D11Device* device;
+    ID3D11Device4* watched; // the same device, telling when the graphics card was reset
+    uint watch;
     ID3D11DeviceContext* context;
     ID3D11VertexShader* vertex;
     ID3D11PixelShader* blur, lens;
@@ -198,6 +200,7 @@ public sealed unsafe class LensSource : IDisposable
                     break;
                 if (closed)
                     throw new InvalidOperationException("the captured window is gone");
+                device->GetDeviceRemovedReason(); // throws when it is; with a still screen nothing else would tell
                 bool fresh = false;
                 if (!paused && AnyShown())
                 {
@@ -581,6 +584,13 @@ public sealed unsafe class LensSource : IDisposable
             null, 0, 7 /* D3D11_SDK_VERSION */, &d, null, &c).ThrowOnFailure();
         device = d;
         context = c;
+        Guid device4 = typeof(ID3D11Device4).GUID;
+        void* newer;
+        ((IUnknown*)device)->QueryInterface(&device4, &newer).ThrowOnFailure();
+        watched = (ID3D11Device4*)newer;
+        uint cookie;
+        watched->RegisterDeviceRemovedEvent((HANDLE)wake.SafeWaitHandle.DangerousGetHandle(), &cookie);
+        watch = cookie;
 
         using (var stream = typeof(LensSource).Assembly.GetManifestResourceStream("Lens.hlsl")!)
         using (var reader = new StreamReader(stream))
@@ -723,6 +733,10 @@ public sealed unsafe class LensSource : IDisposable
         winrtDevice?.Dispose();
         winrtDevice = null;
         Release(ref context);
+        if (watch != 0)
+            watched->UnregisterDeviceRemoved(watch);
+        watch = 0;
+        Release(ref watched);
         Release(ref device);
     }
 

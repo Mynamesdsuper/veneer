@@ -108,7 +108,8 @@ sealed class WindowGlass
     {
         uint dpi = (uint)Math.Round(VisualTreeHelper.GetDpi(window).PixelsPerInchX);
         var style = new SurfaceStyle(tint, null, null, true, new TextStyle(null, null, null), 0, 0);
-        return new ScreenLens(plate, $"window \"{window.Title}\"", style, SurfaceWindow.MaxNativeCornerRadius, dpi, LensSides.All, () => [owner.Handle], tint.A / 255.0);
+        return new ScreenLens(plate, $"window \"{window.Title}\"", style, SurfaceWindow.MaxNativeCornerRadius, dpi, LensSides.All, () => [owner.Handle], tint.A / 255.0,
+            () => WindowTools.CoversPrimaryWorkArea(ForegroundWatcher.Current)); // open behind a maximized app: nothing to draw
     }
 
     /// <summary>The window is closed. The child window goes by hand: left to Windows, WPF keeps it and all the content.</summary>

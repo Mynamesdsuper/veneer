@@ -34,13 +34,15 @@ sealed class ScreenLens
     (int X, int Y) pointer;
     bool blocked, hidden, resting, closed, ticking, excluded, refused;
 
-    public ScreenLens(GlassPlate glass, string name, SurfaceStyle style, double radius, uint dpi, LensSides sides, Func<IEnumerable<nint>> windows, double inside = 0)
+    public ScreenLens(GlassPlate glass, string name, SurfaceStyle style, double radius, uint dpi, LensSides sides, Func<IEnumerable<nint>> windows, double inside = 0, Func<bool>? covered = null)
     {
         (this.name, this.style, this.radius, this.dpi, this.sides, this.windows, this.inside) = (name, style, radius, dpi, sides, windows, inside);
-        picture = new LensPicture(glass.ShowSwapChain, name);
+        picture = new LensPicture(glass.ShowSwapChain, name, covered);
         picture.Changed += () =>
         {
             PointerWatch.Watch(OnPointer, picture.Showing);
+            if (picture.State is null)
+                Exclude(false); // frosted: no reason to be missing from screenshots
             GlassStack.Check();
         };
         still.Tick += (_, _) =>

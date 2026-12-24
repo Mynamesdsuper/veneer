@@ -6,9 +6,10 @@ namespace Veneer.App;
 
 /// <summary>
 /// The lens shown on one glass plate, on the UI thread. Until a first picture is there the plate stays as it is: frosted,
-/// or the lens of its former size. <c>show</c> puts a picture in place of the blur, or (0) the blur back.
+/// or the lens of its former size. <c>show</c> puts a picture in place of the blur, or (0) the blur back. <c>covered</c>: see
+/// <see cref="LensPlate.Covered"/>.
 /// </summary>
-sealed class LensPicture(Action<nint> show, string name)
+sealed class LensPicture(Action<nint> show, string name, Func<bool>? covered = null)
 {
     LensPlate? shown, coming; // on screen; waiting for its first picture
     LensSource? source; // of the newest of the two
@@ -17,7 +18,7 @@ sealed class LensPicture(Action<nint> show, string name)
 
     public bool Showing => shown is not null;
 
-    /// <summary>The lens came or went.</summary>
+    /// <summary>The lens came or went, or could not come.</summary>
     public event Action? Changed;
 
     /// <summary>"lens", or null for whatever shows in its place; for the log.</summary>
@@ -63,6 +64,7 @@ sealed class LensPicture(Action<nint> show, string name)
             }
 
             next.Hidden = hidden;
+            next.Covered = covered;
             coming = next;
             draw();
             await next.Drawn; // for ever while the source is paused; whoever ends the turn disposes it
@@ -75,9 +77,13 @@ sealed class LensPicture(Action<nint> show, string name)
         }
         catch (Exception e)
         {
-            if (mine == turn)
-                Drop();
             Log.Write($"{name}: no lens: {e.Message}");
+            if (mine != turn)
+                return;
+            bool told = Showing;
+            Drop();
+            if (!told)
+                Changed?.Invoke();
         }
     }
 

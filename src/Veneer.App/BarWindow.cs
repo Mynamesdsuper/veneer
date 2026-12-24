@@ -242,6 +242,7 @@ sealed class BarWindow : Window
             modules = CreateModulesWindow();
             modules.Owner = this;
             Lens = CreateLens(hwnd, plate);
+            Lens.Hidden = !IsVisible; // an auto-hidden bar may be away already, and IsVisibleChanged came before the lens
             Lens.Changed += () => Paint(glass: Lens?.Showing == true); // the picture has the tint and the edge in it
             Follow();
             return;
