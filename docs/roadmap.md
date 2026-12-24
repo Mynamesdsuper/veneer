@@ -388,6 +388,11 @@ fixes the findings the author picks → polish of the look, with the glass mater
 - [x] More fixes from the audit (2026-12-24): updating the theme in use, a game starting while widgets are edited, disk
       reads off the UI thread, quick profile switches, the volume wheel while a device goes away, oversized theme images, the
       last widget edit at exit ([decision](decisions.md#2026-12-24-more-fixes-from-the-audit-before-the-stable-release)).
+- [x] Fixes after a second review (2026-12-24): stricter theme values, no lost widget data or slider changes, the user's own
+      wallpaper and accent, full screen after a rebuild, the lens after a graphics reset
+      ([decision](decisions.md#2026-12-24-fixes-after-a-second-review-before-the-stable-release)).
+- [ ] Live tests left from the second review: shutdown after an Explorer restart, the dock when the taskbar is restored by
+      hand, "show desktop" with an administrator's window, and the fixes above in the running app.
 
 **Identity** (author, 2026-12-03)
 - [x] Give Veneer an identity of its own: logo and app icon, colors, type and voice, used the same way in the

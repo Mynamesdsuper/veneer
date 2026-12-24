@@ -1020,7 +1020,7 @@ sealed class App : Application
     {
         rebuilt.Stop();
         nint front = ForegroundWatcher.Current;
-        if (front != 0 && WindowTools.OnPrimary(front) && FullScreen.AfterRebuild(fullScreen, WindowTools.ExePathOf(front),
+        if (!quitting && front != 0 && WindowTools.OnPrimary(front) && FullScreen.AfterRebuild(fullScreen, WindowTools.ExePathOf(front),
             WindowTools.ClassOf(front), Environment.ProcessPath, WindowTools.CoversScreen(front), WindowTools.IsMaximized(front)) is { } now)
             OnFullScreenChanged(now);
     }

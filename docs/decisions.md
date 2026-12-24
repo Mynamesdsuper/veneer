@@ -6,6 +6,46 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-24: Fixes after a second review, before the stable release
+
+A second read-only review of the whole code. All its findings are fixed but two that need a live test (below).
+
+- **Themes:** names a theme gives for apps and fonts are checked more strictly ([theme format](theme-format.md)). Every
+  face of a theme font is tried before use, not only the regular one.
+- **No user data lost:** the widget catalog does not open when the customizations cannot be read (it would start from the
+  theme's bar and write that over the user's). A removed note's text goes only after the bar without it is saved. A
+  slider's value still waiting is saved when something else changes or the window closes, always into the profile it was
+  moved in.
+- **The user's own wallpaper and accent:** Veneer keeps a list of what it set. A value in Windows that is not in the list was
+  picked by the user, and becomes the one to give back. In doubt (only one monitor differs, Windows' own copy of a picture,
+  an accent Windows takes from the wallpaper) the saved original stays.
+- **Quit waits for a restore of the Windows settings** under way, 10 s at most; a sign-out or a crash 2 s, after the taskbar.
+- **Updates:** going back to the old version renames the new files first and deletes them after, so a read-only file cannot
+  stop it half way. A leftover old folder that cannot go is kept under another name.
+- **Profiles:** a switch always applies the new profile's Windows settings; when its theme does not load, the bars on
+  screen no longer write to the old profile.
+- **Full screen after a rebuild:** Windows tells only the app bars registered at that moment, and a game that changes the
+  resolution makes Veneer build new ones just then. One second after a rebuild the window in front decides, both ways.
+  Capture overlays and Veneer's own windows decide nothing.
+- **Lens after a graphics reset:** the capture asks Direct3D to be told (`RegisterDeviceRemovedEvent`); with a still screen
+  nothing else would wake it. A capture that worked for a minute may be opened again each time it is lost; one lost at once
+  still gets a single try.
+- **Lens at rest:** a window of Veneer's behind a maximized or full-screen app is not drawn. No timer brings it back:
+  uncovering it changes the screen, and that picture draws it. Known limit: with only that window on glass the screen
+  is still copied (not drawn) meanwhile.
+- **`apps` and `tray` added from the catalog work at once.** The bar is updated in place; a full rebuild would close the
+  catalog and resize every maximized window.
+- **Settings › Customize:** the keyboard goes back to a row by surface and key, since two surfaces have rows of the same name.
+- **Time zone:** .NET keeps the first one it read; the cache is cleared when Windows says the time changed.
+- **Show desktop** remembers only the windows Windows agreed to minimize, so an administrator's window that stayed does not
+  keep the others from coming back.
+- **Release zip:** it carries the license files of the .NET packages it contains.
+- Checked: 36 new tests (897); damaged fonts with the real WPF code; the lens source in a scratch program (first picture,
+  covered and uncovered, lost and opened again). Not run live: everything in Veneer's own windows, a real graphics reset,
+  "show desktop" with an administrator's window.
+- Need a live test: whether the Windows taskbar can stay on auto-hide after a shutdown that follows an Explorer restart, and
+  whether a dock's glass and icons part when the taskbar is restored by hand.
+
 ## 2026-12-24: More fixes from the audit, before the stable release
 
 Findings 7, 8, 9, 10, 12, 13 and 17 of the audit of 2026-12-23. Left for later: 15, 16, 18, 19, 20.

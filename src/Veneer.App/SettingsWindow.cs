@@ -603,16 +603,18 @@ sealed class SettingsWindow : VeneerWindow
         // the theme and rebuilds the bars, which must not happen at every pixel of a drag.
         bool dragging = false;
         var quiet = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-        string path = app.OverridesPath;
-        pendingSaves.Add((quiet, setting, () =>
+        string path = app.OverridesPath; // this page's profile: another one may be on its way in when the save comes
+        void Save()
         {
             if (Directory.Exists(Path.GetDirectoryName(path))) // the profile may have been renamed or deleted meanwhile
                 Write(setting, slider.Value, path);
-        }));
+        }
+
+        pendingSaves.Add((quiet, setting, Save));
         quiet.Tick += (_, _) =>
         {
             quiet.Stop();
-            Set(setting, slider.Value);
+            Save();
         };
         slider.ValueChanged += (_, _) =>
         {
