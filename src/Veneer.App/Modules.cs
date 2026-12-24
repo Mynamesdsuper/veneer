@@ -646,7 +646,17 @@ sealed class NetworkModule : ClickableModule
     async void Update()
     {
         int mine = ++updates;
-        string state = await Task.Run(State);
+        string state;
+        try
+        {
+            state = await Task.Run(State);
+        }
+        catch (Exception e) // any: nobody awaits this method, so an exception would close Veneer
+        {
+            Log.Write($"network: state not read: {e.Message}");
+            return;
+        }
+
         if (mine != updates)
             return;
         icon.Show(state, Glyphs[state]);

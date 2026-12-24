@@ -261,6 +261,7 @@
   <data name="ConfirmRemoveNote" xml:space="preserve"><value>Remove the note “{0}”? Its text is deleted.</value></data>
   <data name="ConfirmResetNotes" xml:space="preserve"><value>Resetting removes these notes and their text: {0}.</value></data>
   <data name="CatalogSaveFailed" xml:space="preserve"><value>The change could not be saved: {0}</value></data>
+  <data name="CatalogNoRead" xml:space="preserve"><value>Your customizations cannot be read now. Try again in a moment.</value></data>
   <data name="Widget_logo_menu" xml:space="preserve"><value>Veneer menu</value></data>
   <data name="Widget_active_app" xml:space="preserve"><value>Active app</value></data>
   <data name="Widget_apps" xml:space="preserve"><value>Apps</value></data>

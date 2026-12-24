@@ -261,6 +261,7 @@
   <data name="ConfirmRemoveNote" xml:space="preserve"><value>Togliere la nota “{0}”? Il testo viene cancellato.</value></data>
   <data name="ConfirmResetNotes" xml:space="preserve"><value>Il ripristino toglie queste note e il loro testo: {0}.</value></data>
   <data name="CatalogSaveFailed" xml:space="preserve"><value>La modifica non è stata salvata: {0}</value></data>
+  <data name="CatalogNoRead" xml:space="preserve"><value>Le tue personalizzazioni non si possono leggere ora. Riprova tra poco.</value></data>
   <data name="Widget_logo_menu" xml:space="preserve"><value>Menu Veneer</value></data>
   <data name="Widget_active_app" xml:space="preserve"><value>App attiva</value></data>
   <data name="Widget_apps" xml:space="preserve"><value>App</value></data>

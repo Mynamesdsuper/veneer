@@ -124,4 +124,16 @@ public class OverridesFileTests : IDisposable
         File.WriteAllText(FilePath, "{ broken");
         Assert.Null(OverridesFile.ReadSurfaces(FilePath));
     }
+
+    [Fact]
+    public async Task ReadSurfaces_waits_for_a_file_that_is_busy_for_a_moment()
+    {
+        Assert.True(OverridesFile.TrySetSurfaceValue(FilePath, "dock", "padding", 4, out _));
+        var busy = new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        var read = Task.Run(() => OverridesFile.ReadSurfaces(FilePath));
+        await Task.Delay(50);
+        busy.Dispose();
+
+        Assert.Single((await read)!);
+    }
 }

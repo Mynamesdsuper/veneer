@@ -53,6 +53,8 @@ sealed class App : Application
     bool fullScreen;
     bool fullScreenReported; // what Windows said last, also when it was ignored
     Theme? applied; // the theme the surfaces were last built from
+    bool fullLoad = true; // the next good load rebuilds everything and applies the Windows settings
+    string? shownOverrides; // the overrides file the theme on screen was loaded with
     string? variant; // the variant the theme is loaded with
     readonly WindowsSettingsService windowsSettings = new();
     HwndSource? messages;
@@ -160,6 +162,13 @@ sealed class App : Application
         return new Session(active, folder, overrides, profiles.PreferencesPath(active));
     }
 
+    // A flag of its own: a rebuild in between (a resolution change) sets `applied` again before the load is handled.
+    void RebuildOnLoad()
+    {
+        applied = null;
+        fullLoad = true;
+    }
+
     /// <summary>Loads the active profile (or the command line's theme). The theme's Loaded event rebuilds the surfaces.</summary>
     void LoadSession(bool rebuildBuiltIn = true)
     {
@@ -189,7 +198,7 @@ sealed class App : Application
 
         Log.Write($"profile: {session.Profile ?? "(none: --theme)"}, theme: {session.ThemeFolder ?? "(built-in)"}");
         variant = options.Variant;
-        applied = null; // rebuild everything and apply the profile's Windows settings, even if only the pins differ
+        RebuildOnLoad(); // rebuild everything and apply the profile's Windows settings, even if only the pins differ
         if (session.ThemeFolder is null)
         {
             // shortcut: the theme manager cannot go back to the built-in theme; the current theme stays on screen.
@@ -250,10 +259,17 @@ sealed class App : Application
     /// </summary>
     async void OpenVeneerMenu(Action<System.Windows.Controls.ContextMenu> open)
     {
-        var (names, installed, autostart, hasSnapshot) =
-            await Task.Run(() => (profiles.Names(), ThemeFolders.List(ThemeRoots), Autostart.IsEnabled, windowsSettings.HasSnapshot));
-        if (!quitting) // an open menu would keep the shutdown from ending (see Quit)
-            open(VeneerMenu(names, installed, autostart, hasSnapshot));
+        try
+        {
+            var (names, installed, autostart, hasSnapshot) =
+                await Task.Run(() => (profiles.Names(), ThemeFolders.List(ThemeRoots), Autostart.IsEnabled, windowsSettings.HasSnapshot));
+            if (!quitting) // an open menu would keep the shutdown from ending (see Quit)
+                open(VeneerMenu(names, installed, autostart, hasSnapshot));
+        }
+        catch (Exception e) // any: nobody awaits this method, so an exception would close Veneer
+        {
+            Log.Write($"Veneer's menu not opened: {e}");
+        }
     }
 
     System.Windows.Controls.ContextMenu VeneerMenu(IReadOnlyList<string> names, IReadOnlyList<ThemeEntry> installed, bool autostart, bool hasSnapshot)
@@ -442,7 +458,7 @@ sealed class App : Application
     /// <summary>windows.json changed: apply the Windows settings again, giving back what is now left to Windows.</summary>
     internal void PreferencesChanged()
     {
-        applied = null;
+        RebuildOnLoad();
         if (session.ThemeFolder is null)
         {
             Rebuild(); // the built-in theme: no Windows settings to apply
@@ -459,7 +475,7 @@ sealed class App : Application
     {
         if (!string.Equals(folder, session.ThemeFolder, StringComparison.OrdinalIgnoreCase))
             return;
-        applied = null; // rebuild everything: its theme.json may be the same and only the images new
+        RebuildOnLoad(); // rebuild everything: its theme.json may be the same and only the images new
         themes.Reload();
     }
 
@@ -482,13 +498,16 @@ sealed class App : Application
     void OnThemeLoaded(ThemeLoadResult result)
     {
         using var mark = StallWatch.Doing("applying a theme load");
+        if (!ReferenceEquals(result, themes.LastResult))
+            return; // a newer load (another profile) is on its way here
+        var before = fullLoad ? null : applied;
         foreach (var d in result.Diagnostics)
             Log.Write($"theme: {d}");
         if (!result.Success)
             Log.Write($"theme not loaded, keeping \"{themes.Current.Id}\"");
         else if (ChooseVariant(result.Theme!))
             return; // reloading with the right light/dark variant; this handler runs again
-        else if (applied is not null && ThemeChanges.OnlyPinnedChanged(applied, result.Theme!))
+        else if (before is not null && ThemeChanges.OnlyPinnedChanged(before, result.Theme!))
         {
             // Pinning, unpinning or reordering in the dock reloads the theme through the overrides file. Rebuilding
             // every surface would release and reserve the screen strips and resize every maximized window twice.
@@ -508,7 +527,7 @@ sealed class App : Application
             Changed?.Invoke();
             return;
         }
-        else if (applied is not null && ThemeChanges.OnlyBarModulesChanged(applied, result.Theme!))
+        else if (before is not null && ThemeChanges.OnlyBarModulesChanged(before, result.Theme!))
         {
             // The widget catalog changed some bars' modules: rebuild their content only (no strip, no work area).
             applied = result.Theme!;
@@ -522,7 +541,7 @@ sealed class App : Application
             Changed?.Invoke();
             return;
         }
-        else if (applied is not null && ThemeChanges.OnlyGlassChanged(applied, result.Theme!))
+        else if (before is not null && ThemeChanges.OnlyGlassChanged(before, result.Theme!))
         {
             cardsTheme = applied = result.Theme!;
             glassPreview = null;
@@ -531,7 +550,7 @@ sealed class App : Application
             Changed?.Invoke();
             return;
         }
-        else if (applied is not null && ThemeChanges.OnlyDesktopCardsChanged(applied, result.Theme!))
+        else if (before is not null && ThemeChanges.OnlyDesktopCardsChanged(before, result.Theme!))
         {
             // A card added, resized or removed: no bar or dock is rebuilt and no screen strip released.
             cardsTheme = applied = result.Theme!;
@@ -541,8 +560,14 @@ sealed class App : Application
         }
 
         if (result.Success)
+        {
+            fullLoad = false;
+            shownOverrides = session.OverridesPath;
             ApplyWindowsSettings(result.Theme!);
-        if (result.Success || bars.Count == 0)
+        }
+
+        // Also when another profile's theme does not load: the old bars would go on writing to the old profile.
+        if (result.Success || bars.Count == 0 || shownOverrides != session.OverridesPath)
             Rebuild();
         Changed?.Invoke(); // after a failed load too: the settings window lists its problems
         if (result.Success && !pinOfferChecked)
@@ -730,7 +755,8 @@ sealed class App : Application
         }
 
         Tray?.SetWanted(barSurfaces.Any(b => b.Start.Concat(b.Center).Concat(b.End).Any(m => m.Module == "tray")));
-        string? overrides = session.ThemeFolder is null ? null : session.OverridesPath;
+        // No pin edits on a theme that is not this profile's: they would start from the other profile's list.
+        string? overrides = session.ThemeFolder is null || shownOverrides != session.OverridesPath ? null : session.OverridesPath;
         foreach (var surface in barSurfaces)
         {
             var window = new BarWindow(theme, surface, rects[surface.Id], monitor.Dpi, appWindows, overrides, widgetState);
@@ -926,11 +952,15 @@ sealed class App : Application
     /// closing it: a blurred (acrylic) menu still open while WPF shuts down its dispatcher keeps <c>Run</c> from ever
     /// returning, and the process hangs.
     /// </summary>
-    public void Quit()
+    public async void Quit()
     {
         quitting = true;
         Modules.CloseMenu();
-        Dispatcher.BeginInvoke(() => Shutdown(), System.Windows.Threading.DispatcherPriority.ContextIdle);
+        // "Restore original Windows settings" and then Quit: ended halfway, it would leave a mix. Here and not in
+        // Cleanup, because Windows' change notification waits for our own windows to answer.
+        if (!windowsWork.IsCompleted)
+            await Task.WhenAny(windowsWork, Task.Delay(TimeSpan.FromSeconds(10)));
+        _ = Dispatcher.BeginInvoke(() => Shutdown(), System.Windows.Threading.DispatcherPriority.ContextIdle);
     }
 
     public DockWindow? FirstDock => docks.FirstOrDefault();
@@ -1205,6 +1235,7 @@ sealed class App : Application
         finally
         {
             taskbar.Restore("exit");
+            Step(() => windowsWork.Wait(TimeSpan.FromSeconds(2))); // sign-out, crash: Quit did not wait for it
             Step(FrameLog.Finish); // after the restore: summing up a long frame log must not delay the taskbar
             Log.Write($"exit ({StallWatch.Summary})");
             Log.Flush(); // a crash may end the process before the log thread runs again

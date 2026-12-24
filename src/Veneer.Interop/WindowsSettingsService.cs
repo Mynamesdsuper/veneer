@@ -74,31 +74,57 @@ public sealed class WindowsSettingsService(string? snapshotPath = null)
             Log.Write("windows settings: light/dark mode given back");
         }
 
-        if (plan.Accent is { } color && Accent.Current is { } current && current.Accent != Accent.ToColorRef(color))
+        if (plan.Accent is { } color && AccentNow() is { } current && current.PreferenceAccent != Accent.ToColorRef(color))
         {
-            snapshot = Save(snapshot with { Accent = snapshot.Accent ?? new AccentSnapshot(current.Start, current.Accent, Read(AccentValues)) });
+            snapshot = Save(snapshot.BeforeAccent(current, Accent.ToColorRef(color)));
             if (Accent.Set(color))
                 Log.Write($"windows settings: accent {color}");
+            // Should Windows store a slightly different color, that one is Veneer's too.
+            if (Accent.Current is { } stored && !snapshot.AccentsSet!.Contains(stored.Accent))
+                snapshot = Save(snapshot with { AccentsSet = [.. snapshot.AccentsSet, stored.Accent] });
         }
-        else if (plan.Accent is null && snapshot.Accent is { } accent)
+        else if (plan.Accent is null && snapshot.Accent is not null)
         {
-            RestoreAccent(accent);
-            snapshot = Keep(snapshot with { Accent = null });
-            Log.Write("windows settings: accent color given back");
+            GiveBackAccent(snapshot);
+            snapshot = Keep(snapshot with { Accent = null, AccentsSet = null });
         }
 
         if (plan.Wallpaper is { } file && !Wallpaper.IsEverywhere(file))
         {
-            snapshot = Save(snapshot with { Wallpaper = snapshot.Wallpaper ?? Wallpaper.Snapshot() });
+            snapshot = Save(snapshot.BeforeWallpaper(Wallpaper.Snapshot(), file));
             Wallpaper.Set(file);
             Log.Write($"windows settings: wallpaper {Path.GetFileName(file)}");
         }
-        else if (plan.Wallpaper is null && snapshot.Wallpaper is { } wallpaper)
+        else if (plan.Wallpaper is null && snapshot.Wallpaper is not null)
         {
-            Wallpaper.Restore(wallpaper);
-            Keep(snapshot with { Wallpaper = null });
-            Log.Write("windows settings: wallpaper given back");
+            GiveBackWallpaper(snapshot);
+            snapshot = Keep(snapshot with { Wallpaper = null, WallpapersSet = null });
         }
+
+        // A snapshot from an earlier Veneer does not say what was set: the theme's values are in place now.
+        if (plan.Accent is { } set && snapshot is { Accent: not null, AccentsSet: null })
+            snapshot = Save(snapshot with { AccentsSet = [Accent.ToColorRef(set)] });
+        if (plan.Wallpaper is { } shown && snapshot is { Wallpaper: not null, WallpapersSet: null })
+            Save(snapshot with { WallpapersSet = [shown] });
+    }
+
+    static AccentSnapshot? AccentNow() => Accent.Current is { } c ? new AccentSnapshot(c.Start, c.Accent, Read(AccentValues)) : null;
+
+    // What the user picked in Windows after Veneer's last change is already their own: it stays.
+    static void GiveBackAccent(WindowsSnapshot snapshot)
+    {
+        bool users = AccentNow() is { } now && snapshot.IsUsersAccent(now);
+        if (!users)
+            RestoreAccent(snapshot.Accent!);
+        Log.Write($"windows settings: accent color {(users ? "is the user's own, kept" : "given back")}");
+    }
+
+    static void GiveBackWallpaper(WindowsSnapshot snapshot)
+    {
+        bool users = snapshot.IsUsersWallpaper(Wallpaper.Snapshot());
+        if (!users)
+            Wallpaper.Restore(snapshot.Wallpaper!);
+        Log.Write($"windows settings: wallpaper {(users ? "is the user's own, kept" : "given back")}");
     }
 
     // Saves what is still to restore, or deletes the file when nothing is left.
@@ -142,10 +168,10 @@ public sealed class WindowsSettingsService(string? snapshotPath = null)
 
         if (snapshot.Appearance is { } appearance)
             RestoreAppearance(appearance);
-        if (snapshot.Accent is { } accent)
-            RestoreAccent(accent);
-        if (snapshot.Wallpaper is { } wallpaper)
-            Wallpaper.Restore(wallpaper);
+        if (snapshot.Accent is not null)
+            GiveBackAccent(snapshot);
+        if (snapshot.Wallpaper is not null)
+            GiveBackWallpaper(snapshot);
 
         File.Delete(path);
         Log.Write("windows settings: originals restored");

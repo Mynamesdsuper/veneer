@@ -66,7 +66,7 @@ sealed class SettingsWindow : VeneerWindow
     string? selectedProfile;
     ThemeInstallResult? installResult;
     bool installing;
-    readonly List<DispatcherTimer> pendingSaves = []; // slider saves waiting for the keys to go quiet
+    readonly List<(DispatcherTimer Timer, SurfaceSetting Setting, Action Save)> pendingSaves = []; // slider saves waiting for the keys to go quiet
 
     public SettingsWindow(App app)
     {
@@ -118,7 +118,7 @@ sealed class SettingsWindow : VeneerWindow
             app.Updates.Changed -= Build;
             app.Weather.EnabledChanged -= Build;
             app.PinsImported -= OnPinsImported;
-            StopPendingSaves();
+            SavePending();
             app.PreviewGlass(null);
         };
     }
@@ -137,7 +137,8 @@ sealed class SettingsWindow : VeneerWindow
 
     void Build()
     {
-        StopPendingSaves(); // a save queued by the old page must not write a stale value after a reset or reload
+        SavePending();
+        pendingSaves.Clear();
         app.PreviewGlass(null);
         if (nav.SelectedIndex < 0)
             return;
@@ -590,7 +591,12 @@ sealed class SettingsWindow : VeneerWindow
         // the theme and rebuilds the bars, which must not happen at every pixel of a drag.
         bool dragging = false;
         var quiet = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-        pendingSaves.Add(quiet);
+        string path = app.OverridesPath;
+        pendingSaves.Add((quiet, setting, () =>
+        {
+            if (Directory.Exists(Path.GetDirectoryName(path))) // the profile may have been renamed or deleted meanwhile
+                Write(setting, slider.Value, path);
+        }));
         quiet.Tick += (_, _) =>
         {
             quiet.Stop();
@@ -622,23 +628,31 @@ sealed class SettingsWindow : VeneerWindow
     /// <summary>Writes one value into the profile's overrides (null: back to the theme's value). Also used by the self-test.</summary>
     public void Set(SurfaceSetting setting, object? value)
     {
-        StopPendingSaves();
+        SavePending(setting);
+        Write(setting, value, app.OverridesPath);
+    }
+
+    void Write(SurfaceSetting setting, object? value, string path)
+    {
         if (value is not null && Equals(setting.ToJson(value).ToJsonString(), setting.ToJson(setting.Value).ToJsonString()))
             return; // unchanged: do not turn the theme's value into "yours"
         JsonNode? json = value is null ? null : setting.ToJson(value);
         string? error = null;
-        bool ok = value is null || (setting.WriteWith ?? []).All(w => OverridesFile.TrySetSurfaceValue(app.OverridesPath, w.SurfaceId, w.Key, w.ToJson(w.Value), out error));
+        bool ok = value is null || (setting.WriteWith ?? []).All(w => OverridesFile.TrySetSurfaceValue(path, w.SurfaceId, w.Key, w.ToJson(w.Value), out error));
         ok = ok && (setting.SurfaceId.Length == 0
-            ? OverridesFile.TrySetValue(app.OverridesPath, setting.Key, json, out error)
-            : OverridesFile.TrySetSurfaceValue(app.OverridesPath, setting.SurfaceId, setting.Key, json, out error));
+            ? OverridesFile.TrySetValue(path, setting.Key, json, out error)
+            : OverridesFile.TrySetSurfaceValue(path, setting.SurfaceId, setting.Key, json, out error));
         Saved(ok, error);
     }
 
-    void StopPendingSaves()
+    // Writes the slider values still waiting, except the one of a setting that gets a newer value (or a reset) now.
+    void SavePending(SurfaceSetting? newer = null)
     {
-        foreach (var timer in pendingSaves)
-            timer.Stop();
-        pendingSaves.Clear();
+        var waiting = pendingSaves.Where(p => p.Timer.IsEnabled).ToList();
+        foreach (var p in waiting)
+            p.Timer.Stop();
+        foreach (var p in waiting.Where(p => newer is null || (p.Setting.SurfaceId, p.Setting.Key) != (newer.SurfaceId, newer.Key)))
+            p.Save();
     }
 
     // On success the theme reloads and App.Changed rebuilds the page; only a failure needs showing here.

@@ -466,6 +466,7 @@ static class Strings
     public static string ConfirmRemoveNote(string title) => Format(title);
     public static string ConfirmResetNotes(string titles) => Format(titles);
     public static string CatalogSaveFailed(string error) => Format(error);
+    public static string CatalogNoRead => Get();
 
     internal static string SizeName(Veneer.Core.Themes.WidgetSize size) => Get("Size" + size);
 

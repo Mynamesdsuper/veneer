@@ -56,18 +56,29 @@ public static class OverridesFile
     /// </summary>
     public static IReadOnlyList<JsonObject>? ReadSurfaces(string path)
     {
-        try
+        // As patient as an edit: "cannot be read" must not come from a file that is busy for a moment.
+        lock (EditGate)
         {
-            if (!File.Exists(path))
-                return [];
-            if (JsonNode.Parse(File.ReadAllText(path), documentOptions: ReadOptions) is not JsonObject { } root)
-                return null;
-            return root["surfaces"] is JsonArray surfaces ? [.. surfaces.OfType<JsonObject>().Select(s => s.DeepClone().AsObject())] : [];
-        }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
-        {
-            Log.Write($"overrides: cannot read: {e.Message}");
-            return null;
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    if (!File.Exists(path))
+                        return [];
+                    if (JsonNode.Parse(File.ReadAllText(path), documentOptions: ReadOptions) is not JsonObject { } root)
+                        return null;
+                    return root["surfaces"] is JsonArray surfaces ? [.. surfaces.OfType<JsonObject>().Select(s => s.DeepClone().AsObject())] : [];
+                }
+                catch (IOException) when (attempt < 3)
+                {
+                    Thread.Sleep(100 * attempt);
+                }
+                catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+                {
+                    Log.Write($"overrides: cannot read: {e.Message}");
+                    return null;
+                }
+            }
         }
     }
 

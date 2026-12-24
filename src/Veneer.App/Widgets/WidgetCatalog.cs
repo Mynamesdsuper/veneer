@@ -308,13 +308,21 @@ sealed class WidgetCatalog : Window
 
         string overrides = app.OverridesPath;
         var themeSurface = Surface(app.LastLoad?.Unresolved, bar.Bar.Id);
-        _ = Task.Run(() => OverridesFile.ReadSurface(overrides, bar.Bar.Id)).ContinueWith(t =>
+        // After the saves still under way: a catalog closed a moment ago may have one.
+        _ = saves.ContinueWith(_ => OverridesFile.ReadSurfaces(overrides), TaskScheduler.Default).ContinueWith(t =>
             app.Dispatcher.BeginInvoke(() =>
             {
                 if (!bar.IsLoaded || current is not null)
                     return;
-                // A read that failed in a way ReadSurface does not expect: open as if the user had no changes yet.
-                Present(new WidgetCatalog(app, bar, null, tab, themeSurface, t.IsCompletedSuccessfully ? t.Result : null));
+                if (!t.IsCompletedSuccessfully || t.Result is not { } surfaces)
+                {
+                    // Never open on the theme's lists instead: the first edit would write them over the user's bar.
+                    Log.Write("widget catalog: not opened, the customizations file cannot be read");
+                    Modules.Notify?.Invoke("Veneer", Strings.CatalogNoRead);
+                    return;
+                }
+
+                Present(new WidgetCatalog(app, bar, null, tab, themeSurface, surfaces.FirstOrDefault(s => s["id"]?.ToString() == bar.Bar.Id)));
             }), TaskScheduler.Default);
     }
 
@@ -784,10 +792,9 @@ sealed class WidgetCatalog : Window
         if (NoteText(entry) is { } text && !VeneerDialog.Confirm(this, Strings.ConfirmRemoveNote(FirstLine(text)), Strings.RemoveYes, Strings.RemoveNo))
             return;
         var next = BarLayout.Remove(lists, group, index, out string? removedId);
-        if (removedId is not null && !app.WidgetIdUsedOutside(barId, removedId)
-            && !WidgetModules.InUse(removedId, [next.Start, next.Center, next.End], []))
-            app.Widgets?.Remove(removedId);
-        Apply(next, $"removed {group}[{index}]");
+        bool unused = removedId is not null && !app.WidgetIdUsedOutside(barId, removedId)
+            && !WidgetModules.InUse(removedId, [next.Start, next.Center, next.End], []);
+        Apply(next, $"removed {group}[{index}]", unused ? [removedId!] : []);
     }
 
     public void ResetBar()
@@ -800,17 +807,16 @@ sealed class WidgetCatalog : Window
         var notes = lost.Select(NoteText).OfType<string>().Select(FirstLine).ToList();
         if (notes.Count > 0 && !VeneerDialog.Confirm(this, Strings.ConfirmResetNotes(string.Join(", ", notes)), Strings.ResetYes, Strings.RemoveNo))
             return;
-        foreach (var e in lost.Where(e => !app.WidgetIdUsedOutside(barId, Id(e)!)))
-            app.Widgets?.Remove(Id(e)!);
+        var unused = lost.Select(e => Id(e)!).Where(id => !app.WidgetIdUsedOutside(barId, id)).ToList();
         lists = theme;
         BuildChips();
         BuildCards();
         string path = app.OverridesPath;
-        Save(() => (BarLayout.Reset(path, barId, out string? error), error));
+        Save(() => (BarLayout.Reset(path, barId, out string? error), error), unused);
         Log.Write($"widget catalog: \"{barId}\" reset to the theme's bar");
     }
 
-    void Apply(BarLists next, string what)
+    void Apply(BarLists next, string what, IReadOnlyList<string>? unused = null)
     {
         lists = next;
         message.Visibility = Visibility.Collapsed;
@@ -818,19 +824,26 @@ sealed class WidgetCatalog : Window
         BuildCards();
         string path = app.OverridesPath;
         var snapshot = next.Copy();
-        Save(() => (BarLayout.Save(path, barId, snapshot, out string? error), error));
+        Save(() => (BarLayout.Save(path, barId, snapshot, out string? error), error), unused);
         Log.Write($"widget catalog: \"{barId}\" {what}");
     }
 
     // The saves run one after another off the UI thread, in the order the edits were made: a quick run of edits (a
-    // held arrow key) always leaves the last layout in the file.
-    void Save(Func<(bool Ok, string? Error)> write) =>
+    // held arrow key) always leaves the last layout in the file. The data of widgets no longer in use (a note's text)
+    // goes only once the bar without them is saved.
+    void Save(Func<(bool Ok, string? Error)> write, IReadOnlyList<string>? unused = null)
+    {
+        var state = app.Widgets;
         saves = saves.ContinueWith(_ =>
         {
             var (ok, error) = write();
             if (!ok)
                 Dispatcher.BeginInvoke(() => Say(Strings.CatalogSaveFailed(error ?? "")));
+            else
+                foreach (string id in unused ?? [])
+                    state?.Remove(id);
         }, TaskScheduler.Default);
+    }
 
     // Whether `added` more width in `group` (taken from `from` when moving; spacing included by the caller) keeps the
     // bar's groups apart.
