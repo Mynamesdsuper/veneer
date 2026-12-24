@@ -90,6 +90,37 @@ public class SettingsWindowLogicTests : IDisposable
     }
 
     [Fact]
+    public void A_glass_value_is_written_and_reset_without_touching_the_rest()
+    {
+        SurfaceSetting Tint() => GlassSettings.For(Load()).Single(s => s.Key == "glass.tint");
+        Assert.Equal(GlassStyle.Default.Tint, Tint().Value);
+        Assert.False(Tint().IsYours);
+
+        Assert.True(OverridesFile.TrySetSurfaceValue(Overrides, "dock", "iconSize", 64, out _));
+        Assert.True(OverridesFile.TrySetValue(Overrides, "glass.tint", Tint().ToJson(0.456), out _));
+        Assert.True(OverridesFile.TrySetValue(Overrides, "glass.rim", 20, out _));
+        Assert.Equal(0.46, Tint().Value);
+        Assert.True(Tint().IsYours);
+
+        Assert.True(OverridesFile.TrySetValue(Overrides, "glass.tint", null, out _));
+        Assert.False(Tint().IsYours);
+        Assert.Equal(20, Load().Glass!.Rim);
+        Assert.True(OverridesFile.TrySetValue(Overrides, "glass.rim", null, out _));
+        Assert.Null(JsonNode.Parse(File.ReadAllText(Overrides))!["glass"]); // no empty object left
+        Assert.True(Setting(Load(), "dock", "iconSize").IsYours);
+    }
+
+    [Fact]
+    public void Every_glass_value_has_a_row_that_keeps_its_default()
+    {
+        Assert.Equal(typeof(GlassStyle).GetProperties().Count(p => p.PropertyType == typeof(double)), GlassSettings.Values.Count);
+        Assert.All(GlassSettings.For(Load()), s => Assert.Equal((double)s.Value, double.Parse(s.ToJson(s.Value).ToJsonString(), CultureInfo.InvariantCulture)));
+        // Each row changes its own value and no other.
+        Assert.All(GlassSettings.Values, v => Assert.Equal([v.Key],
+            GlassSettings.Values.Where(o => o.Get(v.With(GlassStyle.Default, v.Max)) != o.Get(GlassStyle.Default)).Select(o => o.Key)));
+    }
+
+    [Fact]
     public void Reset_keeps_the_other_customizations_of_the_surface()
     {
         Assert.True(OverridesFile.TrySetSurfaceValue(Overrides, "dock", "iconSize", 64, out _));

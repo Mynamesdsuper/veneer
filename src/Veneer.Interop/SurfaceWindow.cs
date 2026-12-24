@@ -126,6 +126,13 @@ public static class SurfaceWindow
         PInvoke.SetWindowPos((HWND)hwnd, (HWND)(nint)(-1) /* HWND_TOPMOST */, bounds.Left, bounds.Top, bounds.Width, bounds.Height, SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
 
     /// <summary>
+    /// Leaves a window out of every screen capture (screenshots, recordings, screen sharing), or puts it back. False when
+    /// Windows refuses.
+    /// </summary>
+    public static bool ExcludeFromCapture(nint hwnd, bool on) =>
+        PInvoke.SetWindowDisplayAffinity((HWND)hwnd, on ? WINDOW_DISPLAY_AFFINITY.WDA_EXCLUDEFROMCAPTURE : WINDOW_DISPLAY_AFFINITY.WDA_NONE);
+
+    /// <summary>
     /// The opacity of a whole window (not a per-pixel transparent one): no repaint, only composition. A WPF window must
     /// pass its messages to <see cref="KeepLayered"/> first, or the call does nothing and the window stays opaque.
     /// </summary>

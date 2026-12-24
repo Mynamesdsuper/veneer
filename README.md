@@ -34,6 +34,9 @@ Written in C# and WPF on .NET 10, with a thin Win32 layer. No Electron, no web v
 
 A glass menu bar on top and a magnifying dock at the bottom, with original artwork, in dark and light.
 
+The pictures of Aqua, Strip and Settings have the glass lens on for bars, dock and windows. It is not in a release yet, and it
+starts switched off there: the glass is then frosted.
+
 | | |
 |---|---|
 | ![Aqua, light](docs/screenshots/aqua-light.png) **Light** variant: it follows the Windows mode | ![Aqua details](docs/screenshots/aqua-details.png) **Logo menu** and the **dock** magnifying under the cursor, with its label |
@@ -63,10 +66,9 @@ is not distributed here: its wallpapers and its icons (MacTahoe, GPL-3.0) belong
 
 ### Settings
 
-The settings window in Veneer's own look: frosted glass with one calm tone (Sage here; also Mist, Lavender, Slate or
+The settings window in Veneer's own look: glass with one calm tone (Sage here; also Mist, Lavender, Slate or
 the Windows accent, or neutral glass), the Nunito typeface, English and Italian. Every value shows whether it comes from
-the theme or from you, with "reset to theme value". The picture is drawn off-screen, so it shows the opaque look Veneer
-uses when Windows transparency effects are off; on screen the wallpaper shows through, blurred.
+the theme or from you, with "reset to theme value". Shown over Aqua's wallpapers.
 
 ![Veneer settings, dark and light](docs/screenshots/settings.png)
 
@@ -111,6 +113,7 @@ a diagnostics report. Every feature has its checkbox in [docs/roadmap.md](docs/r
 | Identity: Veneer's own look for its windows and icons (glass with a calm tone, logo, Nunito), chosen in Settings › General › Appearance | ✅ Done. Text contrast checked by unit tests for every style, tone and mode |
 | Bar widgets: date and time, Focus timer, note, quick toggles, photo, and battery or clock as tiles; a widget catalog, a panel that comes out of the bar in its glass, to drag them into a bar, move, resize and remove them, saved per profile | ✅ In the app (blocks 11 and 11b). The catalog's edits, the saved layout and the in-place bar update are checked by self-tests; the panel was checked on screen; dragging with the mouse still to be tried by hand |
 | Desktop widgets: date and time, weather and Focus as glass cards on the desktop, dragged, sized and removed by the user (snap guides or a grid, mouse or keyboard), saved per profile | ✅ In the app (block 12), not released yet. Primary monitor only. Dragging, the grid, Win+D, the weather city and Focus tried by hand; the weather after sleep, an Explorer restart and 125% scaling with cards still to be tried |
+| Glass lens: clear glass that bends what is behind it, with a light that follows the pointer, for desktop widgets, bars, the dock and Veneer's own windows. Each has its switch, and ten values can be changed live in Settings | ✅ In the app (block 13), not released yet. On the primary monitor. Tried on one PC with one graphics card; HDR, two graphics cards and Windows before 24H2 are not verified |
 | Multi-monitor, ARM64 | ❔ Not verified yet (display scaling checked at 125%) |
 
 ✅ done · ⚠️ partly done · 🧪 proven in a spike, not in the app yet · ⏳ planned · ❔ not verified
@@ -152,6 +155,12 @@ every claim below can be checked in it.
 - **No administrator rights.** Veneer runs as your user. No services, no drivers, no scheduled tasks.
 - **Nothing inside other apps.** Veneer never loads code into other processes and never reads other apps' menus.
   It only lists their windows and reads the apps' names, icons and window titles, to show them in the dock and the bar.
+- **The glass lens needs a picture of what is behind it.** Desktop widgets (on at first, once you add one) take it from the
+  desktop only: wallpaper and icons, no app windows. Bars, the dock and Veneer's own windows (off until you turn them on in
+  Settings › Customize) take it from the primary screen, so with whatever is open there. The picture stays on the
+  graphics card, is replaced by the next one, and is never saved or sent. While a lens shows, Veneer also follows
+  where the mouse pointer is, for the light on the rim. Bars, the dock and Veneer's windows with the lens on do not appear in
+  screenshots, recordings and shared screens, except a window that lies under other Veneer glass.
 - **Your files stay where they are.** The dock's Downloads item reads the names of the newest files only when you
   click it. The Recycle Bin item empties the bin only through Windows' own confirmation, and files dropped on it go
   to the bin, never deleted for good.
@@ -168,7 +177,7 @@ every claim below can be checked in it.
 
 ## Testing and stability
 
-- **809 unit tests** for the theme engine, overrides, profiles, layout, dock logic, widgets, weather and file safety, run by CI on
+- **858 unit tests** for the theme engine, overrides, profiles, layout, dock logic, widgets, glass, weather and file safety, run by CI on
   every push.
 - **Every exit path of the taskbar** was tested on a real PC: normal exit, unhandled exception, `FailFast`,
   `taskkill /f`, "End process tree", Explorer restart. The results are in [docs/decisions.md](docs/decisions.md).
@@ -220,7 +229,7 @@ share of the whole machine, as Task Manager shows it. Start-up (the first 10 sec
 | 8 | Bundled themes | ✅ |
 | 9 | Polish, reduced effects, stability checks, documentation, first release | ✅ |
 
-**Later:** a frosted "glass material" option, more widgets for the desktop (calendar, battery, photos) and the bars, a launcher,
+**Later:** more widgets for the desktop (calendar, battery, photos) and the bars, a launcher,
 live window previews, a live theme editor, an in-app theme gallery, automatic profile switching, accent color from
 the wallpaper, full multi-monitor support. Every feature, phase by phase, with its checkbox:
 [docs/roadmap.md](docs/roadmap.md).

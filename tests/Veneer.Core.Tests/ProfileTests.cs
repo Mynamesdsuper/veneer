@@ -1,4 +1,5 @@
 using Veneer.Core.Identity;
+using Veneer.Core.Settings;
 using Veneer.Core.Profiles;
 using Veneer.Core.Themes;
 
@@ -100,6 +101,37 @@ public class ProfileTests : IDisposable
 
         File.WriteAllText(Path.Combine(dir, ProfileStore.SettingsFileName), "{ broken");
         Assert.False(Store.PinImportOffered);
+    }
+
+    [Fact]
+    public void Lens_starts_on_widgets_only()
+    {
+        Assert.Equal(new GlassSwitches(Widgets: true, Bars: false, Dock: false), Store.GlassSwitches);
+        Assert.Equal(GlassSwitches.Default, Store.GlassSwitches);
+    }
+
+    [Fact]
+    public void Lens_switches_round_trip_and_keep_the_other_settings()
+    {
+        Store.IdentityTone = IdentityTone.Mist;
+        foreach (var value in new[] { GlassSwitches.AllOn, GlassSwitches.AllOff, new(false, true, false), new(true, false, true), new(false, false, false, Windows: true) })
+        {
+            Store.GlassSwitches = value;
+            Assert.Equal(value, Store.GlassSwitches);
+        }
+
+        Assert.Equal(IdentityTone.Mist, Store.IdentityTone);
+    }
+
+    [Theory]
+    [InlineData("""{ "lens": 5 }""", true, false, false)]
+    [InlineData("""{ "lens": { "bars": "yes", "dock": true } }""", true, false, true)]
+    [InlineData("""{ "lens": { "widgets": false, "bars": null } }""", false, false, false)]
+    public void Lens_ignores_wrongly_typed_switches(string json, bool widgets, bool bars, bool dock)
+    {
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "settings.json"), json);
+        Assert.Equal(new GlassSwitches(widgets, bars, dock), Store.GlassSwitches);
     }
 
     [Fact]

@@ -288,6 +288,28 @@ A card is `{ "module", "size", "id", "anchor", "x", "y" }`, plus the module's op
 A card with a problem (another module, no valid id, a value out of range) is skipped with a warning; the other
 cards and the rest of the theme are kept.
 
+### `glass`
+
+How the lens looks: clear glass that bends what is behind it along its rim. There is one set of values for all surfaces.
+**Where** the lens goes (widgets, bars, dock, Veneer's own windows) is the user's choice in Settings › Customize; a theme
+cannot switch it on. It needs `style.blur`: a surface without it keeps its plain background. With the lens off, and while
+effects are reduced, `glass` changes nothing. Menus and the widget catalog keep their blur.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `strength` | number 0–60 (`24`) | How far the rim shifts the picture behind it. Device-independent pixels. |
+| `rim` | number 4–80 (`42`) | Width of the bent rim. A surface less than two rims high bends half its height, and less strongly. |
+| `blur` | number 0–20 (`3`) | Blur in the middle; it grows from none at the edge. |
+| `tint` | number 0–1 (`0.3`) | Opacity of the surface's `style.background` color over the picture. It replaces that color's own alpha while the lens is on. |
+| `saturation` | number 0–2 (`1.12`) | Colors of the picture: 0 grey, 1 as they are. |
+| `rainbow` | number 0–1 (`0.12`) | How much more the rim bends blue than red. |
+| `edgeLight` | number 0–1 (`0.35`) | The fixed light along the rim. |
+| `pointerLight` | number 0–1 (`0.9`) | The light on the rim that follows the mouse pointer. |
+| `elasticity` | number 0–1 (`0.6`) | How softly a widget follows the mouse, stretches and bounces. Widgets only. |
+| `shadow` | number 0–1 (`0.15`) | The shadow around the glass. Widgets only. |
+
+A theme without `glass` gets the values in parentheses. A variant or the user can change single values.
+
 ### `menu`
 
 The look of Veneer's menus (logo menu, active app, dock). Without it, menus keep the Windows 11 look. It is a

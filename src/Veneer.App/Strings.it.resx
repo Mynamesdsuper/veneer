@@ -132,6 +132,25 @@
   <data name="OriginDefault" xml:space="preserve"><value>Predefinito di Veneer</value></data>
   <data name="Reset" xml:space="preserve"><value>Ripristina</value></data>
   <data name="ResetTip" xml:space="preserve"><value>Torna al valore del tema</value></data>
+  <data name="GlassSection" xml:space="preserve"><value>Vetro</value></data>
+  <data name="GlassNote" xml:space="preserve"><value>Acceso: vetro trasparente che piega ciò che ha dietro. Spento: vetro satinato. Gli interruttori valgono per tutti i profili, i valori sotto solo per questo.</value></data>
+  <data name="GlassWidgets" xml:space="preserve"><value>Widget del desktop</value></data>
+  <data name="GlassBars" xml:space="preserve"><value>Barre</value></data>
+  <data name="GlassDock" xml:space="preserve"><value>Dock</value></data>
+  <data name="GlassWindows" xml:space="preserve"><value>Finestre di Veneer</value></data>
+  <data name="GlassCaptureNote" xml:space="preserve"><value>Con barre, dock o finestre accesi, Veneer legge lo schermo dietro di loro, solo su questo PC, e loro non compaiono in screenshot, registrazioni e condivisioni dello schermo.</value></data>
+  <data name="GlassAllOn" xml:space="preserve"><value>Tutto sì</value></data>
+  <data name="GlassAllOff" xml:space="preserve"><value>Tutto no</value></data>
+  <data name="GlassStrength" xml:space="preserve"><value>Forza della lente</value></data>
+  <data name="GlassRim" xml:space="preserve"><value>Larghezza del bordo</value></data>
+  <data name="GlassBlur" xml:space="preserve"><value>Sfocatura</value></data>
+  <data name="GlassTint" xml:space="preserve"><value>Tinta</value></data>
+  <data name="GlassSaturation" xml:space="preserve"><value>Colori</value></data>
+  <data name="GlassRainbow" xml:space="preserve"><value>Arcobaleno</value></data>
+  <data name="GlassEdgeLight" xml:space="preserve"><value>Luce sul bordo</value></data>
+  <data name="GlassPointerLight" xml:space="preserve"><value>Luce vicino al mouse</value></data>
+  <data name="GlassElasticity" xml:space="preserve"><value>Elasticità dei widget</value></data>
+  <data name="GlassShadow" xml:space="preserve"><value>Ombra dei widget</value></data>
   <data name="OrphansSection" xml:space="preserve"><value>Personalizzazioni che il tema non usa</value></data>
   <data name="OrphansNote" xml:space="preserve"><value>Sono di parti che questo tema non ha. Veneer le tiene per un tema che le ha.</value></data>
   <data name="OrphanRemove" xml:space="preserve"><value>Rimuovi</value></data>

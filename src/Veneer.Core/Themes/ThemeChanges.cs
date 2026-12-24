@@ -25,13 +25,18 @@ public static class ThemeChanges
     public static bool OnlyDesktopCardsChanged(Theme before, Theme after) =>
         !SameExcept(before, after, s => s) && SameExcept(Cardless(before), Cardless(after), s => s);
 
+    /// <summary>True when the only difference is the glass values: the surfaces draw their lens anew, nothing is rebuilt.</summary>
+    public static bool OnlyGlassChanged(Theme before, Theme after) =>
+        before.Glass != after.Glass && SameExcept(before with { Glass = null }, after with { Glass = null }, s => s);
+
     /// <summary>
     /// Whether desktop cards built from <paramref name="before"/> still look right: same theme, desktop style and text
-    /// color fallback (the first bar's). The bars' and docks' own changes and the cards themselves do not count.
+    /// color fallback (the first bar's). The bars' and docks' own changes, the glass values and the cards themselves do not
+    /// count.
     /// </summary>
     public static bool SameDesktopLook(Theme before, Theme after) =>
         TextColor(before) == TextColor(after)
-        && SameExcept(Cardless(before) with { Surfaces = [] }, Cardless(after) with { Surfaces = [] }, s => s);
+        && SameExcept(Cardless(before) with { Surfaces = [], Glass = null }, Cardless(after) with { Surfaces = [], Glass = null }, s => s);
 
     static ThemeColor? TextColor(Theme theme) => theme.Surfaces.OfType<BarSurface>().FirstOrDefault()?.Style.Foreground;
 

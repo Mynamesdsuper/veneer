@@ -1,3 +1,4 @@
+using Veneer.Core.Settings;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -55,7 +56,23 @@ internal sealed partial class ThemeBinder(string root, List<Diagnostic> diagnost
         var menu = Popup(Obj(o, "menu", ""), "menu");
         if (HasErrors)
             return null;
-        return new Theme(id!, name!, author, version, license, root, windows, fonts, surfaces, icons, iconFolder, origins, menu, desktop);
+        var glass = Glass(Obj(o, "glass", ""));
+        if (HasErrors)
+            return null;
+        return new Theme(id!, name!, author, version, license, root, windows, fonts, surfaces, icons, iconFolder, origins, menu, desktop, glass);
+    }
+
+    /// <summary>The lens values. Where the lens goes is the user's switch: a theme that tries to say so gets a warning.</summary>
+    GlassStyle? Glass(JsonObject? o)
+    {
+        if (o is null)
+            return null;
+        var glass = GlassStyle.Default;
+        foreach (var value in GlassSettings.Values)
+            glass = value.With(glass, Num(o, value.Key, "glass", value.Min, value.Max) ?? value.Get(glass));
+        foreach (string key in o.Select(p => p.Key).Where(k => GlassSettings.Values.All(v => v.Key != k)))
+            Warning(ThemeLayers.Join("glass", key), "unknown value skipped (where the lens goes is the user's choice, in Settings)");
+        return glass;
     }
 
     /// <summary>A theme's own images for the weather card's sky icons.</summary>

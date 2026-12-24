@@ -26,16 +26,20 @@ public sealed class GlassPlate
     bool rebased, gliding;
     readonly CompositionRoundedRectangleGeometry clip, outline;
     readonly float edge;
+    readonly Visual blur, shapes;
+    SpriteVisual? lens;
 
     /// <param name="fill">Glass tint over the blur.</param>
     /// <param name="border">Edge color; with <paramref name="highlight"/>, the edge fades from it (top) to this (bottom).</param>
     /// <param name="edgePx">Edge thickness in physical pixels (0 for none).</param>
-    public GlassPlate(nint hwnd, float cornerRadiusPx, ThemeColor? fill, ThemeColor? border, ThemeColor? highlight, float edgePx)
+    /// <param name="blurred">False: nothing but what <see cref="ShowSwapChain"/> shows, for a window with DWM's own backdrop.</param>
+    public GlassPlate(nint hwnd, float cornerRadiusPx, ThemeColor? fill, ThemeColor? border, ThemeColor? highlight, float edgePx, bool blurred = true)
     {
         EnsureDispatcherQueue();
         compositor ??= new Compositor();
         // A host-backdrop brush draws black until the window opts in (undocumented ACCENT_ENABLE_HOSTBACKDROP).
-        SurfaceWindow.SetAccent(hwnd, 5, 0);
+        if (blurred)
+            SurfaceWindow.SetAccent(hwnd, 5, 0);
 
         compositor.As<ICompositorDesktopInterop>().CreateDesktopWindowTarget(hwnd, false, out nint raw);
         target = DesktopWindowTarget.FromAbi(raw);
@@ -49,11 +53,12 @@ public sealed class GlassPlate
 
         clip = compositor.CreateRoundedRectangleGeometry();
         clip.CornerRadius = new Vector2(cornerRadiusPx);
-        var blur = compositor.CreateSpriteVisual();
-        blur.RelativeSizeAdjustment = Vector2.One;
-        blur.Brush = compositor.CreateHostBackdropBrush();
-        blur.Clip = compositor.CreateGeometricClip(clip);
-        frame.Children.InsertAtTop(blur);
+        var backdrop = compositor.CreateSpriteVisual();
+        backdrop.RelativeSizeAdjustment = Vector2.One;
+        backdrop.Brush = blurred ? compositor.CreateHostBackdropBrush() : null;
+        backdrop.Clip = compositor.CreateGeometricClip(clip);
+        frame.Children.InsertAtTop(backdrop);
+        blur = backdrop;
 
         // The edge is stroked on a rectangle inset by half its thickness, so it lies inside the plate like a WPF Border.
         edge = border is null && highlight is null ? 0 : edgePx;
@@ -71,11 +76,53 @@ public sealed class GlassPlate
                 : compositor.CreateColorBrush(ToColor(border!.Value));
         }
 
-        var shapes = compositor.CreateShapeVisual();
-        shapes.RelativeSizeAdjustment = Vector2.One;
-        shapes.Shapes.Add(shape);
+        var drawn = compositor.CreateShapeVisual();
+        drawn.RelativeSizeAdjustment = Vector2.One;
+        drawn.Shapes.Add(shape);
+        shapes = drawn;
         frame.Children.InsertAtTop(shapes);
         target.Root = root;
+    }
+
+    /// <summary>
+    /// Shows this picture (an <c>IDXGISwapChain1</c> the size of the window) in place of the blur, tint and edge; 0 brings
+    /// those back. The plate's rounded shape is then the picture's own business.
+    /// </summary>
+    public void ShowSwapChain(nint swapChain)
+    {
+        if (lens is not null)
+        {
+            // The brush by hand: until it goes, it keeps the picture and its graphics device in video memory.
+            frame.Children.Remove(lens);
+            lens.Brush?.Dispose();
+            lens.Dispose();
+            lens = null;
+        }
+
+        if (swapChain != 0)
+        {
+            compositor!.As<ICompositorInterop>().CreateCompositionSurfaceForSwapChain(swapChain, out nint raw);
+            var surface = MarshalInterface<ICompositionSurface>.FromAbi(raw);
+            Marshal.Release(raw);
+            var brush = compositor!.CreateSurfaceBrush(surface);
+            (surface as IWinRTObject)?.NativeObject.Dispose(); // the brush holds it now
+            brush.Stretch = CompositionStretch.None; // one picture pixel is one screen pixel
+            brush.HorizontalAlignmentRatio = brush.VerticalAlignmentRatio = 0;
+            lens = compositor.CreateSpriteVisual();
+            lens.RelativeSizeAdjustment = Vector2.One;
+            lens.Brush = brush;
+            frame.Children.InsertAtTop(lens);
+        }
+
+        blur.IsVisible = shapes.IsVisible = lens is null;
+    }
+
+    /// <summary>Takes the plate off its window, which shows its own content again. Only needed when the window stays.</summary>
+    public void Remove()
+    {
+        ShowSwapChain(0);
+        target.Root = null;
+        target.Dispose();
     }
 
     /// <summary>The whole plate (blur, tint and edge) fades with this: 1 opaque, 0 gone.</summary>
@@ -206,6 +253,16 @@ public sealed class GlassPlate
 
     [DllImport("CoreMessaging.dll")]
     static extern int CreateDispatcherQueueController(DispatcherQueueOptions options, out nint controller);
+
+    [ComImport, Guid("25297D5C-3AD4-4C9C-B5CF-E36A38512330"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface ICompositorInterop
+    {
+        void CreateCompositionSurfaceForHandle(nint handle, out nint surface);
+
+        void CreateCompositionSurfaceForSwapChain(nint swapChain, out nint surface);
+
+        void CreateGraphicsDevice(nint device, out nint graphics);
+    }
 
     [ComImport, Guid("29E691FA-4567-4DCA-B319-D0F207EB6807"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     interface ICompositorDesktopInterop

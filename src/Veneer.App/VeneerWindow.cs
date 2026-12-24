@@ -36,6 +36,8 @@ class VeneerWindow : Window
     readonly TextBlock title = new() { FontSize = 12, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
     readonly CaptionButton minimize, maximize, close;
     bool maximizeHover, maximizePressed;
+    WindowGlass? glass;
+    Veneer.Core.Identity.IdentityColors? identity;
 
     public VeneerWindow()
     {
@@ -67,6 +69,8 @@ class VeneerWindow : Window
         Grid.SetRow(body, 1);
         root.Children.Add(body);
         Content = root;
+        root.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler(OnRootClick));
+        root.PreviewKeyDown += OnRootKeyDown; // not the window's: with the lens the content is in a window of its own
 
         Activated += (_, _) => title.SetResourceReference(TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush");
         Deactivated += (_, _) =>
@@ -104,11 +108,94 @@ class VeneerWindow : Window
     /// </summary>
     public void ApplyIdentity(Veneer.Core.Identity.IdentityColors colors, bool reduced)
     {
+        glass?.Tint(colors);
+        identity = colors;
         IdentityResources.Apply(Resources, colors, opaque: reduced);
         FontFamily = IdentityResources.Font;
         logo.Source = BrandMark.Image(colors);
         Icon = BrandMark.Bitmap(colors, 32); // Alt+Tab and the Windows taskbar
         SetGlass(!reduced);
+    }
+
+    /// <summary>The lens, while the switch is on.</summary>
+    internal ScreenLens? Lens => glass?.Lens;
+
+    /// <summary>The user's switch, and whether effects are not reduced. True when the window wants the screen's picture.</summary>
+    internal bool PrepareLens(bool on)
+    {
+        if (!on || identity is null)
+            return false;
+        if (glass is not null)
+            return true;
+        // The content no longer sizes the window: it keeps the size it has (see FitContent).
+        if (SizeToContent != SizeToContent.Manual)
+        {
+            var (width, height) = (ActualWidth, ActualHeight);
+            SizeToContent = SizeToContent.Manual;
+            (Width, Height) = (width, height);
+        }
+
+        var focused = IsKeyboardFocusWithin ? Keyboard.FocusedElement : null;
+        Content = null;
+        try
+        {
+            glass = new WindowGlass(this, root, identity, IsFrame);
+            Content = glass.Host;
+            // After WPF's own look at a focused element that left its window (same priority, queued by the lines above):
+            // that one gives the focus to the window, where no key reaches the content.
+            if (focused is not null)
+            {
+                Dispatcher.BeginInvoke(() =>
+                {
+                    if (!root.IsKeyboardFocusWithin)
+                        (focused == this ? root : focused).Focus();
+                }, System.Windows.Threading.DispatcherPriority.Input);
+            }
+
+            return true;
+        }
+        catch (Exception e)
+        {
+            Veneer.Core.Log.Write($"window \"{Title}\": no lens: {e.Message}");
+            Content = root;
+            return false;
+        }
+    }
+
+    /// <summary>For a window as high as its content, when that changes: with the lens on it does not follow by itself.</summary>
+    protected void FitContent()
+    {
+        if (glass is null)
+            return;
+        root.Measure(new Size(ActualWidth, double.PositiveInfinity));
+        Height = root.DesiredSize.Height;
+        root.InvalidateMeasure();
+    }
+
+    // With the lens on a Cancel button (Escape) does not find its window, where WPF would answer the dialog with "no".
+    void OnRootClick(object sender, RoutedEventArgs e)
+    {
+        if (glass is not null && e.OriginalSource is Button { IsCancel: true } && ComponentDispatcher.IsThreadModal)
+            DialogResult = false;
+    }
+
+    internal void PaintLens(Veneer.Interop.Lens.LensSource? source, Veneer.Core.Themes.GlassStyle values) => glass?.Paint(source, values);
+
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        glass?.Close();
+        glass = null;
+        (Application.Current as App)?.RefreshLens(); // nobody may need the screen's picture now
+    }
+
+    // The title bar but for its buttons (the maximize button is Windows' too: see Hook), and the resize edges.
+    bool IsFrame(Point p)
+    {
+        if (WindowState != WindowState.Maximized && chrome.ResizeBorderThickness is var edge
+            && (p.X < edge.Left || p.Y < edge.Top || p.X >= root.ActualWidth - edge.Right || p.Y >= root.ActualHeight - edge.Bottom))
+            return true;
+        return p.Y < TitleBarHeight && !minimize.IsMouseOverAt(p, root) && !close.IsMouseOverAt(p, root);
     }
 
     /// <summary>The light or dark mode this window shows: its own when set (self-test), otherwise the app's.</summary>
@@ -131,9 +218,8 @@ class VeneerWindow : Window
     // Glass windows have no WS_SYSMENU (WindowTools.SetAcrylic), so Windows no longer opens the system menu on
     // Alt+Space: open it here, under the title bar's left end, like Windows does. (WindowChrome still opens it on a
     // right click on the title bar.)
-    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    void OnRootKeyDown(object sender, KeyEventArgs e)
     {
-        base.OnPreviewKeyDown(e);
         if (e.Key == Key.System && e.SystemKey == Key.Space && Keyboard.Modifiers == ModifierKeys.Alt)
         {
             var dpi = VisualTreeHelper.GetDpi(this);
@@ -249,6 +335,9 @@ class VeneerWindow : Window
             WindowChrome.SetIsHitTestVisibleInChrome(this, true);
             Paint(hover: false, pressed: false);
         }
+
+        public bool IsMouseOverAt(Point p, UIElement from) =>
+            IsVisible && new Rect(RenderSize).Contains(from.TranslatePoint(p, this));
 
         public string Glyph
         {

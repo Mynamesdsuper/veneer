@@ -43,8 +43,10 @@ public class IdentityTests
         }
 
         Assert.True(IdentityPalette.Contrast(c.OnAccent, c.Accent) >= 4.5, $"{what}: text on accent");
-        Assert.True(IdentityPalette.Contrast(c.LogoMark, c.LogoFrom) >= 3, $"{what}: logo mark on its light end");
-        Assert.True(IdentityPalette.Contrast(c.LogoMark, c.LogoTo) >= 3, $"{what}: logo mark on its dark end");
+        // The V on both colors of the glass, and at its foot, where light comes through and the shade begins.
+        var foot = IdentityPalette.Over(c.LogoFrom with { A = 64 }, c.LogoTo);
+        foreach (var ground in new[] { c.LogoFrom, c.LogoTo, IdentityPalette.Over(c.LogoGlow with { A = 30 }, foot), IdentityPalette.Over(c.LogoShade with { A = 25 }, foot) })
+            Assert.True(IdentityPalette.Contrast(c.LogoMark, ground) >= 3, $"{what}: logo mark on {ground}");
     }
 
     [Theory, MemberData(nameof(All))]
@@ -74,9 +76,9 @@ public class IdentityTests
     public void Sage_is_the_face()
     {
         var c = IdentityPalette.Resolve(IdentityStyle.Tone, IdentityTone.Sage, dark: false, Accent);
-        // The mockup had #7CBCB3; darkened so the white V reaches 3:1 (ruling in the identity ledger, decisions.md).
-        Assert.Equal(C("#FF55A098"), c.LogoFrom);
-        Assert.Equal(C("#FF3F857E"), c.LogoTo);
+        Assert.Equal(C("#FF4E9A92"), c.LogoFrom); // the glass logo the author picked (decisions.md, 2026-12-24)
+        Assert.Equal(C("#FF3B8079"), c.LogoTo);
+        Assert.Equal(C("#FFFFFFFF"), c.LogoMark);
     }
 
     [Fact]

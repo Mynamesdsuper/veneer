@@ -80,6 +80,19 @@ public sealed class ProfileStore(string root)
         set => WriteSetting("identityTone", value.ToString().ToLowerInvariant());
     }
 
+    /// <summary>Where the lens goes (Settings › Customize › Glass). Default: desktop widgets only.</summary>
+    public Veneer.Core.Settings.GlassSwitches GlassSwitches
+    {
+        get
+        {
+            var saved = ReadSettings()?["lens"] as JsonObject;
+            var d = Veneer.Core.Settings.GlassSwitches.Default;
+            bool Switch(string key, bool fallback) => saved?[key] is JsonValue v && v.TryGetValue(out bool b) ? b : fallback;
+            return new(Switch("widgets", d.Widgets), Switch("bars", d.Bars), Switch("dock", d.Dock), Switch("windows", d.Windows));
+        }
+        set => WriteSetting("lens", new JsonObject { ["widgets"] = value.Widgets, ["bars"] = value.Bars, ["dock"] = value.Dock, ["windows"] = value.Windows });
+    }
+
     // An enum written by name, any case; anything else (a number, a typo, another type) is the default.
     T ReadName<T>(string key, T fallback) where T : struct, Enum =>
         ReadSettings()?[key] is JsonValue v && v.TryGetValue(out string? s)

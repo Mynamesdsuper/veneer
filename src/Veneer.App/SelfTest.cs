@@ -1,5 +1,6 @@
 #if DEBUG
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -23,6 +24,7 @@ namespace Veneer.App;
 /// <c>profile:&lt;name&gt;</c>, <c>theme:&lt;folder name&gt;</c>, <c>autostart:on|off</c> (writes HKCU Run),
 /// <c>settings[:&lt;page id&gt;]</c>, <c>settings-shot</c> (the settings window only), <c>settings-render</c> (the same, drawn by WPF
 /// instead of copied from the screen: no other window can show in it; no frame shadow or rounded corners),
+/// <c>logo:&lt;folder, with | for the drive colon&gt;</c> (the logo as pictures: the exe icon's sizes, and every tone),
 /// <c>settings-mode:light|dark</c> (that window only, the Windows mode stays), <c>identity:&lt;style&gt;:&lt;tone&gt;</c> (Appearance preferences, e.g. <c>identity:layers:mist</c>), <c>settings-set:&lt;surface&gt;:&lt;key&gt;:&lt;value&gt;</c>,
 /// <c>settings-reset:&lt;surface&gt;:&lt;key&gt;</c>, <c>settings-install:&lt;zip, with | for the drive colon&gt;</c>,
 /// <c>settings-report</c> (first report lines to the log), <c>settings-rename:&lt;old&gt;:&lt;new&gt;</c>, <c>settings-close</c>,
@@ -38,9 +40,12 @@ namespace Veneer.App;
 /// <c>desktop-shot</c> (each card drawn by WPF on grey), <c>desktop-workarea:&lt;w&gt;x&lt;h&gt;</c> (places the cards in that work area and logs their bounds),
 /// <c>desktop-resize:&lt;n&gt;:&lt;size&gt;</c> (card n from 0, in the order added),
 /// <c>desktop-edit:on|off</c>, <c>desktop-grid:on|off</c> (saved in settings.json),
-/// <c>desktop-drag:&lt;id or n&gt;:&lt;dx&gt;:&lt;dy&gt;[:alt]</c> (editing only: moves the card by that many DIP as a mouse drag would
-/// and saves; the log has the stored anchor, x, y and guides), <c>desktop-remove:&lt;id or n&gt;</c>,
+/// <c>desktop-drag:&lt;id or n&gt;:&lt;dx&gt;:&lt;dy&gt;[:alt|:hold]</c> (editing only: moves the card by that many DIP as a mouse drag would
+/// and saves; the log has the stored anchor, x, y and guides; hold: selects it and keeps it in the hand until <c>desktop-edit:off</c>), <c>desktop-remove:&lt;id or n&gt;</c>,
 /// <c>desktop-screen</c> (a screen copy of each card's area, with whatever covers it: run <c>show-desktop</c> first),
+/// <c>lens:widgets|bars|dock|windows:on|off</c> (the lens switches, saved in settings.json), <c>lens-stats</c> (glass of each surface and pictures drawn), <c>lens-lose</c> (as if the capture broke),
+/// <c>lens-shoot:on|off</c> (the lenses stand still and are in screen copies, for a screenshot), <c>lens-pointer:&lt;x&gt;:&lt;y&gt;</c> (as if the mouse were there, physical pixels),
+/// <c>window:ask|confirm|city</c> (opens that window of Veneer's; the first two over Settings), <c>window:close</c> (the newest),
 /// <c>desktop-probe:&lt;seconds&gt;</c> (one glass window pair kept at the desktop's z-order; logs on every foreground change).
 /// Example: <c>--self-test "wait:2,menu,wait:1,screenshot,close-menu,wait:1,quit"</c>.
 /// </summary>
@@ -179,11 +184,17 @@ static class SelfTest
                 case ["desktop-grid", var on]:
                     app.Cards.Grid = on == "on";
                     break;
-                case ["desktop-drag", var card, var dx, var dy, .. var rest] when rest is [] or ["alt"]:
+                case ["desktop-drag", var card, var dx, var dy, .. var rest] when rest is [] or ["alt"] or ["hold"]:
                     if (app.Cards.Editing)
                     {
                         app.Cards.DragStart(CardId(app, card));
-                        app.Cards.DragTo(new Vector(double.Parse(dx, CultureInfo.InvariantCulture), double.Parse(dy, CultureInfo.InvariantCulture)), rest.Length > 0);
+                        app.Cards.DragTo(new Vector(double.Parse(dx, CultureInfo.InvariantCulture), double.Parse(dy, CultureInfo.InvariantCulture)), rest is ["alt"]);
+                        if (rest is ["hold"])
+                        {
+                            app.Cards.Windows.First(w => w.Id == CardId(app, card)).Selected = true;
+                            break;
+                        }
+
                         app.Cards.DragEnd();
                         next = TimeSpan.FromSeconds(1.5); // the save and the overrides reload
                     }
@@ -213,6 +224,68 @@ static class SelfTest
                     app.Cards.OnWorkAreaChanged(new DipRect(0, 0, double.Parse(w, CultureInfo.InvariantCulture), double.Parse(h, CultureInfo.InvariantCulture)));
                     foreach (var card in app.Cards.Windows)
                         Log.Write($"self-test: card {card.Card.Spec.Module} {card.Card.Spec.Size} {card.Id}: {card.Bounds} (DIP)");
+                    break;
+                case ["lens", var where, var on]:
+                    app.GlassSwitches = where switch
+                    {
+                        "widgets" => app.GlassSwitches with { Widgets = on == "on" },
+                        "windows" => app.GlassSwitches with { Windows = on == "on" },
+                        "bars" => app.GlassSwitches with { Bars = on == "on" },
+                        _ => app.GlassSwitches with { Dock = on == "on" },
+                    };
+                    break;
+                case ["window", "close"]:
+                    app.Windows.OfType<VeneerWindow>().LastOrDefault()?.Close();
+                    break;
+                case ["window", var kind]:
+                    // Later: a dialog would hold up the next steps.
+                    _ = app.Dispatcher.BeginInvoke(() =>
+                    {
+                        if (kind == "city")
+                            CityPanel.Open("self-test");
+                        else if (kind == "ask")
+                            Log.Write($"self-test: name = {app.Settings?.Ask("Name", "default") ?? "none"}");
+                        else
+                            Log.Write($"self-test: confirmed = {VeneerDialog.Confirm(app.Settings, "Remove this note?", "Remove", "Keep")}");
+                    });
+                    break;
+                case ["logo", var folder]:
+                    // Sage in the exe icon's sizes, for tools/app-icon/make-icon.ps1, and every tone to look at. A drive colon: C|/...
+                    folder = folder.Replace('|', ':');
+                    Directory.CreateDirectory(folder);
+                    void Save(string file, Veneer.Core.Identity.IdentityColors colors, int px) => File.WriteAllBytes(Path.Combine(folder, file), BrandMark.Png(colors, px));
+                    foreach (var look in Enum.GetValues<Veneer.Core.Identity.IdentityStyle>())
+                    {
+                        foreach (var tone in Enum.GetValues<Veneer.Core.Identity.IdentityTone>())
+                        {
+                            var colors = Veneer.Core.Identity.IdentityPalette.Resolve(look, tone, dark: true, app.WindowsAccent);
+                            foreach (int px in new[] { 16, 32, 256 })
+                                Save($"tone-{look}-{tone}-{px}.png", colors, px);
+                        }
+                    }
+
+                    foreach (int px in new[] { 16, 20, 24, 32, 40, 48, 64, 256 })
+                        Save($"logo-{px}.png", Veneer.Core.Identity.IdentityPalette.Resolve(Veneer.Core.Identity.IdentityStyle.Tone, Veneer.Core.Identity.IdentityTone.Sage, dark: true, default), px);
+                    Log.Write($"self-test: logo pictures in {folder}");
+                    break;
+                case ["lens-pointer", var x, var y]:
+                    PointerWatch.Tell(int.Parse(x, CultureInfo.InvariantCulture), int.Parse(y, CultureInfo.InvariantCulture));
+                    break;
+                case ["lens-stats"]:
+                    Log.Write($"lens: {app.Lens.Desktop.Source?.Drawn.ToString() ?? "no"} desktop and {app.Lens.Screen.Source?.Drawn.ToString() ?? "no"} screen pictures drawn; covered {WindowTools.CoversPrimaryWorkArea(ForegroundWatcher.Current)}; cards: {string.Join(", ", app.Cards.Windows.Select(w => $"{w.Id} {w.GlassNow}"))}; bars: {string.Join(", ", app.Bars.Select(b => $"{b.Bar.Id} {b.Lens?.GlassNow ?? "no lens window"}"))}; docks: {string.Join(", ", app.Docks.Select(d => $"{d.Dock.Id} {d.Lens?.GlassNow ?? "no lens window"}"))}; settings: {app.Settings?.Lens?.GlassNow ?? "Windows' glass"}");
+                    break;
+                case ["lens-shoot", var on]:
+                    // A surface with the lens is in no capture. For a screenshot: its last picture stands still, and the surface shows.
+                    if (on == "on")
+                        app.Lens.Screen.Paused = true;
+                    foreach (var lens in app.Bars.Select(b => b.Lens).Concat(app.Docks.Select(d => d.Lens)).Concat(app.Windows.OfType<VeneerWindow>().Select(w => w.Lens)))
+                        lens?.ShowInCaptures(on == "on");
+                    if (on != "on")
+                        app.Lens.Screen.Paused = false;
+                    break;
+                case ["lens-lose"]:
+                    app.Lens.Screen.Source?.Fail();
+                    app.Lens.Desktop.Source?.Fail();
                     break;
                 case ["desktop-probe", var seconds]:
                     var probeTime = TimeSpan.FromSeconds(double.Parse(seconds, CultureInfo.InvariantCulture));
@@ -629,7 +702,8 @@ static class SelfTest
     static void SetSetting(App app, string surfaceId, string key, string? text)
     {
         var theme = app.CurrentTheme;
-        var setting = theme.Surfaces.Where(s => s.Id == surfaceId).SelectMany(s => Veneer.Core.Settings.SurfaceSettings.For(theme, s)).FirstOrDefault(s => s.Key == key);
+        var setting = theme.Surfaces.Where(s => s.Id == surfaceId).SelectMany(s => Veneer.Core.Settings.SurfaceSettings.For(theme, s))
+            .Concat(surfaceId == "glass" ? Veneer.Core.Settings.GlassSettings.For(theme) : []).FirstOrDefault(s => s.Key == key || s.Key == $"glass.{key}");
         if (setting is null || app.Settings is not { } window)
         {
             Log.Write($"self-test: no setting {surfaceId}.{key}, or the settings window is closed");

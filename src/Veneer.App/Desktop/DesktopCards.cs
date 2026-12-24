@@ -6,6 +6,7 @@ using System.Windows.Interop;
 using System.Windows.Threading;
 using Veneer.Core;
 using Veneer.Core.Desktop;
+using Veneer.Core.Glass;
 using Veneer.Core.Themes;
 using Veneer.Core.Widgets;
 using Veneer.Interop;
@@ -254,6 +255,7 @@ sealed class DesktopCards(App app)
             return;
         var cursor = Monitors.CursorPosition();
         drag = (id, Dip(c.Window.Bounds), new Point(cursor.X, cursor.Y), false, null);
+        c.Window.Held = true;
     }
 
     /// <summary>Moves the dragged card <paramref name="delta"/> DIP from where the drag began; nothing is saved yet.</summary>
@@ -273,6 +275,8 @@ sealed class DesktopCards(App app)
         if (drag is not { } d)
             return;
         drag = null;
+        if (cards.TryGetValue(d.Id, out var c))
+            c.Window.Held = false;
         layer?.Guides(null, null);
         if (d.Moved)
             Commit(d.Id, $", guide x {d.Snap?.GuideX.ToString() ?? "none"}, y {d.Snap?.GuideY.ToString() ?? "none"}");
@@ -452,6 +456,7 @@ sealed class DesktopCards(App app)
             cards[id] = (window, key);
         }
 
+        WantLens();
         if (next.Desktop is { } style)
             layer?.Restyle(style);
         OnWorkAreaChanged();
@@ -484,17 +489,31 @@ sealed class DesktopCards(App app)
             var card = window.Card;
             var r = CardGeometry.Place(card.Anchor, card.X, card.Y, surface.Sizes.Of(card.Spec.Size ?? WidgetSize.Small), area);
             if (window.Place(new Rect(r.X, r.Y, r.Width, r.Height)))
-                window.Paint(Reduced); // the glass follows the window's new size
+                Paint(window); // the glass follows the window's new size
         }
     }
 
     public void RefreshEffects()
     {
+        WantLens();
+        app.Lens.Paused = app.FullScreenOn;
         foreach (var (window, _) in cards.Values)
-            window.Paint(Reduced);
+            Paint(window);
     }
 
     bool Reduced => app.ReducedEffectsOn || app.FullScreenOn;
+
+    void Paint(DesktopCardWindow window)
+    {
+        if (theme?.Desktop is not { } surface)
+            return;
+        var kind = GlassRule.Decide(surface.Style.Blur, app.Lens.Switches.Widgets, app.Lens.Desktop.Source is not null, Reduced);
+        window.Paint(kind, app.Lens.Desktop.Source, app.GlassValues);
+    }
+
+    // The desktop is captured only while some card can show it. A full-screen app only pauses it: it will be back.
+    void WantLens() =>
+        app.Lens.Desktop.Want(cards.Count > 0 && theme?.Desktop is { Style.Blur: true } && app.Lens.Switches.Widgets && !app.ReducedEffectsOn);
 
     public void OnForeground(nint hwnd)
     {

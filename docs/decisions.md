@@ -6,6 +6,233 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-24: The glass of Aqua and Strip (block 13c)
+
+- Both themes write all ten `glass` values, the ones settled with the author, though they equal the defaults: a later change of
+  the defaults must not change a shipped theme. The light variant's tint is 0.38, the dark one's 0.3 (from the mockups).
+- Checked with the real bars and dock over each theme's own wallpaper at both tints: hard to tell apart there, since the
+  wallpapers are calm. Computed contrast of a widget's text over every point of the wallpaper (blurred, tinted): lowest 12.2
+  Aqua light, 10.1 Strip light, 4.8 Aqua dark, 11.1 Strip dark.
+
+- **README pictures** are real screen copies over a window with the theme's wallpaper, so no Windows setting was changed. Under
+  the dock that window must also cover the taskbar, or the lens bends the open apps' icons into its rim. Surfaces with the
+  lens are in no screen copy: the self-test `lens-shoot` stops their picture and shows them for the shot. The pictures are
+  1920×1032 (the work area) scaled to 1600 wide. No desktop widgets in them: their lens would show the real wallpaper.
+
+## 2026-12-24: What the light that follows the pointer costs (block 13c)
+
+Debug build, Aqua's bar and dock, simulated mouse moves (200-500 a second), two rounds of 4 s each, quiet screen. Processor as
+the share of the whole PC (12 threads), power of the whole graphics card.
+
+| | Lens off | Lens on |
+|---|---|---|
+| Pointer still | 12.4 W, 0.1-0.2% | 14.0 W, 0.1-0.3% |
+| Moving near the dock (light on) | 13.2 W, 0-0.2% | 16.7 W, 1.7-3.7%, up to 199 pictures a second |
+| Moving far from both | 12.6 W, 0.1% | 15.9 W, 0.3-0.4%, about 5 pictures a second |
+
+So the light costs about 1 W more than the same moves do without it near a surface, only while the mouse moves there. Accepted.
+
+## 2026-12-24: Code review of block 13
+
+- **Checkboxes did not save for screen readers:** UI Automation switches a box without a `Click`. All of Settings, and the
+  catalog's grid box and tabs, now listen to `Checked`/`Unchecked`. Checked through UI Automation (two boxes in Settings, both
+  ways, the grid and the Desktop tab): each change is in its file.
+- **Display scaling:** the lens of an open Veneer window kept the old scale after a change. It is made again now; to be tried
+  with a real scaling change.
+- **A leak:** each closed window with the lens stayed in memory (about 7 MB, 20 handles, 6 GDI objects): WPF keeps a child
+  window's source until it is disposed. `WindowGlass.Close` does that now. Settings opened and closed 12 times: managed heap
+  2-4 MB, GDI and USER flat, private memory 194-199 MB, as steady as with the lens off (137-139 MB). About 2 handles per
+  opening remain; opening ends and starts the screen capture, and Windows does not give all of it back (see `LensSource.Paused`).
+
+## 2026-12-24: The glass logo (block 13c)
+
+- `BrandMark` is the only drawing of the logo now: version 2 of the mockups of 2026-12-23 (thick light rim, light through the
+  bottom right, plain V). The self-test `logo:<folder>` saves the exe icon's sizes, `tools/app-icon/make-icon.ps1` packs them
+  into `veneer.ico` and `docs/logo.png`. Before, the script drew the same mark a second time and had to be kept in step.
+- The soft rim and the V's shadow are 24 thin lines on top of each other that add up to a Gaussian's profile: a WPF blur
+  effect turns a vector picture into pixels. Against the approved mockup the mean difference is 1.3 of 255 per channel.
+- Up to 24 px, and in the title bar, only the rim and a thicker V.
+- Measured on the drawn pixels around the V, in every style and tone: contrast 3.8 (Sage) or more. The Layers style keeps its
+  dark V, as before: its light second color would leave a white one under 3.
+
+## 2026-12-24: The lens on Veneer's own windows (block 13c)
+
+Asked by the author after seeing bars and dock; it replaces the glass design's non-goal for windows. Menus and the widget
+catalog stay out: they follow the theme.
+
+- **A fourth switch, "Veneer's windows"**, off by default like bars and dock and for the same reason: the lens reads the
+  screen, and the window is then in no screenshot, recording or screen share. Off: Windows' Acrylic, as before.
+- **The content lives in a transparent child window** (`WindowGlass`): the lens hides what its window draws, but not the
+  window's children. The real window keeps its frame (snap, resize, shadow), and the two move as one.
+- **That child is made once and stays**, also with the lens off. After a second one, UI Automation no longer found the
+  content, and with `HwndHost`'s own entry it found it twice, in a loop. Checked: 179 elements in every state.
+- **Text stays readable:** the tint grows from the glass's own at the edge to the identity's computed one within 16 DIP.
+- A child window's content does not reach `Window` by itself: Escape on a Cancel button, the window's size following its
+  content (`FitContent`) and the keyboard focus (at opening, and after WPF's own check) are passed on by hand. Checked with
+  the lens on and off: Tab, Enter, Escape, and the city window growing with its results.
+- **Glass on glass** (`GlassStack`, picked by the author): a surface in no capture would be missing from the lens above it. One
+  that lies still under other glass therefore rests: its glass keeps its last picture and it is in captures again, so the
+  upper lens shows it, text included. It wakes 0.1 s after it moves, changes or is free, and rests again 0.3 s after its last
+  move. Known limits: a resting glass does not follow the pointer's light or what changes behind it, and it is in screenshots
+  meanwhile. Drawing every layer ourselves would have no such limits, but needs a copy of the covered window's content at each
+  change. Checked: a dialog on a dialog on Settings, Settings under and over the dock, and no difference in any pixel after
+  the upper window closed.
+- **The light follows the pointer from outside** on every glass surface, as in the demo: raw mouse input (`PointerWatch`),
+  only while a lens shows, never under a full-screen app. Before, each surface only knew the pointer over itself.
+
+## 2026-12-24: Glass in Settings (block 13c)
+
+- Settings › Customize starts with **Glass**: the switches (one set for every profile), "All on" and "All off", one
+  note about screenshots for bars and dock, and the ten values of the profile with their reset.
+- **A slider shows at once and saves when it rests.** While it moves, the values are only a preview in the app; the save goes
+  through `overrides.json` like every other setting. A load where only `glass` changed rebuilds nothing.
+- One table (`GlassSettings.Values`) holds each value's range, for the theme loader and for the sliders.
+- After a save the page is built again; the keyboard focus now stays on the same row, for every setting.
+
+## 2026-12-24: The lens on bars and docks (block 13c)
+
+- **Captures the primary monitor**, only while the user's switch is on and a bar or dock with `style.blur` exists. Both
+  off: no session. Every window of the surface (glass, modules, icons) is left out of captures first; if Windows refuses,
+  the surface stays frosted.
+- **Echo.** A frame whose only changes near a plate are our own drawings is ignored once per drawing, with one late
+  drawing 100 ms after. `DirtyRegions` is called through its interface by hand (the 22621 projection does not have it);
+  where Windows has none, the first frame after a drawing counts as the echo (that path is untested here).
+- **Switching never moves other windows.** Rebuilding Aqua's bar gave its strip back for 0.7 s and resized every maximized
+  window twice. Now a bar whose glass is DWM's keeps its window: the lens goes over it, and the modules move to a window on
+  top. Only a dock with corners up to 8 px is still rebuilt.
+- **No shadow and no spring** on bars and docks: their windows end where the plate does, and they are not dragged. The
+  pointer's light is there.
+- **A bar on the screen edge never looks past its own end** (the author: the light line sat a few pixels below the bar's
+  end). The lens drew in the first 4 px of the maximized window under it, so the bar seemed to end there. Now the picture is
+  mirrored at the bar's end, as it is at the end of the screen.
+- **Under the pointer** the dock draws at the display's own rate (its plate stretches with the icons), not at 60 a second;
+  it stops when the pointer does.
+- **Frosted while the widget catalog stands on the surface.** Hidden surfaces (full screen, auto-hide) draw nothing.
+- Measured with Aqua (bar and dock, RTX 4060 Ti, one run of 10 s each): moving background 19.5 W with the lens, 16.3 W
+  frosted, 55 drawings a second per surface; still screen 15.9 W and 2 drawings in 12 s.
+- A test theme must have no `windows` section: a sandboxed run changes the real wallpaper too (restored with
+  `--restore-windows-settings`).
+
+## 2026-12-24: The demo's glass, ported (block 13c)
+
+The author asked for the glass of the demo, faithfully, with its elasticity; its author agreed that Veneer reuses the code
+(MIT, `THIRD-PARTY-NOTICES.md`). This replaces the lens written from optics and "a stretch without wobble".
+
+- **Look:** the shader of the demo "curva dolce" and its values: strength 24, rim 42, rainbow 0.12, pointer light 0.9, edge
+  light 0.35, blur 3, saturation 1.12, tint 0.3, shadow 0.15. New: the shadow (7 px down, 20 px soft), the darker turn of
+  the rim, the pointer's veil. The tint's color stays the theme's.
+- **Motion:** its spring, read from the program (natural frequency 30 - 12e, damping ratio 1 - 0.38e, stretch 0.011% per
+  px/s up to 16%, half of it taken off across; e = `glass.elasticity`, 0.6). Measured on a card sent 304 px away: 5 px past
+  the target, at rest after about 0.5 s, glass 8% longer on the way. Text moves with the card and never stretches,
+  but the whole widget grows with the glass in the hand and under the pointer (`GlassMotion.Lift`, the same both ways); the
+  edit ring has the glass's own stretch (the author, 2026-12-24).
+- **Windows' "Animation effects" is not read,** as nowhere else in Veneer: it is off on the author's PC, who asked for the
+  bounce. Elasticity 0 turns it off.
+- **Glass window larger than the card** (38 px and 12% of the size on each side), for the shadow and the stretch.
+- **Removed:** the light limit and `bulge` (both turned down by the author on 2026-12-23), `stretch` (now `elasticity`).
+- **Known difference:** in the demo the pointer's light shows also from just outside the glass. Here it starts when the
+  pointer enters the card: Veneer does not follow the mouse over the desktop.
+
+## 2026-12-23: The lens on desktop widgets, measured (block 13c, first half)
+
+Design: `docs/superpowers/specs/2026-12-23-glass-design.md`. Plan: `docs/superpowers/plans/2026-12-23-glass.md`. The
+engine is `Veneer.Interop.Lens`, a project of its own because CsWin32 has one marshaling mode per project.
+
+- **Measured** with `nvidia-smi` once a second (RTX 4060 Ti, 1920x1080, Debug build, three cards, no bars;
+  12 s to settle, then about 40 s). The animated wallpaper is Wallpaper Engine at about 30 pictures a second.
+
+  | Desktop | Glass | GPU power | CPU, share of one core | Pictures drawn |
+  |---|---|---|---|---|
+  | still | frosted | 11.6 W | 0.3% | none |
+  | still | lens | 11.7 W | 0.1% | none in 40 s |
+  | animated | frosted | 16.2 and 16.3 W | 0.1 to 0.2% | none |
+  | animated | lens | 16.6 and 16.8 W | 5.1 to 6.5% | 3 cards x 30 a second |
+  | covered by a maximized window | lens | 11.7 W | 0.2% | none in 40 s |
+
+  The gate was no redraw on a still desktop and at most 5 W more on an animated one: it is about 0.5 W. CPU power was not
+  measured. Wallpaper Engine stops by itself under a maximized window, so the last row shows both effects together.
+- **Covered:** Veneer looks at the window in front only. A maximized window behind a small one in front does not stop the
+  lens; that costs the half watt above, not more.
+- **The light limit is off again.** The author, looking at the widgets: the new transparency is not evident, only the
+  light on the rim; reproduce the demos faithfully. Cause: for white text the limit brought everything brighter than about
+  `#343434` into the band up to `#585858`, so most wallpapers became one grey. Tried instead: the
+  glass as in the demos and a shadow behind the letters (no offset, blur 8, full strength; light behind dark text). The
+  author saw it on the widgets and did not like the halo, so the text has no aid.
+  Measured beside the letters over a white stripe, on rendered pictures: big text 1.9 without and 2.9 with the shadow,
+  small text 1.9 and 2.4. So white text over a white area is hard to read: the price of clear glass.
+- **Contrast on real pixels, with the limit** (Aqua and Strip, light and dark, a card half over a sunlit wall): at least 7.5 for the text
+  and 5.1 for the secondary text. Frosted glass in the same places: 6.2 and 4.3.
+- **Video memory:** 9 MB before the lens is used, 47 MB with it. Windows (build 26300) loses one screen-size texture, 8 MB
+  here, each time a capture is closed; the order of closing, draining the pool, shrinking it first and collecting the
+  wrappers change nothing, and a test program without Veneer's windows shows the same. So a pause (full-screen app, covered
+  desktop) keeps the capture open and takes no pictures, which stays flat over seven rounds. Only switching the lens off,
+  reduced effects and an Explorer restart close it: seven times off and on left 59 MB behind until Veneer ends.
+
+## 2026-12-23: Glass material, spike 13a
+
+`spikes/Glass`, on the author's PC (build 26300, RTX 4060 Ti, 1920x1080 at 164 Hz, 100% scaling). One plate of 456x216 px
+over a test picture of our own. Question: how close to the author's glass references can Veneer get, and at what cost?
+
+**What the references show** (measured in the pictures' own pixels). `macos-menubar-extras-blue.webp`, battery widget: a
+nearly clear glass (thin cables stay readable), the background folded back like a mirror along the rim, stronger colors
+(sky `#1B81CA` outside, `#007DD5` inside), a bright line of about 2 px above and below (`#20B8FE`), almost none at the
+sides. The docks there and in `macos27-widgets-light.webp` have the same rim with a little more blur. 
+
+**The demos in `references/liquidglass`** were run and their windows recorded while the author used them (look only; their
+code was not read). They differ from the macOS pictures in one point: the rim brings **in** what is **outside** the glass,
+squeezed, instead of folding back what is inside. In two of them the rim stays sharp and the blur grows towards the
+middle; in the jelly one the blur is even. The rim lights up near the pointer, a dragged glass stretches along its way,
+and two close glasses join like drops. The values the author left them on:
+
+| Demo | Lens | Rim | Rainbow | Pointer light | Fixed light | Blur | Colors | Tint | Other |
+|---|---|---|---|---|---|---|---|---|---|
+| Glass (`DemoVetro`) | 34 | 22 | 0.12 | 0.60 | 0.55 | 5 | | 0.22 | elasticity 0.45, joining 28 |
+| Curves (`DemoCurve`), soft curve | 24 | 42 | 0.12 | 0.90 | 0.35 | 3 | | 0.30 | elasticity 0.60 |
+| Jelly (`DemoGelatina`) | 24 | 25 | | | 0.30 | 7 | 1.82 | 0.16 | jelly 3, elasticity 0.59 |
+
+The spike's own lens gives the still look of all three (`Glass lens --tune`: sliders, presets, a plate to drag). The
+units of the demos are not known, so its numbers are matched by eye. Elasticity, joining and jelly are not in it.
+The author closed the panel on the Curves preset with a little more blur: lens 24, rim 40, rainbow 0.12, pointer light
+0.9, fixed light 0.35, blur 4, colors 1, tint 0.3, soft curve, sharp rim, dark. Bulge 0 (below). The author
+keeps these for now (2026-12-23) as the starting values.
+
+Two seams the author saw in the first version of that lens, and their fixes, for the build:
+- Mixing a sharp and a blurred picture along the rim shows where one ends. The blur's width itself has to grow, without a
+  step, from the outside of the plate to the end of the rim.
+- With a rim wider than the corner radius (40 over 28) the bending changed direction along the corner's diagonal. Bending
+  along rounder corners (1.25 times the rim) removed the step but made the whole plate look like a pillow (the author:
+  "far too bulging"). Now each side bends on its own, so lines stay straight and there is no step; "bulge" (0 to 1, 0 by
+  default) mixes the round version back in.
+
+**The user can change the glass values** (author, 2026-12-23): the theme gives the starting values, the user changes them
+in Settings, as every other override. White text on a light tint is hard to read over a white window, so the build needs
+a readability rule for text on clear glass.
+
+
+| Way | Look | Cost |
+|---|---|---|
+| Windows' host backdrop (today) | Heavy blur, cables and text gone | 15.1 W with a moving scene |
+| Host backdrop + our effects (level 1) | Same blur, stronger colors, tint, light edge | 14.9 W, no measurable difference |
+| Host backdrop + transform | Impossible: "Backdrop brushes cannot be transformed." | |
+| Screen capture + lens shader (level 2) | Clear glass with the folded rim, like the references | 17.5 W with a moving scene, 12.5 W when nearly still; about 0.1 ms of GPU time per drawing |
+
+- **The host backdrop arrives already blurred.** Effects can only add blur, so level 1 can never be the clear glass of the
+  references. Composition effects work without Win2D: `IGraphicsEffectD2D1Interop` written by hand in C#.
+- **The lens needs pixels** (Windows Graphics Capture). They stay on the GPU. `IsBorderRequired = false` was accepted
+  without asking for access; that no yellow border shows was not checked by eye.
+- **Echo:** our own drawing comes back as a new capture frame, even with the plate excluded from capture, so a still
+  desktop was redrawn for ever. Ignoring one frame whose only change is exactly the plate brings that to 0 drawings.
+- **55 frames/s by default** on this display; `MinUpdateInterval = 1 ms` gives 164. `DirtyRegions` (needed against
+  the echo) is in the 26100 SDK but not in 22621, so the product must check for it at run time.
+- **A plate that captures the monitor must be excluded from capture** (`WDA_EXCLUDEFROMCAPTURE`), or it sees itself. The
+  price: the bar or dock is missing from every screenshot, recording and screen share.
+- **Capturing only Explorer's desktop window works** (`GetShellWindow`: wallpaper and icons, no other app's window). That
+  is all there is behind a desktop widget, and the plate then needs no exclusion.
+- GPU percentages from the counters mislead (clocks from 210 to 2640 MHz); the watts were read after 10 s, once the clocks
+  had settled.
+- **Not tried:** an animated Wallpaper Engine wallpaper in view (it used no GPU in these runs), several plates at once,
+  video memory, a laptop with two GPUs, 22H2.
+
 ## 2026-12-23: Fixes after the audit
 
 The author picked findings 1-6, 11 and 14 of the audit (a local report on `d0059fe`). Each data loss got a failing test

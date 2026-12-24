@@ -39,6 +39,10 @@ public static class OverridesFile
             return changed;
         }, out error);
 
+    /// <summary>The same for a value outside the surfaces, such as <c>glass.tint</c>.</summary>
+    public static bool TrySetValue(string path, string key, JsonNode? value, out string? error) =>
+        TryEditRoot(path, root => value is null ? Remove(root, key) : Put(root, key, value), out error);
+
     /// <summary>
     /// The user's entry for surface <paramref name="surfaceId"/> (a copy), or null when the file, the entry or a readable
     /// file is missing. Reads the disk: call it off the UI thread.
@@ -81,13 +85,22 @@ public static class OverridesFile
     // One read-modify-write at a time in this process: Settings and the widget catalog save from background tasks.
     static readonly Lock EditGate = new();
 
-    static bool TryEdit(string path, Func<JsonArray, bool> edit, out string? error)
+    static bool TryEdit(string path, Func<JsonArray, bool> edit, out string? error) => TryEditRoot(path, root =>
+    {
+        if (root["surfaces"] is null)
+            root["surfaces"] = new JsonArray();
+        return root["surfaces"] is JsonArray surfaces
+            ? edit(surfaces)
+            : throw new JsonException("\"surfaces\" in the overrides file is not an array; it was left untouched");
+    }, out error);
+
+    static bool TryEditRoot(string path, Func<JsonObject, bool> edit, out string? error)
     {
         lock (EditGate)
             return TryEditLocked(path, edit, out error);
     }
 
-    static bool TryEditLocked(string path, Func<JsonArray, bool> edit, out string? error)
+    static bool TryEditLocked(string path, Func<JsonObject, bool> edit, out string? error)
     {
         // The theme loader may be reading the file right now (hot reload): retry a sharing violation a few times.
         for (int attempt = 1; ; attempt++)
@@ -109,7 +122,7 @@ public static class OverridesFile
         }
     }
 
-    static bool TryEditOnce(string path, Func<JsonArray, bool> edit, out string? error)
+    static bool TryEditOnce(string path, Func<JsonObject, bool> edit, out string? error)
     {
         error = null;
         JsonObject root = [];
@@ -126,18 +139,7 @@ public static class OverridesFile
             root = parsed;
         }
 
-        if (root["surfaces"] is not JsonArray surfaces)
-        {
-            if (root["surfaces"] is not null)
-            {
-                error = "\"surfaces\" in the overrides file is not an array; it was left untouched";
-                return false;
-            }
-
-            root["surfaces"] = surfaces = [];
-        }
-
-        if (!edit(surfaces))
+        if (!edit(root))
             return true;
         if (text is not null && HasComments(text))
             File.Copy(path, path + ".bak", overwrite: true);
@@ -159,8 +161,12 @@ public static class OverridesFile
             surfaces.Add(surface);
         }
 
+        return Put(surface, key, value);
+    }
+
+    static bool Put(JsonObject parent, string key, JsonNode value)
+    {
         string[] parts = key.Split('.');
-        var parent = surface;
         foreach (string part in parts[..^1])
         {
             if (parent[part] is not JsonObject child)
@@ -180,27 +186,35 @@ public static class OverridesFile
     static bool RemoveValue(JsonArray surfaces, string surfaceId, string key)
     {
         bool changed = false;
-        string[] parts = key.Split('.');
         foreach (var surface in Surfaces(surfaces, surfaceId).ToList())
         {
-            var parents = new List<JsonObject> { surface };
-            foreach (string part in parts[..^1])
-            {
-                if (parents[^1][part] is not JsonObject child)
-                    break;
-                parents.Add(child);
-            }
-
-            if (parents.Count != parts.Length || !parents[^1].Remove(parts[^1]))
+            if (!Remove(surface, key))
                 continue; // nothing set there
             changed = true;
-            for (int i = parents.Count - 1; i > 0 && parents[i].Count == 0; i--)
-                parents[i - 1].Remove(parts[i - 1]);
             if (surface.Count == 1)
                 surfaces.Remove(surface); // only the id is left
         }
 
         return changed;
+    }
+
+    // Objects left empty go too.
+    static bool Remove(JsonObject owner, string key)
+    {
+        string[] parts = key.Split('.');
+        var parents = new List<JsonObject> { owner };
+        foreach (string part in parts[..^1])
+        {
+            if (parents[^1][part] is not JsonObject child)
+                return false;
+            parents.Add(child);
+        }
+
+        if (!parents[^1].Remove(parts[^1]))
+            return false;
+        for (int i = parents.Count - 1; i > 0 && parents[i].Count == 0; i--)
+            parents[i - 1].Remove(parts[i - 1]);
+        return true;
     }
 
     static bool HasComments(string text)

@@ -41,6 +41,15 @@ public static class DesktopOrder
         PInvoke.SetWindowPos((HWND)hwnd, after, 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE
             | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOOWNERZORDER);
 
+    /// <summary>Whether <paramref name="upper"/> stands above <paramref name="lower"/>, whatever is between them.</summary>
+    public static bool IsAbove(nint upper, nint lower)
+    {
+        var h = PInvoke.GetWindow((HWND)lower, GET_WINDOW_CMD.GW_HWNDPREV);
+        while (!h.IsNull && h != (HWND)upper)
+            h = PInvoke.GetWindow(h, GET_WINDOW_CMD.GW_HWNDPREV);
+        return !h.IsNull;
+    }
+
     /// <summary>No visible window between <paramref name="upper"/> and <paramref name="lower"/> (self-tests).</summary>
     public static bool IsDirectlyAbove(nint upper, nint lower)
     {

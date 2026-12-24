@@ -9,6 +9,7 @@ using Veneer.Core.Layout;
 using Veneer.Core.Themes;
 using Veneer.Core.Widgets;
 using Veneer.Interop;
+using Veneer.Interop.Lens;
 
 namespace Veneer.App;
 
@@ -31,6 +32,10 @@ sealed class BarWindow : Window
     internal Border ModulesView => root;
     AppBar? appBar;
     GlassPlate? plate;
+
+    /// <summary>Null while this bar cannot show it: no glass, or (with corners DWM rounds) not switched on.</summary>
+    internal ScreenLens? Lens { get; private set; }
+
     readonly SlideAnimation slide;
     readonly System.Windows.Threading.DispatcherTimer conceal = new() { Interval = TimeSpan.FromMilliseconds(600) };
     EdgeTrigger? trigger;
@@ -64,6 +69,7 @@ sealed class BarWindow : Window
             slide.Stop();
             conceal.Stop();
             trigger?.Close();
+            Lens?.Close();
         };
         margin = SurfaceLayout.ToPhysical(bar.Margin, dpi);
         radius = SurfaceLayout.ToPhysical(bar.CornerRadius, dpi);
@@ -125,27 +131,23 @@ sealed class BarWindow : Window
             // A GlassPlate hides its window's WPF content, so the modules live in a transparent window on top (as the
             // dock's icons do); this window keeps only an almost invisible shape and reserves the screen strip.
             Content = new Border { Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), CornerRadius = new CornerRadius(bar.CornerRadius) };
-            modules = new BarModulesWindow(root, SwitchesApps);
-            if (bar.AutoHide)
-            {
-                modules.MouseEnter += (_, _) => conceal.Stop();
-                modules.MouseLeave += (_, _) => conceal.Start();
-            }
-
-            // An owned window does not hide with its owner (full-screen apps hide the bar).
-            IsVisibleChanged += (_, _) =>
-            {
-                if (!IsVisible)
-                    modules.Hide();
-                else
-                    Follow(); // shows it again where the bar is (before the first Place there is nowhere to show it)
-            };
-            Closed += (_, _) => modules.Close();
+            modules = CreateModulesWindow();
         }
         else
         {
             Content = root;
         }
+
+        // An owned window does not hide with its owner (full-screen apps hide the bar).
+        IsVisibleChanged += (_, _) =>
+        {
+            Lens?.Hidden = !IsVisible;
+            if (!IsVisible)
+                modules?.Hide();
+            else if (modules is not null)
+                Follow(); // shows it again where the bar is (before the first Place there is nowhere to show it)
+        };
+        Closed += (_, _) => modules?.Close();
 
         SourceInitialized += (_, _) =>
         {
@@ -189,12 +191,80 @@ sealed class BarWindow : Window
     // Without blur, DWM's extended frame would show its dark frame color through a see-through background.
     bool Layered => radius > SurfaceWindow.MaxNativeCornerRadius || !bar.Style.Blur;
 
+    BarModulesWindow CreateModulesWindow()
+    {
+        var window = new BarModulesWindow(root, SwitchesApps);
+        if (bar.AutoHide)
+        {
+            window.MouseEnter += (_, _) => conceal.Stop();
+            window.MouseLeave += (_, _) => conceal.Start();
+        }
+
+        return window;
+    }
+
+    ScreenLens CreateLens(nint hwnd, GlassPlate over)
+    {
+        // A bar on the edge has a rim only where it faces the desktop.
+        var sides = Floating ? LensSides.All : bar.Edge switch
+        {
+            Edge.Top => LensSides.Bottom,
+            Edge.Bottom => LensSides.Top,
+            Edge.Left => LensSides.Right,
+            _ => LensSides.Left,
+        };
+        return new ScreenLens(over, $"bar \"{bar.Id}\"", bar.Style, bar.CornerRadius, dpi, sides, () => modules is { } m ? [hwnd, m.Handle] : [hwnd]);
+    }
+
+    /// <summary>
+    /// The user's switch. A bar with a <see cref="GlassPlate"/> is always ready for the lens. One whose glass is DWM's gets
+    /// a plate over it, and its modules move to a window on top; without rebuilding the bar, which would give its screen
+    /// strip back for a moment and resize every maximized window.
+    /// </summary>
+    public void PrepareLens(bool on)
+    {
+        if (Layered || appBar is null || !bar.Style.Blur || on == Lens is not null)
+            return;
+        if (on)
+        {
+            nint hwnd = new WindowInteropHelper(this).Handle;
+            try
+            {
+                plate = new GlassPlate(hwnd, radius, null, null, null, 0, blurred: false);
+            }
+            catch (Exception e)
+            {
+                Log.Write($"bar \"{bar.Id}\": no lens: {e.Message}");
+                return;
+            }
+
+            Content = null;
+            modules = CreateModulesWindow();
+            modules.Owner = this;
+            Lens = CreateLens(hwnd, plate);
+            Lens.Changed += () => Paint(glass: Lens?.Showing == true); // the picture has the tint and the edge in it
+            Follow();
+            return;
+        }
+
+        var (lens, over) = (Lens!, modules!);
+        (Lens, modules) = (null, null);
+        lens.Close();
+        plate!.Remove();
+        plate = null;
+        Paint(glass: false);
+        over.Content = null;
+        Content = root;
+        over.Close();
+    }
+
     void TryGlass(nint hwnd)
     {
         try
         {
             var style = bar.Style;
             plate = new GlassPlate(hwnd, radius, style.Background, style.Border, style.BorderHighlight, SurfaceLayout.ToPhysical(1, dpi));
+            Lens = CreateLens(hwnd, plate);
         }
         catch (Exception e)
         {
@@ -372,6 +442,7 @@ sealed class BarWindow : Window
             return;
         plate?.Resize(appBar.Bounds.Width, appBar.Bounds.Height);
         modules?.Place(appBar.Bounds, IsVisible, dpi);
+        Lens?.Place(appBar.Bounds, new PixelRect(0, 0, appBar.Bounds.Width, appBar.Bounds.Height));
     }
 
     public void RemoveAppBar() => appBar?.Remove();
@@ -383,6 +454,8 @@ sealed class BarWindow : Window
     sealed class BarModulesWindow : Window
     {
         nint hwnd;
+
+        public nint Handle => hwnd;
 
         public BarModulesWindow(FrameworkElement content, bool activateOnClick)
         {

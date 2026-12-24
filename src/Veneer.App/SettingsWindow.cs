@@ -119,6 +119,7 @@ sealed class SettingsWindow : VeneerWindow
             app.Weather.EnabledChanged -= Build;
             app.PinsImported -= OnPinsImported;
             StopPendingSaves();
+            app.PreviewGlass(null);
         };
     }
 
@@ -137,8 +138,11 @@ sealed class SettingsWindow : VeneerWindow
     void Build()
     {
         StopPendingSaves(); // a save queued by the old page must not write a stale value after a reset or reload
+        app.PreviewGlass(null);
         if (nav.SelectedIndex < 0)
             return;
+        // Every save rebuilds the page: the keyboard stays on the row it was on.
+        string focused = content.IsKeyboardFocusWithin && Keyboard.FocusedElement is DependencyObject had ? AutomationProperties.GetName(had) : "";
         var page = pages[nav.SelectedIndex];
         var panel = new StackPanel();
         panel.Children.Add(new TextBlock { Text = page.Title, FontSize = 28, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 16) });
@@ -157,34 +161,40 @@ sealed class SettingsWindow : VeneerWindow
         column.ColumnDefinitions.Add(new ColumnDefinition { MaxWidth = 820 });
         column.Children.Add(panel);
         content.Content = column;
+        if (focused.Length > 0)
+            Dispatcher.BeginInvoke(() => Find(column, focused)?.Focus(), DispatcherPriority.Loaded);
+
+        static UIElement? Find(DependencyObject node, string name)
+        {
+            if (node is UIElement { Focusable: true } e && AutomationProperties.GetName(e) == name)
+                return e;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+            {
+                if (Find(VisualTreeHelper.GetChild(node, i), name) is { } found)
+                    return found;
+            }
+
+            return null;
+        }
     }
 
     // ----- pages -----
 
     UIElement General()
     {
-        var autostart = new CheckBox { IsChecked = Autostart.IsEnabled, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(autostart, Strings.StartWithWindows);
-        autostart.Click += (_, _) => Act(() => Autostart.Set(autostart.IsChecked == true));
-        var corner = new CheckBox { IsChecked = app.ShowDesktopCorner, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(corner, Strings.ShowDesktopCorner);
-        corner.Click += (_, _) => Act(() => app.ShowDesktopCorner = corner.IsChecked == true);
+        var autostart = Check(Strings.StartWithWindows, Autostart.IsEnabled, on => Act(() => Autostart.Set(on)));
+        var corner = Check(Strings.ShowDesktopCorner, app.ShowDesktopCorner, on => Act(() => app.ShowDesktopCorner = on));
         // The theme's top bars as one switch: the same per-bar value as Settings › Customize, saved in the profile.
         var theme = app.CurrentTheme;
         var topBars = app.ThemeFolder is null ? [] : theme.Surfaces.OfType<BarSurface>().Where(b => b.Edge == Edge.Top).ToList();
-        var hideTop = new CheckBox { IsChecked = topBars.Count > 0 && topBars.All(b => b.AutoHide), IsEnabled = topBars.Count > 0, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(hideTop, Strings.HideTopBar);
-        hideTop.Click += (_, _) =>
+        var hideTop = Check(Strings.HideTopBar, topBars.Count > 0 && topBars.All(b => b.AutoHide), on =>
         {
             foreach (var b in topBars)
-                Set(SurfaceSettings.For(theme, b).Single(s => s.Key == "autoHide"), hideTop.IsChecked == true);
-        };
-        var updateCheck = new CheckBox { IsChecked = app.Updates.Enabled, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(updateCheck, Strings.UpdatesCheck);
-        updateCheck.Click += (_, _) => _ = app.Updates.SetEnabled(updateCheck.IsChecked == true);
-        var weather = new CheckBox { IsChecked = app.Weather.Enabled, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(weather, Strings.WeatherCheck);
-        weather.Click += (_, _) => _ = app.Weather.SetEnabled(weather.IsChecked == true);
+                Set(SurfaceSettings.For(theme, b).Single(s => s.Key == "autoHide"), on);
+        });
+        hideTop.IsEnabled = topBars.Count > 0;
+        var updateCheck = Check(Strings.UpdatesCheck, app.Updates.Enabled, on => _ = app.Updates.SetEnabled(on));
+        var weather = Check(Strings.WeatherCheck, app.Weather.Enabled, on => _ = app.Weather.SetEnabled(on));
         bool snapshot = app.HasWindowsSnapshot;
         var (styleRow, toneRow) = IdentityRows();
         return Stack(
@@ -459,6 +469,20 @@ sealed class SettingsWindow : VeneerWindow
             return Stack(Note(Strings.CustomizeBuiltIn));
         var theme = app.CurrentTheme;
         var page = Stack(Note(Strings.CustomizeNote(app.ActiveProfile ?? Path.GetFileName(Path.GetDirectoryName(app.OverridesPath))!)));
+        page.Children.Add(Section(Strings.GlassSection));
+        page.Children.Add(Note(Strings.GlassNote));
+        var on = app.GlassSwitches;
+        page.Children.Add(GlassSwitch(Strings.GlassWidgets, on.Widgets, (g, v) => g with { Widgets = v }));
+        page.Children.Add(GlassSwitch(Strings.GlassBars, on.Bars, (g, v) => g with { Bars = v }));
+        page.Children.Add(GlassSwitch(Strings.GlassDock, on.Dock, (g, v) => g with { Dock = v }));
+        page.Children.Add(GlassSwitch(Strings.GlassWindows, on.Windows, (g, v) => g with { Windows = v }));
+        page.Children.Add(Note(Strings.GlassCaptureNote));
+        var all = new StackPanel { Orientation = Orientation.Horizontal };
+        all.Children.Add(Button(Strings.GlassAllOn, () => SetGlass(GlassSwitches.AllOn), on != GlassSwitches.AllOn));
+        all.Children.Add(Button(Strings.GlassAllOff, () => SetGlass(GlassSwitches.AllOff), on != GlassSwitches.AllOff));
+        page.Children.Add(all);
+        foreach (var setting in GlassSettings.For(theme))
+            page.Children.Add(SettingRow(setting));
         foreach (var surface in theme.Surfaces)
         {
             page.Children.Add(Section(surface is DockSurface ? Strings.SurfaceDock(surface.Id) : Strings.SurfaceBar(surface.Id)));
@@ -494,6 +518,15 @@ sealed class SettingsWindow : VeneerWindow
         return page;
     }
 
+    Border GlassSwitch(string name, bool value, Func<GlassSwitches, bool, GlassSwitches> with) =>
+        Card(Labeled(name), Check(name, value, on => SetGlass(with(app.GlassSwitches, on))), null);
+
+    void SetGlass(GlassSwitches value) => Act(() =>
+    {
+        app.GlassSwitches = value;
+        Build();
+    });
+
     FrameworkElement SettingRow(SurfaceSetting setting)
     {
         FrameworkElement control = setting.Kind switch
@@ -514,13 +547,7 @@ sealed class SettingsWindow : VeneerWindow
         return Card(Labeled(Label(setting.Key), origin), control, reset);
     }
 
-    FrameworkElement Toggle(SurfaceSetting setting)
-    {
-        var box = new CheckBox { IsChecked = (bool)setting.Value, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(box, Label(setting.Key));
-        box.Click += (_, _) => Set(setting, box.IsChecked == true);
-        return box;
-    }
+    FrameworkElement Toggle(SurfaceSetting setting) => Check(Label(setting.Key), (bool)setting.Value, on => Set(setting, on));
 
     FrameworkElement Choice(SurfaceSetting setting)
     {
@@ -552,7 +579,9 @@ sealed class SettingsWindow : VeneerWindow
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(slider, Label(setting.Key));
-        string Text(double v) => v.ToString(setting.Step < 1 ? "0.0" : "0", System.Globalization.CultureInfo.CurrentCulture);
+        string Text(double v) => v.ToString(setting.Step switch { >= 1 => "0", >= 0.1 => "0.0", _ => "0%" }, System.Globalization.CultureInfo.CurrentCulture);
+        // The glass follows the slider at once; the save below rebuilds nothing, but reads the theme again.
+        var glass = GlassSettings.Values.FirstOrDefault(v => setting.SurfaceId.Length == 0 && setting.Key == $"glass.{v.Key}");
         var value = new TextBlock { Text = Text(initial), Width = 44, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
 
         // Saved when the drag ends, or shortly after the last key press or click on the track: every save reloads
@@ -568,6 +597,8 @@ sealed class SettingsWindow : VeneerWindow
         slider.ValueChanged += (_, _) =>
         {
             value.Text = Text(slider.Value);
+            if (glass is not null)
+                app.PreviewGlass(glass.With(app.GlassValues, slider.Value));
             if (!dragging)
             {
                 quiet.Stop();
@@ -595,7 +626,9 @@ sealed class SettingsWindow : VeneerWindow
         JsonNode? json = value is null ? null : setting.ToJson(value);
         string? error = null;
         bool ok = value is null || (setting.WriteWith ?? []).All(w => OverridesFile.TrySetSurfaceValue(app.OverridesPath, w.SurfaceId, w.Key, w.ToJson(w.Value), out error));
-        ok = ok && OverridesFile.TrySetSurfaceValue(app.OverridesPath, setting.SurfaceId, setting.Key, json, out error);
+        ok = ok && (setting.SurfaceId.Length == 0
+            ? OverridesFile.TrySetValue(app.OverridesPath, setting.Key, json, out error)
+            : OverridesFile.TrySetSurfaceValue(app.OverridesPath, setting.SurfaceId, setting.Key, json, out error));
         Saved(ok, error);
     }
 
@@ -762,7 +795,7 @@ sealed class SettingsWindow : VeneerWindow
         Build();
     }
 
-    string? Ask(string title, string initial)
+    internal string? Ask(string title, string initial)
     {
         var box = new TextBox { Text = initial, MinWidth = 300, Margin = new Thickness(0, 6, 0, 16) };
         var ok = new Button { Content = Strings.Ok, IsDefault = true, MinWidth = 90, Margin = new Thickness(0, 0, 8, 0) };
@@ -805,6 +838,16 @@ sealed class SettingsWindow : VeneerWindow
         "downloads" => Strings.SettingDownloads,
         "trash" => Strings.SettingTrash,
         "trayLayout" => Strings.SettingTrayLayout,
+        "glass.strength" => Strings.GlassStrength,
+        "glass.rim" => Strings.GlassRim,
+        "glass.blur" => Strings.GlassBlur,
+        "glass.tint" => Strings.GlassTint,
+        "glass.saturation" => Strings.GlassSaturation,
+        "glass.rainbow" => Strings.GlassRainbow,
+        "glass.edgeLight" => Strings.GlassEdgeLight,
+        "glass.pointerLight" => Strings.GlassPointerLight,
+        "glass.elasticity" => Strings.GlassElasticity,
+        "glass.shadow" => Strings.GlassShadow,
         _ => key,
     };
 
@@ -846,6 +889,16 @@ sealed class SettingsWindow : VeneerWindow
         if (d.Severity == Severity.Error)
             line.SetResourceReference(TextBlock.ForegroundProperty, "SystemFillColorCriticalBrush");
         return line;
+    }
+
+    // Not Click: a screen reader switches the box without one.
+    static CheckBox Check(string name, bool value, Action<bool> changed)
+    {
+        var box = new CheckBox { IsChecked = value, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(box, name);
+        box.Checked += (_, _) => changed(true);
+        box.Unchecked += (_, _) => changed(false);
+        return box;
     }
 
     static Button Button(string text, Action click, bool enabled = true)

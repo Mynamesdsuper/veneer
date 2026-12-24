@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Veneer.App/Veneer.App.csproj" />
     <Project Path="src/Veneer.Core/Veneer.Core.csproj" />
+    <Project Path="src/Veneer.Interop.Lens/Veneer.Interop.Lens.csproj" />
     <Project Path="src/Veneer.Interop/Veneer.Interop.csproj" />
   </Folder>
   <Folder Name="/tools/">

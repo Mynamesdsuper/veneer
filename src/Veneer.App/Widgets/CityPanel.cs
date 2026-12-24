@@ -72,7 +72,7 @@ sealed class CityPanel : VeneerWindow
             if (ItemsControl.ContainerFromElement(results, (DependencyObject)e.OriginalSource) is ListBoxItem)
                 Pick();
         };
-        KeyDown += (_, e) =>
+        panel.KeyDown += (_, e) => // not the window's: see WindowGlass
         {
             if (e.Key == Key.Escape)
                 Close();
@@ -130,6 +130,7 @@ sealed class CityPanel : VeneerWindow
             {
                 results.Visibility = Visibility.Visible;
                 results.SelectedIndex = 0;
+                FitContent();
                 results.UpdateLayout();
                 ((ListBoxItem)results.Items[0]!).Focus();
             }
@@ -161,5 +162,6 @@ sealed class CityPanel : VeneerWindow
         status.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
         if (text is not null) // screen readers read it out
             UIElementAutomationPeer.CreatePeerForElement(status)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        FitContent();
     }
 }

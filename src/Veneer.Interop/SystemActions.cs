@@ -90,6 +90,9 @@ public static class WindowTools
         PInvoke.SetWindowPos(h, default, 0, 0, 0, 0, SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_FRAMECHANGED);
     }
 
+    /// <summary>Gives the keyboard to a window of this thread.</summary>
+    public static void Focus(nint hwnd) => PInvoke.SetFocus((HWND)hwnd);
+
     /// <summary>
     /// What a window says is at a screen point, in physical pixels (an <c>HT*</c> value: 2 caption, 9 maximize button),
     /// as Windows asks it before a hover or a click. Self-tests use it to check a custom title bar without a mouse.
@@ -143,6 +146,12 @@ public static class WindowTools
     public static bool IsMinimized(nint hwnd) => PInvoke.IsIconic((HWND)hwnd);
 
     public static bool IsMaximized(nint hwnd) => PInvoke.IsZoomed((HWND)hwnd);
+
+    /// <summary>A maximized or full-screen window on the primary monitor: nothing under it can be seen. Any thread.</summary>
+    public static bool CoversPrimaryWorkArea(nint hwnd) =>
+        (IsMaximized(hwnd) || CoversScreen(hwnd)) && ClassOf(hwnd) is not ("Progman" or "WorkerW") && !IsOwn(hwnd)
+        && PInvoke.MonitorFromWindow((HWND)hwnd, Windows.Win32.Graphics.Gdi.MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONEAREST)
+            == PInvoke.MonitorFromPoint(default, Windows.Win32.Graphics.Gdi.MONITOR_FROM_FLAGS.MONITOR_DEFAULTTOPRIMARY);
 
     /// <summary>The window covers the whole of its screen, taskbar included (a minimized one covers nothing).</summary>
     public static unsafe bool CoversScreen(nint hwnd)

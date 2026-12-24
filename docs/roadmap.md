@@ -438,11 +438,15 @@ fixes the findings the author picks → polish of the look, with the glass mater
 - [ ] Control center panel, opened from a bar or dock module: Wi-Fi, Bluetooth, dark mode, keep awake, volume mixer,
       clipboard history, calendar. Online services (weather, news) optional.
 
-**Glass material** (WacOS idea; needs a spike, see [Ideas from WacOS](#ideas-from-wacos))
-- [ ] Level 1, frosted glass: on top of today's composition glass, extra blur, color boost ("vibrancy"), a thin
-      light edge and a soft specular highlight. Values come from the theme; the user can turn it off.
-- [ ] Level 2, glass that bends what is behind it at the edges (refraction). Only if the spike shows it is cheap
-      and safe enough; off by default.
+**Glass material** (WacOS idea; [spike 13a](decisions.md#2026-12-23-glass-material-spike-13a) done 2026-12-23)
+- Level 1 (extra blur, color boost and highlights on the frosted glass) is dropped: the lens has all of it, and with the
+  lens off the author wants the frosted glass exactly as it was.
+- [x] Level 2, the lens: clear glass that bends what is behind it at the edges, with a light that follows the pointer.
+      The user switches it per place: desktop widgets (on at first), bars, dock and Veneer's own windows (off at first).
+      Glass on glass shows the glass below. ([Design](superpowers/specs/2026-12-23-glass-design.md).)
+- [x] Glass values the user can change in Settings (lens, rim, rainbow, lights, blur, colors, tint), with the theme's as
+      the starting point and a reset. (Author, 2026-12-23.)
+- [x] A glass logo, drawn by the app alone; the exe icon is a picture of it.
 - [ ] Continuous ("smoothed") corners as a theme option for glass, tiles and menus.
 
 **Dock** (FluidWin)

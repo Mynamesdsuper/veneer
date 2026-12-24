@@ -122,7 +122,8 @@ sealed class WidgetCatalog : Window
             MinWidth = 0,
             Margin = new Thickness(0, 0, 12, 0),
         };
-        gridSwitch.Click += (_, _) => app.Cards.Grid = gridSwitch.IsChecked == true;
+        gridSwitch.Checked += (_, _) => app.Cards.Grid = true; // not Click: a screen reader switches it without one
+        gridSwitch.Unchecked += (_, _) => app.Cards.Grid = false;
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top, Children = { gridSwitch, reset, done } };
 
         var heading = new StackPanel();
@@ -174,6 +175,7 @@ sealed class WidgetCatalog : Window
         {
             BuildChips();
             Hook(true);
+            bar.Lens?.Blocked = true;
             bar.ModulesChanged += OnBarChanged;
             bar.Closed += OnBarClosed;
         }
@@ -246,6 +248,7 @@ sealed class WidgetCatalog : Window
             if (bar is not null)
             {
                 Hook(false);
+                bar.Lens?.Blocked = false;
                 bar.ModulesChanged -= OnBarChanged;
                 bar.Closed -= OnBarClosed;
             }
@@ -675,7 +678,11 @@ sealed class WidgetCatalog : Window
         AutomationName(button, text);
         button.Checked += (_, _) => button.Background = ThemeVisuals.Brush(style.Pressed ?? style.Hover) ?? Brushes.Transparent;
         button.Unchecked += (_, _) => button.Background = Brushes.Transparent;
-        button.Click += (_, _) => ShowTab(to);
+        button.Checked += (_, _) =>
+        {
+            if (tab != to) // ShowTab checks the button itself too
+                ShowTab(to);
+        };
         return button;
     }
 

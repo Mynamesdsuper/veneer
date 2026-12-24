@@ -8,6 +8,7 @@ using Veneer.Core.Dock;
 using Veneer.Core.Layout;
 using Veneer.Core.Themes;
 using Veneer.Interop;
+using Veneer.Interop.Lens;
 
 namespace Veneer.App;
 
@@ -31,6 +32,14 @@ sealed class DockWindow : Window
     EdgeTrigger? trigger;
     AppBar? appBar;
     GlassPlate? plate;
+    readonly bool forLens;
+
+    /// <summary>Null without a <see cref="GlassPlate"/>.</summary>
+    internal ScreenLens? Lens { get; private set; }
+
+    /// <summary>Whether this window can show, or not show, the lens: a dock whose corners Windows rounds needs another one.</summary>
+    internal bool FitsLens(bool on) => !dock.Style.Blur || CornerRadiusPx > SurfaceWindow.MaxNativeCornerRadius || on == forLens;
+
     nint hwnd;
     bool revealed = true;
     bool fullScreen;
@@ -46,10 +55,11 @@ sealed class DockWindow : Window
     int moves;
     Task resized = Task.CompletedTask;
 
-    public DockWindow(Theme theme, DockSurface dock, PixelRect area, uint dpi, AppWindowTracker tracker, string? overridesPath)
+    public DockWindow(Theme theme, DockSurface dock, PixelRect area, uint dpi, AppWindowTracker tracker, string? overridesPath, bool forLens = false)
     {
         this.theme = theme;
         this.dock = dock;
+        this.forLens = forLens;
         this.area = area;
         this.dpi = dpi;
         this.tracker = tracker;
@@ -116,6 +126,7 @@ sealed class DockWindow : Window
                 {
                     var style = dock.Style;
                     plate = new GlassPlate(hwnd, CornerRadiusPx, style.Background, style.Border, style.BorderHighlight, SurfaceLayout.ToPhysical(1, dpi));
+                    Lens = new ScreenLens(plate, $"dock \"{dock.Id}\"", style, dock.CornerRadius, dpi, LensSides.All, () => [hwnd, new WindowInteropHelper(icons).Handle]);
                 }
                 catch (Exception e)
                 {
@@ -148,6 +159,7 @@ sealed class DockWindow : Window
             debounce.Stop();
             trashCheck.Stop();
             slide.Stop();
+            Lens?.Close();
             RecycleBin.Unwatch(trashWatch);
             tracker.Changed -= OnWindowsChanged;
             icons.Close();
@@ -172,7 +184,7 @@ sealed class DockWindow : Window
 
     // Above the radius DWM can round, DWM's backdrop and frame would fill the square corners: the window is per-pixel
     // transparent instead, and the plate is drawn by WPF, or by a GlassPlate when it is blurred.
-    bool Layered => CornerRadiusPx > SurfaceWindow.MaxNativeCornerRadius;
+    bool Layered => CornerRadiusPx > SurfaceWindow.MaxNativeCornerRadius || forLens && dock.Style.Blur;
 
     System.Windows.Controls.Border Plate() => new()
     {
@@ -271,6 +283,7 @@ sealed class DockWindow : Window
         var b = appBar.Bounds;
         appBar.MoveWindow(new PixelRect(b.Left + dx, b.Top + dy, b.Right + dx, b.Bottom + dy));
         icons.Shift(to.Left - basePlate.Left, to.Top - basePlate.Top);
+        Lens?.Move(appBar.Bounds);
 
         // Fades as it slides. A DWM-drawn backdrop (radius up to 8) cannot fade: only the tint and icons do then.
         double opacity = 1 - progress;
@@ -302,6 +315,7 @@ sealed class DockWindow : Window
                 return;
             appBar.MoveWindow(rect);
             plate?.Resize(rect.Width, rect.Height);
+            Lens?.Place(rect, new PixelRect(0, 0, rect.Width, rect.Height));
         }
 
         FrameLog.Step("dock-plate", work);
@@ -342,6 +356,7 @@ sealed class DockWindow : Window
         }
 
         panel = full;
+        Lens?.Blocked = true;
         if (Layered)
             MoveUnderPlate(Cover(restWindow, full));
         DrawPlate(origin); // before the icons go flat: never an old shape under them
@@ -409,6 +424,7 @@ sealed class DockWindow : Window
             painted.Background = ThemeVisuals.Brush(dock.Style.Background);
         MoveUnderPlate(restWindow);
         DrawPlate(origin); // before the icons magnify again
+        Lens?.Blocked = false;
         if (Content is UIElement hit)
             hit.Visibility = Visibility.Visible;
         icons.Flat = false;
@@ -462,6 +478,7 @@ sealed class DockWindow : Window
             if (moving is null)
                 plate.Settle();
             plate.SetBounds(r.Left - w.Left, r.Top - w.Top, r.Width, r.Height);
+            Lens?.Place(w, new PixelRect(r.Left - w.Left, r.Top - w.Top, r.Right - w.Left, r.Bottom - w.Top));
         }
         else if (Layered && Content is FrameworkElement painted)
         {
@@ -481,6 +498,7 @@ sealed class DockWindow : Window
     {
         if (closed)
             return;
+        Lens?.Hidden = !ShowsSurfaces;
         if (ShowsSurfaces)
         {
             if (!IsVisible)

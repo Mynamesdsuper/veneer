@@ -122,3 +122,6 @@ RemoveProp
 SetLayeredWindowAttributes
 GetLayeredWindowAttributes
 STYLESTRUCT
+SetWindowDisplayAffinity
+SetFocus
+RegisterRawInputDevices

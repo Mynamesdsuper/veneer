@@ -56,7 +56,8 @@ public sealed record Theme(
     string? IconFolder,
     IReadOnlyDictionary<string, ThemeLayer> Origins,
     PopupStyle? Menu = null,
-    DesktopSurface? Desktop = null)
+    DesktopSurface? Desktop = null,
+    GlassStyle? Glass = null)
 {
     /// <summary>Where a value came from, by path (e.g. <c>surfaces[id=dock].iconSize</c>). Null when the value is a default.</summary>
     public ThemeLayer? OriginOf(string path) => Origins.TryGetValue(path, out var layer) ? layer : null;

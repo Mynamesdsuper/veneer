@@ -224,6 +224,45 @@ static class Strings
 
     public static string SettingTrash => Get();
     public static string SettingTrayLayout => Get();
+
+    public static string GlassSection => Get();
+
+    public static string GlassNote => Get();
+
+    public static string GlassWidgets => Get();
+
+    public static string GlassBars => Get();
+
+    public static string GlassDock => Get();
+
+    public static string GlassWindows => Get();
+
+    public static string GlassCaptureNote => Get();
+
+    public static string GlassAllOn => Get();
+
+    public static string GlassAllOff => Get();
+
+    public static string GlassStrength => Get();
+
+    public static string GlassRim => Get();
+
+    public static string GlassBlur => Get();
+
+    public static string GlassTint => Get();
+
+    public static string GlassSaturation => Get();
+
+    public static string GlassRainbow => Get();
+
+    public static string GlassEdgeLight => Get();
+
+    public static string GlassPointerLight => Get();
+
+    public static string GlassElasticity => Get();
+
+    public static string GlassShadow => Get();
+
     public static string TrayLayoutTiles => Get();
     public static string TrayLayoutList => Get();
     public static string TrayLayoutGrid => Get();

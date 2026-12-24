@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -9,7 +10,9 @@ using Veneer.Core;
 using Veneer.Core.Desktop;
 using Veneer.Core.Layout;
 using Veneer.Core.Themes;
+using Veneer.Core.Glass;
 using Veneer.Interop;
+using Veneer.Interop.Lens;
 
 namespace Veneer.App;
 
@@ -27,12 +30,22 @@ sealed class DesktopCardWindow
     readonly Border back;
     readonly Border host = new(); // the widget, under the edit mode's chrome
     readonly Border ring = new() { BorderThickness = new Thickness(2), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+    readonly ScaleTransform lift = new(), stretch = new(); // of the widget; of the ring, as the glass
+    readonly TranslateTransform corner = new(); // the close button stays in the stretched corner
     readonly HwndSourceHook hook; // kept here: WPF holds hooks weakly
     readonly nint owner, handle;
     readonly SurfaceStyle style;
     readonly uint dpi;
+    readonly double radius;
     DesktopLevel level;
     bool editing, closed, redrawing;
+    PixelRect pixels, shown; // where the card is, and where it is drawn on its way there
+    readonly GlassMotion motion = new();
+    readonly Stopwatch clock = new(); // of the motion's last frame
+    (int X, int Y) pointer;
+    bool ticking;
+    readonly LensPicture lens;
+    LensLook look;
 
     public DesktopCardWindow(string id, DesktopCard card, DesktopSurface surface, uint dpi, FrameworkElement view, DesktopLevel level)
     {
@@ -41,8 +54,11 @@ sealed class DesktopCardWindow
         this.dpi = dpi;
         this.level = level;
         style = surface.Style;
+        radius = surface.CornerRadius;
         double scale = dpi / 96.0;
         plate = CatalogPlate.Create(style, (float)(surface.CornerRadius * scale), (int)Math.Round(scale), topmost: false);
+        lens = new LensPicture(plate.ShowSwapChain, $"desktop: {id}");
+        lens.Changed += OnLensChanged;
         owner = new WindowInteropHelper(plate).Handle;
         host.Child = view;
         ring.CornerRadius = new CornerRadius(surface.CornerRadius);
@@ -63,7 +79,17 @@ sealed class DesktopCardWindow
             Visibility = Visibility.Collapsed,
         };
         AutomationProperties.SetName(CloseButton, $"{Strings.Remove} {Strings.WidgetName(card.Spec.Module)}");
-        back = new Border { CornerRadius = new CornerRadius(surface.CornerRadius), Child = new Grid { Children = { host, ring, CloseButton } } };
+        host.RenderTransformOrigin = ring.RenderTransformOrigin = new Point(0.5, 0.5);
+        host.RenderTransform = lift;
+        ring.RenderTransform = stretch;
+        CloseButton.RenderTransform = corner;
+        back = new Border
+        {
+            CornerRadius = new CornerRadius(surface.CornerRadius),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new Grid { Children = { host, ring, CloseButton } },
+        };
         content = new Window
         {
             Owner = plate,
@@ -76,7 +102,7 @@ sealed class DesktopCardWindow
             ShowActivated = false,
             Width = 1,
             Height = 1,
-            Content = back,
+            Content = new Grid { Children = { back } }, // around the card: room to grow, clicks go through
         };
         handle = new WindowInteropHelper(content).EnsureHandle();
         SurfaceWindow.MakeOverlay(handle);
@@ -84,6 +110,16 @@ sealed class DesktopCardWindow
         {
             DesktopOrder.WndProc(hwnd, msg, lParam, owner, handle, Effective);
             return 0;
+        };
+        content.MouseMove += (_, _) =>
+        {
+            motion.Over = true;
+            Animate();
+        };
+        content.MouseLeave += (_, _) =>
+        {
+            motion.Over = false;
+            Animate();
         };
         HwndSource.FromHwnd(owner).AddHook(hook);
         HwndSource.FromHwnd(handle).AddHook(hook);
@@ -113,8 +149,8 @@ sealed class DesktopCardWindow
         return $"window {SurfaceWindow.BoundsOf(handle)}, view loaded {view?.IsLoaded}, wants {view?.DesiredSize}, content above glass {DesktopOrder.IsDirectlyAbove(handle, owner)}";
     }
 
-    /// <summary>The card's surface and widget, for the self-test's drawing.</summary>
-    public FrameworkElement Drawing => back;
+    /// <summary>The card's surface and widget with the room around them, for the self-test's drawing.</summary>
+    public FrameworkElement Drawing => (FrameworkElement)content.Content;
 
     /// <summary>The widget's area: edit mode drags the card from here.</summary>
     public UIElement DragSurface => host;
@@ -143,23 +179,95 @@ sealed class DesktopCardWindow
         Bounds = bounds;
         double scale = dpi / 96.0;
         int left = (int)Math.Round(bounds.Left * scale), top = (int)Math.Round(bounds.Top * scale);
-        var pixels = new PixelRect(left, top, left + (int)Math.Round(bounds.Width * scale), top + (int)Math.Round(bounds.Height * scale));
-        SurfaceWindow.Move(owner, handle, pixels); // one step: two separate resizes would show in between
-        plate.Place(pixels, dpi);
-        content.Left = pixels.Left / scale;
-        content.Top = pixels.Top / scale;
-        content.Width = pixels.Width / scale;
-        content.Height = pixels.Height / scale;
+        pixels = new PixelRect(left, top, left + (int)Math.Round(bounds.Width * scale), top + (int)Math.Round(bounds.Height * scale));
+        motion.MoveTo(pixels.Left / scale, pixels.Top / scale);
+        if (lens.Showing && (shown.Width, shown.Height) == (pixels.Width, pixels.Height))
+        {
+            Animate();
+        }
+        else
+        {
+            motion.Jump(pixels.Left / scale, pixels.Top / scale);
+            Show();
+        }
+
         if (!content.IsVisible)
         {
             content.Show();
-            SurfaceWindow.Move(handle, pixels);
+            SurfaceWindow.Move(handle, Outer);
             Settle();
         }
 
         if (!dragging)
             Redraw();
         return true;
+    }
+
+    /// <summary>The mouse has the card: its glass lifts a little.</summary>
+    public bool Held
+    {
+        set
+        {
+            motion.Held = value;
+            Animate();
+        }
+    }
+
+    // Both windows to where the motion has the card. They have room around it, for the shadow and the stretch.
+    void Show()
+    {
+        double scale = dpi / 96.0;
+        int left = (int)Math.Round(motion.X * scale), top = (int)Math.Round(motion.Y * scale);
+        var next = new PixelRect(left, top, left + pixels.Width, top + pixels.Height);
+        if (next != shown)
+        {
+            shown = next;
+            SurfaceWindow.Move(owner, handle, Outer); // one step: two separate resizes would show in between
+            plate.Place(Outer, dpi);
+            content.Left = Outer.Left / scale;
+            content.Top = Outer.Top / scale;
+            content.Width = Outer.Width / scale;
+            content.Height = Outer.Height / scale;
+            back.Width = shown.Width / scale;
+            back.Height = shown.Height / scale;
+        }
+
+        bool elastic = lens.Showing; // frosted glass keeps its shape
+        lift.ScaleX = lift.ScaleY = elastic ? motion.Lift : 1;
+        (stretch.ScaleX, stretch.ScaleY) = elastic ? (motion.ScaleX, motion.ScaleY) : (1, 1);
+        (corner.X, corner.Y) = ((stretch.ScaleX - 1) * back.Width / 2, (1 - stretch.ScaleY) * back.Height / 2);
+
+        lens.Set(Outer, Inside, look, new LensPose((float)motion.ScaleX, (float)motion.ScaleY, pointer.X, pointer.Y, (float)motion.Light));
+    }
+
+    // One step per DWM composition until the motion rests: a still card costs nothing.
+    void Animate()
+    {
+        if (!lens.Showing)
+            return;
+        pointer = Monitors.CursorPosition();
+        if (ticking)
+            return;
+        ticking = true;
+        clock.Restart();
+        FrameTicker.Add(Tick);
+    }
+
+    void Tick()
+    {
+        double seconds = clock.Elapsed.TotalSeconds;
+        clock.Restart();
+        bool moving = motion.Advance(seconds);
+        Show();
+        if (!moving)
+            StopTicking();
+    }
+
+    void StopTicking()
+    {
+        if (ticking)
+            FrameTicker.Remove(Tick);
+        ticking = false;
     }
 
     public void SetLevel(DesktopLevel value)
@@ -182,11 +290,34 @@ sealed class DesktopCardWindow
             Settle();
     }
 
-    /// <summary>Glass, or (reduced effects, no blur, no glass available) the style's own background.</summary>
-    public void Paint(bool reduced)
+    int RoomX => (int)Math.Ceiling(GlassMotion.Room(pixels.Width * 96.0 / dpi) * dpi / 96);
+
+    int RoomY => (int)Math.Ceiling(GlassMotion.Room(pixels.Height * 96.0 / dpi) * dpi / 96);
+
+    // The glass window, and the card inside it.
+    PixelRect Outer => new(shown.Left - RoomX, shown.Top - RoomY, shown.Right + RoomX, shown.Bottom + RoomY);
+
+    PixelRect Inside => new(RoomX, RoomY, RoomX + pixels.Width, RoomY + pixels.Height);
+
+    /// <summary>
+    /// Lens (through <paramref name="source"/>), frosted glass, or (reduced effects, no blur, no glass available) the
+    /// style's own background.
+    /// </summary>
+    public void Paint(GlassKind kind, LensSource? source, GlassStyle values)
     {
-        bool glass = plate.HasGlass && style.Blur && !reduced;
-        plate.Glass((0, 0, plate.PixelWidth, plate.PixelHeight), glass ? 1 : 0);
+        bool glass = plate.HasGlass && kind != GlassKind.Solid;
+        if (glass && kind == GlassKind.Lens && source is not null && pixels.Width > 0)
+        {
+            look = LensService.Look(values, style, radius, pixels.Width, pixels.Height, dpi);
+            motion.Elasticity = values.Elasticity;
+            lens.Use(source, Outer.Width, Outer.Height, Show);
+        }
+        else
+        {
+            lens.Drop();
+        }
+
+        plate.Glass((Inside.Left, Inside.Top, Inside.Width, Inside.Height), glass ? 1 : 0);
         var fill = style.Background is { } c ? style.Blur ? c with { A = 255 } : c : (ThemeColor?)null;
         back.Background = glass ? Clickable : ThemeVisuals.Brush(fill) ?? Clickable;
         var edge = glass ? null : ThemeVisuals.BorderBrush(style.Border, style.BorderHighlight);
@@ -194,9 +325,36 @@ sealed class DesktopCardWindow
         back.BorderThickness = new Thickness(edge is null ? 0 : 1);
     }
 
+    /// <summary>"lens", or what shows in its place, for the log.</summary>
+    public string GlassNow => lens.State ?? (back.Background == Clickable ? "frosted" : "solid");
+
+    // The pointer moved, anywhere on screen: the rim lights up near it. Not under a window that covers all the cards.
+    void OnPointer(int x, int y)
+    {
+        bool near = GlassMotion.Reaches(pixels, x, y, dpi / 96.0) && !WindowTools.CoversPrimaryWorkArea(ForegroundWatcher.Current);
+        if (!near && !motion.Near)
+            return;
+        motion.Near = near;
+        Animate();
+    }
+
+    // Frosted glass has no motion: there at once.
+    void OnLensChanged()
+    {
+        PointerWatch.Watch(OnPointer, lens.Showing);
+        if (lens.Showing || closed)
+            return;
+        StopTicking();
+        motion.Over = motion.Near = false;
+        motion.Jump(pixels.Left * 96.0 / dpi, pixels.Top * 96.0 / dpi);
+        Show();
+    }
+
     public void Close()
     {
         closed = true;
+        StopTicking();
+        lens.Drop();
         content.Content = null; // the view's Unloaded stops its timers and subscriptions
         host.Child = null;
         HwndSource.FromHwnd(owner)?.RemoveHook(hook);

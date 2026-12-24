@@ -34,6 +34,12 @@
     "logo": "assets/logo-light.png"
   },
 
+  // The lens, for the surfaces where the user turns it on (Settings: Customize). One set for all of them.
+  "glass": {
+    "strength": 24, "rim": 42, "blur": 3, "tint": 0.38, "saturation": 1.12, "rainbow": 0.12,
+    "edgeLight": 0.35, "pointerLight": 0.9, "elasticity": 0.6, "shadow": 0.15
+  },
+
   "surfaces": [
     {
       "id": "strip",
@@ -91,6 +97,7 @@
   "variants": {
     "dark": {
       "windows": { "wallpaper": "assets/wallpaper-dark.jpg" },
+      "glass": { "tint": 0.3 },
       "tokens": {
         "text": "#F2FFFFFF",
         "bar": "#8C161A24",

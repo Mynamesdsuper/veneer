@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Veneer.Core\Veneer.Core.csproj" />
     <ProjectReference Include="..\Veneer.Interop\Veneer.Interop.csproj" />
+    <ProjectReference Include="..\Veneer.Interop.Lens\Veneer.Interop.Lens.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

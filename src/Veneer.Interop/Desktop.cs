@@ -15,6 +15,9 @@ public static class Monitors
     /// <summary>The primary monitor: full bounds in physical pixels and its effective DPI (96 = 100%).</summary>
     public static MonitorInfo Primary() => Describe(PInvoke.MonitorFromPoint(default, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTOPRIMARY)).Info;
 
+    /// <summary>The primary monitor's handle (HMONITOR); another one after the monitors change.</summary>
+    public static nint PrimaryHandle => PInvoke.MonitorFromPoint(default, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTOPRIMARY);
+
     /// <summary>The mouse pointer on the screen, in physical pixels.</summary>
     public static (int X, int Y) CursorPosition() => PInvoke.GetCursorPos(out var p) ? (p.X, p.Y) : default;
 
@@ -48,6 +51,23 @@ public static class Monitors
             dpi = 96;
         var r = info.rcMonitor;
         return (new MonitorInfo(new PixelRect(r.left, r.top, r.right, r.bottom), dpi), (info.dwFlags & MONITORINFOF_PRIMARY) != 0);
+    }
+}
+
+/// <summary>The mouse's moves anywhere on the screen, as <c>WM_INPUT</c> messages.</summary>
+public static class PointerMoves
+{
+    /// <summary>Starts or stops the messages to this window. Only the mouse, never the keyboard.</summary>
+    public static unsafe void Listen(nint hwnd, bool on)
+    {
+        var mouse = new Windows.Win32.UI.Input.RAWINPUTDEVICE
+        {
+            usUsagePage = 1, // generic desktop
+            usUsage = 2, // mouse
+            dwFlags = on ? Windows.Win32.UI.Input.RAWINPUTDEVICE_FLAGS.RIDEV_INPUTSINK : Windows.Win32.UI.Input.RAWINPUTDEVICE_FLAGS.RIDEV_REMOVE,
+            hwndTarget = on ? (HWND)hwnd : default,
+        };
+        PInvoke.RegisterRawInputDevices(&mouse, 1, (uint)sizeof(Windows.Win32.UI.Input.RAWINPUTDEVICE));
     }
 }
 

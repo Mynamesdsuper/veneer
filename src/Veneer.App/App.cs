@@ -74,7 +74,10 @@ sealed class App : Application
     {
         this.options = options;
         this.taskbar = taskbar;
+        Lens = new LensService(Dispatcher) { Switches = profiles.GlassSwitches };
         cards = new DesktopCards(this);
+        Lens.Desktop.Changed += cards.RefreshEffects;
+        Lens.Screen.Changed += RefreshLens;
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 #pragma warning disable WPF0001 // Fluent theme is marked experimental; it gives menus the Windows 11 look.
         ThemeMode = ThemeMode.System;
@@ -355,6 +358,8 @@ sealed class App : Application
 
     internal DesktopCards Cards => cards;
 
+    internal LensService Lens { get; }
+
     /// <summary>Whether a desktop card or a bar other than <paramref name="barId"/> uses this widget id's data.</summary>
     internal bool WidgetIdUsedOutside(string barId, string id) =>
         cardsTheme?.Desktop?.Cards.Any(c => c.Spec.WidgetId == id) == true
@@ -380,6 +385,8 @@ sealed class App : Application
     internal IReadOnlyList<ThemeEntry> InstalledThemes() => ThemeFolders.List(ThemeRoots);
 
     internal IReadOnlyList<BarWindow> Bars => bars;
+
+    internal IReadOnlyList<DockWindow> Docks => docks;
 
     internal void RestoreTaskbar() => taskbar.Restore("settings");
 
@@ -489,6 +496,15 @@ sealed class App : Application
             }
 
             Log.Write("bars: modules updated in place");
+            Changed?.Invoke();
+            return;
+        }
+        else if (applied is not null && ThemeChanges.OnlyGlassChanged(applied, result.Theme!))
+        {
+            cardsTheme = applied = result.Theme!;
+            glassPreview = null;
+            ApplyCards();
+            RefreshLens();
             Changed?.Invoke();
             return;
         }
@@ -639,7 +655,11 @@ sealed class App : Application
         });
     }
 
-    void OnDisplayChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(Rebuild);
+    void OnDisplayChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        Rebuild();
+        Lens.Kick();
+    });
 
     /// <summary>Closes every surface and builds them again from the current theme.</summary>
     void Rebuild()
@@ -667,6 +687,7 @@ sealed class App : Application
         if (!ReferenceEquals(loaded, applied))
             DockIcons.Clear(); // a reloaded theme may have new icon files: no stale images
         applied = loaded;
+        glassPreview = null;
         var theme = reducedEffects ? ReducedEffects.Apply(loaded) : loaded;
         ThemeVisuals.Current = theme;
         var monitor = Monitors.Primary();
@@ -698,7 +719,7 @@ sealed class App : Application
         var remaining = SurfaceLayout.Remaining(monitor.Bounds, edgeItems);
         foreach (var surface in theme.Surfaces.OfType<DockSurface>())
         {
-            var window = new DockWindow(theme, surface, remaining, monitor.Dpi, appWindows!, overrides);
+            var window = new DockWindow(theme, surface, remaining, monitor.Dpi, appWindows!, overrides, Lens.Switches.Dock);
             window.FullScreenChanged += OnFullScreenChanged;
             window.Show();
             window.Start();
@@ -706,6 +727,7 @@ sealed class App : Application
             docks.Add(window);
         }
 
+        RefreshLens();
         PlaceCorner();
         if (ReferenceEquals(loaded, BuiltInTheme.Theme))
             ShowSavedCards(loaded);
@@ -723,10 +745,29 @@ sealed class App : Application
         UpdateHelper.SignalStarted(); // after an update: this version works, the old one can go
     }
 
+    // The screen is captured only while a bar or dock can show it: the user's switch is on and the surface has glass.
+    internal void RefreshLens()
+    {
+        foreach (var bar in bars)
+            bar.PrepareLens(Lens.Switches.Bars);
+        bool windows = false;
+        foreach (var window in Windows.OfType<VeneerWindow>())
+            windows |= window.PrepareLens(Lens.Switches.Windows && !reducedEffects);
+        Lens.Screen.Want(Lens.Switches.Bars && bars.Any(b => b.Lens is not null) || Lens.Switches.Dock && docks.Any(d => d.Lens is not null) || windows);
+        foreach (var bar in bars)
+            bar.Lens?.Paint(Lens.Switches.Bars ? Lens.Screen.Source : null, GlassValues);
+        foreach (var dock in docks)
+            dock.Lens?.Paint(Lens.Switches.Dock ? Lens.Screen.Source : null, GlassValues);
+        foreach (var window in Windows.OfType<VeneerWindow>())
+            window.PaintLens(Lens.Switches.Windows && !reducedEffects ? Lens.Screen.Source : null, GlassValues);
+    }
+
     void ApplyCards()
     {
-        if (cardsTheme is { } theme)
-            cards.Apply(theme, widgetState);
+        if (cardsTheme is not { } theme)
+            return;
+        cards.Apply(theme, widgetState);
+        cards.RefreshEffects(); // cards that did not change stay as they are, but the glass values may be new
     }
 
     // The built-in theme never reads the overrides: show the user's saved cards on it all the same (no editing).
@@ -748,6 +789,7 @@ sealed class App : Application
     {
         messages = new HwndSource(new HwndSourceParameters("Veneer") { Width = 0, Height = 0, WindowStyle = 0 });
         messages.AddHook(MessageHook);
+        PointerWatch.Attach(messages);
         hotKeys = new HotKeys(messages.Handle);
         hotKeys.Pressed += OnHotKey;
         RegisterHotKey(HotKeyQuit, 'Q');
@@ -810,6 +852,7 @@ sealed class App : Application
             foreach (var dock in docks)
                 dock.OnShellRestarted();
             cards.Resettle();
+            Lens.Desktop.Kick(replace: true); // the desktop window it captured is gone
         }
         else if (effects?.WndProc(msg, wParam, lParam) == true)
         {
@@ -939,13 +982,50 @@ sealed class App : Application
         }
     }
 
+    /// <summary>Where the lens goes (Settings › Customize › Glass); saved for every profile.</summary>
+    internal GlassSwitches GlassSwitches
+    {
+        get => Lens.Switches;
+        set
+        {
+            profiles.GlassSwitches = value;
+            Lens.Switches = value;
+            cards.RefreshEffects();
+            // A dock's small corners are Windows' own, and the lens cannot be drawn there: it needs another window.
+            if (docks.Any(d => !d.FitsLens(value.Dock)))
+                Rebuild();
+            else
+                Dispatcher.BeginInvoke(RefreshLens); // later: it moves the content of the window whose switch this is
+        }
+    }
+
+    GlassStyle? glassPreview;
+
+    /// <summary>How the lens looks now.</summary>
+    internal GlassStyle GlassValues => glassPreview ?? applied?.Glass ?? GlassStyle.Default;
+
+    /// <summary>A slider under the mouse: shown at once, not saved. Null, or the next theme load: the saved values again.</summary>
+    internal void PreviewGlass(GlassStyle? values)
+    {
+        if (glassPreview == values)
+            return;
+        glassPreview = values;
+        RefreshLens();
+        cards.RefreshEffects();
+    }
+
     internal IdentityColors Identity(bool dark) => IdentityPalette.Resolve(identityStyle, identityTone, dark, WindowsAccent);
 
     internal ThemeColor WindowsAccent => effects?.Accent ?? new ThemeColor(255, 0x00, 0x67, 0xC0);
 
     internal bool AppsDark => effects?.AppsDark ?? true;
 
-    internal void ApplyIdentityTo(VeneerWindow window) => window.ApplyIdentity(Identity(window.OwnDarkMode ?? AppsDark), reducedEffects);
+    // Later, not now: the lens moves the window's content, which may be handling a click on the switch itself.
+    internal void ApplyIdentityTo(VeneerWindow window)
+    {
+        window.ApplyIdentity(Identity(window.OwnDarkMode ?? AppsDark), reducedEffects);
+        Dispatcher.BeginInvoke(RefreshLens);
+    }
 
     /// <summary>Re-applies the identity everywhere it shows: after a preference, accent, mode or effects change.</summary>
     internal void RefreshIdentity()
@@ -1078,6 +1158,7 @@ sealed class App : Application
         {
             Step(() => SystemEvents.DisplaySettingsChanged -= OnDisplayChanged);
             Step(() => Weather?.Dispose());
+            Step(Lens.Dispose);
             foreach (var bar in bars.ToArray())
                 Step(bar.RemoveAppBar);
             foreach (var dock in docks.ToArray())

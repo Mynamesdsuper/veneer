@@ -139,6 +139,19 @@ public class ThemeChangesTests
     }
 
     [Fact]
+    public void Glass_change_only()
+    {
+        using var t = new TempTheme();
+        var before = ThemeLoader.Load(t.Root).Theme!;
+        var after = LoadWith(t, """{ "glass": { "tint": 0.5 } }""");
+        Assert.True(ThemeChanges.OnlyGlassChanged(before, after));
+        Assert.True(ThemeChanges.SameDesktopLook(before, after));
+        Assert.False(ThemeChanges.OnlyPinnedChanged(before, after));
+        Assert.False(ThemeChanges.OnlyGlassChanged(before, before));
+        Assert.False(ThemeChanges.OnlyGlassChanged(before, LoadWith(t, """{ "glass": { "tint": 0.5 }, "surfaces": [ { "id": "menubar", "thickness": 30 } ] }""")));
+    }
+
+    [Fact]
     public void Desktop_style_change_is_a_new_look()
     {
         using var t = new TempTheme();

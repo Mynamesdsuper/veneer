@@ -93,6 +93,9 @@ sealed class CatalogPlate : Window
         glass.Opacity = opacity;
     }
 
+    /// <summary>A lens picture in place of the blur; 0: the blur again. See <see cref="GlassPlate.ShowSwapChain"/>.</summary>
+    public void ShowSwapChain(nint swapChain) => glass?.ShowSwapChain(swapChain);
+
     /// <summary>
     /// Moves the opaque glass from one rectangle to another, by DWM at the display's rate; the next <see cref="Glass"/>
     /// ends it. False when there is none to move.

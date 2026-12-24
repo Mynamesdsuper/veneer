@@ -38,6 +38,8 @@ public sealed record IdentityColors(
     ThemeColor Subtle,
     ThemeColor LogoFrom,
     ThemeColor LogoTo,
+    ThemeColor LogoGlow,
+    ThemeColor LogoShade,
     ThemeColor LogoMark);
 
 /// <summary>
@@ -87,10 +89,14 @@ public static class IdentityPalette
         accent = EnsureContrast(accent, onAccent, 4.5);
         var hover = Mix(accent, dark ? White : Black, 0.10);
 
-        var (from, to) = Logo(style, tone, hue);
-        var mark = new[] { White, DarkText }.FirstOrDefault(m => Contrast(m, from) >= 3 && Contrast(m, to) >= 3, Black);
+        var (from, to, glow, shade) = Logo(style, tone, hue);
+        // The V's foot stands where the glass is mostly its deeper color, with an eighth of the light through it and a tenth
+        // of the shade (measured in BrandMark's drawing).
+        var foot = Mix(to, from, 0.25);
+        ThemeColor[] under = [from, to, Mix(foot, glow, 0.125), Mix(foot, shade, 0.1)];
+        var mark = new[] { White, DarkText }.FirstOrDefault(m => under.All(u => Contrast(m, u) >= 3), Black);
 
-        return new IdentityColors(tint, tint with { A = 255 }, card, stroke, text, accent, hover, onAccent, subtle, from, to, mark);
+        return new IdentityColors(tint, tint with { A = 255 }, card, stroke, text, accent, hover, onAccent, subtle, from, to, glow, shade, mark);
     }
 
     // The lowest tint alpha (most glass) at which text reads on the bare tint and on cards, over white and over black.
@@ -113,16 +119,17 @@ public static class IdentityPalette
         return tint with { A = 255 };
     }
 
-    // The logo's diagonal gradient: lighter top-left, darker bottom-right.
-    static (ThemeColor From, ThemeColor To) Logo(IdentityStyle style, IdentityTone tone, ThemeColor? hue)
+    // The logo's glass: its color at the corners, the deeper one across the middle, the light that comes through it, its shade.
+    static (ThemeColor From, ThemeColor To, ThemeColor Glow, ThemeColor Shade) Logo(IdentityStyle style, IdentityTone tone, ThemeColor? hue)
     {
-        if (hue is not { } h)
-            return (Rgb(0x8A, 0x96, 0xA3), Rgb(0x4A, 0x55, 0x62)); // neutral slate
-        // Sage is Veneer's face: fixed values (the mockup's #7CBCB3 top end, darkened until a white V reaches 3:1).
-        var (from, to) = style == IdentityStyle.Tone && tone == IdentityTone.Sage
-            ? (Rgb(0x55, 0xA0, 0x98), Rgb(0x3F, 0x85, 0x7E))
+        // Sage is Veneer's face: the values of the drawing the author picked (2026-12-23, "2 Vetro").
+        if (style == IdentityStyle.Tone && tone == IdentityTone.Sage)
+            return (Rgb(0x4E, 0x9A, 0x92), Rgb(0x3B, 0x80, 0x79), Rgb(0xA9, 0xF0, 0xE4), Rgb(0x0A, 0x2B, 0x28));
+        var (from, to) = hue is not { } h ? (Rgb(0x8A, 0x96, 0xA3), Rgb(0x4A, 0x55, 0x62)) // neutral slate
+            : style == IdentityStyle.Layers ? (h, Mix(h, White, 0.45))
             : (EnsureContrast(Mix(h, White, 0.15), White, 3), Mix(h, Black, 0.20));
-        return style == IdentityStyle.Layers ? (h, Mix(h, White, 0.45)) : (from, to);
+        // The same steps as from the old flat Sage (#55A098, #3F857E) to the glass one above.
+        return (Mix(from, Black, 0.06), Mix(to, Black, 0.05), Mix(from, White, 0.6), Mix(to, Black, 0.7));
     }
 
     /// <summary>WCAG contrast ratio of two opaque colors, 1 to 21.</summary>
@@ -177,7 +184,8 @@ public static class IdentityPalette
         return new ThemeColor(255, Lerp(a.R, b.R), Lerp(a.G, b.G), Lerp(a.B, b.B));
     }
 
-    static double Luminance(ThemeColor c)
+    /// <summary>Linear (WCAG relative) luminance, 0 to 1. Alpha is ignored.</summary>
+    public static double Luminance(ThemeColor c)
     {
         static double Linear(byte v)
         {
