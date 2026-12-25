@@ -6,6 +6,19 @@ Record each decision with its date, context, the options considered and the outc
 
 C# + WPF on .NET 10 (LTS), Windows 11 only. .NET 8 reached end of support on 2026-11-10.
 
+## 2026-12-25: Two fixes from the live tests
+
+Measured in the running app (window positions, one 1920x1080 monitor at 100%), then fixed. The fixes themselves are not run
+live yet.
+
+- **Dock when the taskbar is restored by hand:** the shell moved the dock's glass up by the taskbar's 48 px and the icons
+  stayed behind. The dock now follows its window when the shell moves it, as the bar already did: icons, lens and an open
+  widget catalog. The same after an Explorer restart.
+- **Show desktop:** with an administrator's window open (Task Manager) the other 6 of 7 windows were minimized and came
+  back, as meant. They came back in another order, though: showing a window without activating it leaves it where
+  minimizing had put it. They are now raised one by one, back to front, off the UI thread, since each call waits for the
+  window's app.
+
 ## 2026-12-24: Fixes after a second review, before the stable release
 
 A second read-only review of the whole code. All its findings are fixed but two that need a live test (below).

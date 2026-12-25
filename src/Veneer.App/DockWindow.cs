@@ -48,7 +48,7 @@ sealed class DockWindow : Window
     bool grown; // a window Windows shapes itself has the catalog's size now
     PixelRect restWindow; // this window without it: the plate plus the room for magnification
     readonly SlideAnimation slide;
-    PixelRect basePlate; // where Place() put the plate
+    PixelRect basePlate; // where the plate rests in the strip the shell granted
     PixelRect origin; // basePlate moved by the auto-hide slide; the plate stretches from here while icons are magnified
     int room; // extra window length on each side for the stretched glass (0: the window itself stretches)
     PixelRect? moving; // where the window goes once the glass values are committed (see MoveUnderPlate)
@@ -145,6 +145,7 @@ sealed class DockWindow : Window
 
             appBar = new AppBar(hwnd);
             appBar.FullScreenChanged += full => FullScreenChanged?.Invoke(full);
+            appBar.Moved += FollowShell;
             // An owned window always stays above its owner: the icons can never fall behind the plate, even when
             // the shell moves the plate (which puts it back on top of the topmost band).
             icons.Owner = this;
@@ -247,15 +248,23 @@ sealed class DockWindow : Window
             : 0;
         if (room > 0)
             Content = null; // fully click-through: the icons window above takes the clicks on the plate
-        PixelRect placed = default;
         // An auto-hidden dock never reserves space: it covers windows only while shown.
         appBar.Place(dock.Edge, desired, dock.ReserveSpace && !dock.AutoHide, granted =>
         {
-            placed = DockModel.Place(granted, dock.Edge, length, Thickness, margin);
-            restWindow = Along(placed, room, room, granted);
+            basePlate = DockModel.Place(granted, dock.Edge, length, Thickness, margin);
+            restWindow = Along(basePlate, room, room, granted);
             return panel is { } full && (Layered || grown) ? Cover(restWindow, full) : restWindow;
         });
-        basePlate = origin = placed;
+        FollowShell();
+    }
+
+    // The rest of the dock follows its window: after Place(), and when the shell moves the window by itself (the Windows
+    // taskbar comes back under the dock).
+    void FollowShell()
+    {
+        if (closed || basePlate.Width == 0)
+            return;
+        origin = basePlate;
         moving = null; // the shell placed the window: a move still waiting for its commit is void
         moves++;
         DrawPlate(basePlate);
@@ -564,6 +573,7 @@ sealed class DockWindow : Window
     public void OnShellRestarted()
     {
         appBar?.OnShellRestarted();
+        FollowShell(); // the shell may have given the dock another strip; it raises no Moved for this
         if (!dock.Trash || closed)
             return;
         // The notifications may have gone with the old Explorer: register again and ask once.

@@ -39,6 +39,14 @@ public static class ShowDesktop
                 PInvoke.ShowWindowAsync(left[i], SW_SHOWNOACTIVATE);
             PInvoke.SetForegroundWindow(left[0]);
             minimized = [];
+            // Shown this way they keep the order they were minimized in, which is not the one they had. Each call waits
+            // for the window's app, so not on this thread; posted instead, the apps would answer in any order.
+            Task.Run(() =>
+            {
+                for (int i = left.Count - 1; i >= 0; i--)
+                    PInvoke.SetWindowPos(left[i], default /* HWND_TOP */, 0, 0, 0, 0,
+                        SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+            });
             Log.Write($"show desktop: restored {left.Count} window(s)");
             return;
         }
