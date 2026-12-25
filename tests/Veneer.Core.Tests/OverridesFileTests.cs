@@ -131,7 +131,7 @@ public class OverridesFileTests : IDisposable
         Assert.True(OverridesFile.TrySetSurfaceValue(FilePath, "dock", "padding", 4, out _));
         var busy = new FileStream(FilePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
         var read = Task.Run(() => OverridesFile.ReadSurfaces(FilePath));
-        await Task.Delay(50);
+        Thread.Sleep(50); // not Task.Delay: on a busy machine its continuation came after the reader had given up
         busy.Dispose();
 
         Assert.Single((await read)!);
