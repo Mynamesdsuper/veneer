@@ -65,6 +65,7 @@ GetObject
 BITMAP
 GetDesktopWindow
 ShowWindowAsync
+IsHungAppWindow
 MsgWaitForMultipleObjects
 PeekMessage
 IsZoomed

@@ -34,19 +34,12 @@ public static class ShowDesktop
         var left = minimized.Where(h => PInvoke.IsWindow(h)).ToList();
         if (left.Count > 0 && left.All(h => PInvoke.IsIconic(h)))
         {
-            // Back to front, without activating each one; then the one that was in front gets the focus.
+            // Without activating each one; then the one that was in front gets the focus.
             for (int i = left.Count - 1; i >= 0; i--)
                 PInvoke.ShowWindowAsync(left[i], SW_SHOWNOACTIVATE);
             PInvoke.SetForegroundWindow(left[0]);
             minimized = [];
-            // Shown this way they keep the order they were minimized in, which is not the one they had. Each call waits
-            // for the window's app, so not on this thread; posted instead, the apps would answer in any order.
-            Task.Run(() =>
-            {
-                for (int i = left.Count - 1; i >= 0; i--)
-                    PInvoke.SetWindowPos(left[i], default /* HWND_TOP */, 0, 0, 0, 0,
-                        SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
-            });
+            Task.Run(() => Stack(left));
             Log.Write($"show desktop: restored {left.Count} window(s)");
             return;
         }
@@ -61,6 +54,27 @@ public static class ShowDesktop
         // Windows refuses for an administrator's windows: they stay, and must not keep the others from coming back.
         minimized = windows.Where(h => PInvoke.ShowWindowAsync(h, SW_SHOWMINNOACTIVE)).ToList();
         Log.Write($"show desktop: minimized {minimized.Count} of {windows.Count} window(s)");
+    }
+
+    /// <summary>
+    /// Puts the windows in this order again, each right under the one before it: minimizing shuffles them (each app does
+    /// it when it gets to it) and showing them does not move them. HWND_TOP would do nothing: Windows ignores it, and
+    /// reports success, for a program that is not in front. Waits for each window's app: never on the UI thread.
+    /// </summary>
+    static void Stack(List<HWND> frontFirst)
+    {
+        HWND above = default;
+        foreach (var h in frontFirst)
+        {
+            // An always-on-top window is in a layer of its own; an app that hangs would hold up the others.
+            var ex = (WINDOW_EX_STYLE)(uint)PInvoke.GetWindowLongPtr(h, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+            if ((ex & WINDOW_EX_STYLE.WS_EX_TOPMOST) != 0 || PInvoke.IsHungAppWindow(h))
+                continue;
+            if (!above.IsNull)
+                PInvoke.SetWindowPos(h, above, 0, 0, 0, 0,
+                    SET_WINDOW_POS_FLAGS.SWP_NOMOVE | SET_WINDOW_POS_FLAGS.SWP_NOSIZE | SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+            above = h;
+        }
     }
 }
 
