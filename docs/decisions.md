@@ -18,7 +18,8 @@ Measured in the running app (window positions, one 1920x1080 monitor at 100%), t
   it when it gets to it), and showing them does not move them. Raising them with `HWND_TOP` does nothing: Windows reports
   success and ignores it for a program that is not in front. Each window is now put right under the one before it, off the
   UI thread, since each call waits for the window's app. Always-on-top windows and apps that hang are left where they are.
-  Checked with 6 busy test windows: the same order 40 times out of 40, 0 out of 20 before. Not run live yet.
+  Checked with 6 busy test windows: the same order 40 times out of 40, 0 out of 20 before. Run live again
+  with Task Manager open: the same order 3 times out of 3.
 
 ## 2026-12-24: Fixes after a second review, before the stable release
 

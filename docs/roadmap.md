@@ -391,11 +391,11 @@ fixes the findings the author picks → polish of the look, with the glass mater
 - [x] Fixes after a second review (2026-12-24): stricter theme values, no lost widget data or slider changes, the user's own
       wallpaper and accent, full screen after a rebuild, the lens after a graphics reset
       ([decision](decisions.md#2026-12-24-fixes-after-a-second-review-before-the-stable-release)).
-- [x] "Show desktop" with an administrator's window, tested live (2026-12-25): the other windows come back.
+- [x] "Show desktop" with an administrator's window, tested live (2026-12-25): the other windows come back, in the
+      same order since the fix ([decision](decisions.md#2026-12-25-two-fixes-from-the-live-tests)).
 - [x] The dock when the taskbar is restored by hand: glass and icons parted, fixed and run live again (2026-12-25).
-- [ ] Live tests left from the second review: shutdown after an Explorer restart, the fixes above in the running app, and
-      the order of the windows after "show desktop"
-      ([decision](decisions.md#2026-12-25-two-fixes-from-the-live-tests)).
+- [ ] Live tests left from the second review: shutdown after an Explorer restart, and the fixes above in
+      the running app.
 
 **Identity** (author, 2026-12-03)
 - [x] Give Veneer an identity of its own: logo and app icon, colors, type and voice, used the same way in the
